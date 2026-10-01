@@ -17,3 +17,6 @@ reference/
 run.csv
 run.png
 odometry_demo.png
+
+# 当前任务的 Agent 耗材（不进入产品历史）
+/docs/agent/

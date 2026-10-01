@@ -50,7 +50,7 @@ SKIP_USES_PREFIX = ("actions/checkout", "actions/setup-python", "actions/cache")
 #     而 CI 上 actions/checkout 是带 .git 的。本项目 .git 只有 2.2M，复制开销可忽略。
 #   · 排掉构建目录与 36M 的 reference/（后者本来就 gitignore）。
 COPY_IGNORE = shutil.ignore_patterns(
-    "build", "build-*", "cmake-build-*", "reference", "__pycache__", "*.pyc"
+    "build", "build-*", "cmake-build-*", "reference", "trash", "__pycache__", "*.pyc"
 )
 
 

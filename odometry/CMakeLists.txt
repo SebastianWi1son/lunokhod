@@ -67,7 +67,7 @@ target_compile_options(test_odometry PRIVATE -Wall -Wextra -Werror)
 add_test(NAME test_odometry COMMAND test_odometry)
 
 # 开发 / 分析工具（**不是**库示例）：仿真跑一遍 + 导 CSV，供 tools/plot_odometry.py 画图
-# 用途：打滑检测的原料采集、底盘建模、复盘分析（见 docs/TODO.md P19）
+# 用途：采集运动样本供调用方进行打滑分析、底盘建模和复盘
 add_executable(odometry_demo tools/odometry_demo.cpp)
 target_link_libraries(odometry_demo PRIVATE odometry)
 target_compile_options(odometry_demo PRIVATE -Wall -Wextra -Werror)

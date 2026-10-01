@@ -20,7 +20,7 @@ if(NOT TARGET twist_acc_limiter)
     add_subdirectory(../command/twist_acc_limiter ${CMAKE_BINARY_DIR}/_ext/twist_acc_limiter)
 endif()
 
-# 库本体：**INTERFACE** —— 全模板 + POD 配置，没有 .cpp（DESIGN.md §9 F2）
+# 库本体：**INTERFACE** —— 全模板 + POD 配置，没有 .cpp
 add_library(chassis_loop INTERFACE)
 target_include_directories(chassis_loop INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/inc)
 target_link_libraries(chassis_loop INTERFACE
