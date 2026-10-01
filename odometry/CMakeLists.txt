@@ -32,7 +32,7 @@ endif()
 # 即可拿到 inc/ 的头文件路径要求（INTERFACE 库不产生 .o）
 # ===========================================================================
 add_library(odometry INTERFACE)
-target_include_directories(odometry INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/inc)
+target_include_directories(odometry INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(odometry INTERFACE contracts)
 
 # ===========================================================================

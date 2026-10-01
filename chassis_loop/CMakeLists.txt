@@ -22,7 +22,7 @@ endif()
 
 # 库本体：**INTERFACE** —— 全模板 + POD 配置，没有 .cpp
 add_library(chassis_loop INTERFACE)
-target_include_directories(chassis_loop INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/inc)
+target_include_directories(chassis_loop INTERFACE ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(chassis_loop INTERFACE
         contracts kinematics odometry wheel twist_acc_limiter)
 
