@@ -9,7 +9,8 @@ generated: false
 1. 本文件；
 2. `docs/shared/README.md` 与 `docs/shared/GAPS.md`；
 3. `docs/user/README.md`（了解用户目标，不替用户做方向决定）；
-4. 与任务直接相关的 `docs/public/` 和组件级 `AGENTS.md`。
+4. `CONTRIBUTING.md`（长期分支工作流）；
+5. 与任务直接相关的 `docs/public/` 和组件级 `AGENTS.md`。
 
 ## 不可越过的边界
 
@@ -23,6 +24,7 @@ generated: false
 - C++17；警告视为错误。改动后按任务范围构建和测试，推送前运行 `scripts/ci_local.py`。
 - 任何覆盖、删除或移动前先确认可由 Git 回退；任何 Git 操作前先看 `git status`。
 - commit、push 和用户方向由用户主导；AI 不自行提交。
+- 长期分支规则以 `CONTRIBUTING.md` 为准：在 `codex/topic-*` 完成并测试，再合入 `dev-<版本>`；候选版本整批验收后才晋级 `main`。接手时核对当前分支，不直接在稳定线或集成线施工；合并和发布须有用户授权。
 
 ## 文档生命周期
 

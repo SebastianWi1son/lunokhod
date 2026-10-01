@@ -9,7 +9,8 @@ name: CI
 
 on:
   push:
-    branches: [main, 'dev/**', 'feature/**']
+    branches: [main, 'dev-*', 'codex/topic-*', 'hotfix/**', 'dev/**', 'feature/**']
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
