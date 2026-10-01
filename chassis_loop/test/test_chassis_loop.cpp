@@ -406,7 +406,7 @@ static void test_actuator_seam() {
 }
 
 // ============ 10. 限幅结果暴露（P25）：饱和标志与限幅后输出都拿得到 ============
-// 契约（DESIGN.md §7）：`limit_result()` 返回**上一拍 tick()** 的限幅结果；
+// 契约：`limit_result()` 返回**上一拍 tick()** 的限幅结果；
 // 首次 tick() 之前必须是**确定零值**（`LimitResult` 有默认成员初始化器），不是脏值。
 static void test_limit_result_exposed() {
     zero_meas();

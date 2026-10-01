@@ -5,7 +5,7 @@ name: CI
 #   ② 守护「每个库都能独立构建」这个性质，且测试条数不静默变化
 #   ③ 守护「被消费时进入库模式、不泄漏测试可执行文件」这个性质
 #   ④ 金标可复现（重跑生成器 → 必须无 diff）
-#   ⑤ 文档门禁（把 docs/README.md 的规矩变成机器判）
+#   ⑤ 文档门禁（只检查确定性的入口、断链与隔离边界）
 
 on:
   push:
@@ -15,15 +15,16 @@ on:
 
 jobs:
   # ── ⑤ 文档门禁 ────────────────────────────────────────────────────
-  # 规矩写在 docs/README.md，实现写在 scripts/check_docs.py。
-  # 没有这一步，“文档规矩”就只能靠记性 —— 而它已经因此腐化过一次。
+  # 只把机器能确定判断的错误放进 CI；语义影响在 push 前按 diff 审阅。
   docs-gate:
-    name: 文档门禁（文件头 / 类与位置 / 禁止行号 / 链接与引用存在 / fact 非孤儿）
+    name: 文档门禁（入口 / 断链 / Agent 隔离 / legacy 边界）
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: 检查
         run: python3 scripts/check_docs.py
+      - name: 文档门禁回归测试
+        run: python3 -m unittest discover -s scripts -p 'test_check_docs.py'
 
   # ── ① 一键构建 + 全量测试（对应 README 用法 ①）────────────────────────
   aggregate:
@@ -185,7 +186,12 @@ jobs:
         # ⚠ 锁版本：金标是【逐字节比对】的，不同 numpy/scipy 底下的 libm
         #   可能给出末位差异 → 会变成随机红的 flaky job。
         #   此处锁定的是作者本地已验证过的版本；升级需同时重生金标并改这里。
-        run: pip install numpy==1.26.4 scipy==1.11.4 sympy==1.12
+        run: |
+          if python3 -c 'import numpy, scipy, sympy; assert (numpy.__version__, scipy.__version__, sympy.__version__) == ("1.26.4", "1.11.4", "1.12")'; then
+            echo "oracle 依赖版本已匹配"
+          else
+            python3 -m pip install numpy==1.26.4 scipy==1.11.4 sympy==1.12
+          fi
       - name: 重新生成金标（生成器内部有五重自检，失败会直接退出）
         run: python3 odometry/test/tools/gen_odometry_golden.py
       - name: 与仓库里的文件比对 —— 有 diff 说明金标被手改过或生成器飘了
