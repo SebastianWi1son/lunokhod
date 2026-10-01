@@ -31,7 +31,10 @@ endif()
 # 即可拿到 inc/ 的头文件路径要求（INTERFACE 库不产生 .o）
 # ===========================================================================
 add_library(kinematics INTERFACE)
-target_include_directories(kinematics INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/inc)
+target_include_directories(kinematics INTERFACE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_CURRENT_SOURCE_DIR}/drive
+        ${CMAKE_CURRENT_SOURCE_DIR}/solver)
 target_link_libraries(kinematics INTERFACE contracts)
 
 # ===========================================================================
@@ -95,7 +98,7 @@ foreach(_case IN ITEMS omni_over_capacity omni_under_minimum)
         SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/test/compile_fail/${_case}.cpp
         CMAKE_FLAGS
             "-DCMAKE_CXX_STANDARD=17"
-            "-DINCLUDE_DIRECTORIES=${CMAKE_CURRENT_SOURCE_DIR}/inc;${CMAKE_CURRENT_SOURCE_DIR}/../contracts/inc"
+            "-DINCLUDE_DIRECTORIES=${CMAKE_CURRENT_SOURCE_DIR};${CMAKE_CURRENT_SOURCE_DIR}/drive;${CMAKE_CURRENT_SOURCE_DIR}/../contracts;${CMAKE_CURRENT_SOURCE_DIR}/../contracts/feedback"
         OUTPUT_VARIABLE _neg_out)
     if(_neg_${_case}_compiled)
         message(FATAL_ERROR

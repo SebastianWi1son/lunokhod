@@ -30,7 +30,7 @@ endif()
 #   消费方： target_link_libraries(<你的 target> PRIVATE twist_acc_limiter)
 # ===========================================================================
 add_library(twist_acc_limiter STATIC src/twist_acc_limiter.cpp)
-target_include_directories(twist_acc_limiter PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/inc)
+target_include_directories(twist_acc_limiter PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(twist_acc_limiter PUBLIC contracts)
 target_compile_options(twist_acc_limiter PRIVATE -Wall -Wextra -Werror)
 

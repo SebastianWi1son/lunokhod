@@ -15,7 +15,7 @@ add_library(wheel STATIC
         ${CMAKE_CURRENT_SOURCE_DIR}/../../third_party/ctlkit/src/pid.cpp
         src/wheel.cpp)
 target_include_directories(wheel PUBLIC
-        ${CMAKE_CURRENT_SOURCE_DIR}/inc                              # 本组件头（含 4 个转发头）
+        ${CMAKE_CURRENT_SOURCE_DIR}                                  # 本组件头（含 4 个转发头）
         ${CMAKE_CURRENT_SOURCE_DIR}/../../third_party/ctlkit/inc)    # 上游库头（ctl/...）
 target_compile_options(wheel PRIVATE -Wall -Wextra -Werror)
 

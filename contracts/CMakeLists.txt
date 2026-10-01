@@ -15,7 +15,9 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 #     target_link_libraries(<你的 target> PRIVATE contracts)
 # ===========================================================================
 add_library(contracts INTERFACE)
-target_include_directories(contracts INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/inc)
+target_include_directories(contracts INTERFACE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+        ${CMAKE_CURRENT_SOURCE_DIR}/feedback)
 
 # ===========================================================================
 # 为什么这里【没有】LUNOKHOD_DEV_BUILD 两种构建模式的守卫（别的组件都有）：

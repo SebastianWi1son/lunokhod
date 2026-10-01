@@ -1,8 +1,5 @@
 #pragma once
 
-#include <array>
-#include <cstdint>
-
 #include "axis_feedback.hpp"
 
 namespace lunokhod {
