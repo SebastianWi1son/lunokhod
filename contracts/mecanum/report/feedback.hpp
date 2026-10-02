@@ -1,14 +1,10 @@
 #pragma once
 
+#include "report/vel_axis_feedback_status.hpp"
+
 namespace lunokhod::mecanum {
 
-
-enum class WheelFeedbackStatus {
-    not_checked,
-    missing_measurement,
-    non_finite,
-    finite_measurement,
-};
+using WheelFeedbackStatus = VelAxisFeedbackStatus;
 
 struct FeedbackReport {
     // Same wheel order as FixedWheelFeedback<4>.
@@ -18,5 +14,4 @@ struct FeedbackReport {
     WheelFeedbackStatus rear_right_ = WheelFeedbackStatus::not_checked;
 };
 
-
-}
+} // namespace lunokhod::mecanum

@@ -37,6 +37,14 @@ Twist forward_kinematics(const WheelSpeeds& measured) const;
 
 本次职责整理改变了直接包含的头文件路径；旧 `detail/`、平铺分支结果和检查状态头文件需迁移至新路径。`diff/solver.hpp`、`mecanum/solver.hpp`、`chassis.hpp` 入口及公共类型名称不变，没有添加旧路径转发头。契约目录的 `report/` 与 `result/` 不引入新的公共类型命名空间。
 
+## 共享速度轴反馈检查
+
+`check/vel_axis_feedback.hpp` 提供 `lunokhod::kinematics::check::check_vel_axis_feedback(const VelAxisFeedback&)`，返回共享契约 `VelAxisFeedbackStatus`。它先检查是否提供测量，再检查速度是否有限；缺测时不把保存的数值解释为本拍测量。检查本身不会返回 `not_checked`，该状态用于尚未检查的报告。
+
+这份实现来自 Diff 与 Mecanum 原先完全相同的 `check_wheel_feedback()`。两种模型的 `check/feedback.hpp` 仅按轮序调用共享函数并组装各自报告；`solve/` 继续决定是否推进正解，行为不变。共享函数不依赖轮数或车型，也不检查位置轴、机械范围、时间戳或传感器可信度。
+
+两种模型的 `WheelFeedbackStatus` 名称保留为共享枚举的别名，原来依赖不同枚举类型区分重载或特化的代码需要调整。独立共享检查测试与两种模型的 solver 测试共同覆盖这一职责。
+
 ```cmake
 add_subdirectory(path/to/lunokhod/kinematics)
 target_link_libraries(your_target PRIVATE kinematics)

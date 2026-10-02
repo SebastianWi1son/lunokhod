@@ -46,3 +46,15 @@
 契约定义位于 `contracts/mecanum/`，不依赖 solver；检查状态和分支结果分别位于 `contracts/mecanum/report/`、`contracts/mecanum/result/`。内部检查位于 `mecanum/check/`，正逆解编排位于 `mecanum/solve/`，不属于稳定公共入口。当前测试覆盖库层行为，不代替实车验收。
 
 职责整理仅改变头文件位置、内部作用域及引用，公共类型名称与求解行为不变。直接包含旧检查状态、分支结果或 `detail/` 头文件的消费方须更新路径；`chassis.hpp` 和两个 `solver.hpp` 入口保持不变。麦轮纯数学算法的直接入口改为 `mecanum/kinematic.hpp`，类型仍为 `lunokhod::kinematics::MecanumKinematic`。
+
+## 共享速度轴反馈检查
+
+`check/vel_axis_feedback.hpp` 提供 `lunokhod::kinematics::check::check_vel_axis_feedback(const VelAxisFeedback&)`：
+
+- 未提供测量时返回 `missing_measurement`，不解释保存的速度值。
+- 已提供 NaN 或 Inf 时返回 `non_finite`；已提供有限值时返回 `finite_measurement`。
+- 不判断测量是否可信、是否属于本拍、是否越过机械范围；本拍归属仍由调用方保证。`not_checked` 仅供尚未检查的报告初始化。
+
+实现来自 Diff 与 Mecanum 原先重复的单轮反馈检查；两种模型仍分别组装左右轮或四轮报告，并保留正解是否继续的原有条件。检查不依赖车型，未来的驱动轴也可复用，但不覆盖位置轴的检查。
+
+状态定义来自 `contracts/report/vel_axis_feedback_status.hpp` 中的 `lunokhod::VelAxisFeedbackStatus`。`diff::WheelFeedbackStatus` 和 `mecanum::WheelFeedbackStatus` 是该类型的别名，不再是两个不同的枚举；使用两者区分重载或特化的消费方需要迁移。

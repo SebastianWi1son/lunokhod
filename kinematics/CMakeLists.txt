@@ -89,6 +89,12 @@ target_compile_options(test_mecanum_solver PRIVATE
     -Wall -Wextra -Werror -fno-exceptions -fno-rtti)
 add_test(NAME test_mecanum_solver COMMAND test_mecanum_solver)
 
+add_executable(test_vel_axis_feedback test/test_vel_axis_feedback.cpp)
+target_link_libraries(test_vel_axis_feedback PRIVATE kinematics)
+target_compile_options(test_vel_axis_feedback PRIVATE
+    -Wall -Wextra -Werror -fno-exceptions -fno-rtti)
+add_test(NAME test_vel_axis_feedback COMMAND test_vel_axis_feedback)
+
 # Example: another individual executable file with main
 add_executable(example_diff examples/example.cpp)
 target_link_libraries(example_diff PRIVATE kinematics)

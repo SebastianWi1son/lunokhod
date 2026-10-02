@@ -8,6 +8,10 @@
 
 `request.hpp` 提供 `TwistRequest` 与 `CurvatureRequest`；`feedback/` 提供轴反馈、固定轮反馈、Swerve 与 Ackermann 反馈。
 
+`report/vel_axis_feedback_status.hpp` 提供共享的 `lunokhod::VelAxisFeedbackStatus`：`not_checked`、`missing_measurement`、`non_finite`、`finite_measurement`。它只描述速度轴测量是否提供及数值是否有限，不表示传感器可信度或机械范围合规。
+
+Diff 与 Mecanum 原有的两份 `WheelFeedbackStatus` 已提取为该共享类型；`diff::WheelFeedbackStatus` 与 `mecanum::WheelFeedbackStatus` 保留为类型别名。它们现在是同一类型，依赖原来两个不同枚举类型的重载或特化须调整；各自的 `FeedbackReport` 字段和默认状态保持不变。
+
 模型契约按职责组织：`geometry.hpp` 定义配置，`report/` 定义检查结论，`result/` 定义分支结果，`result.hpp` 汇总正逆解。`Status` 是单项检查结论，`FeedbackReport` 汇集逐轮结论，因此目录统一命名为 `report/`，但保留两种类型名称。各类型仍位于原模型命名空间，契约层不包含检查或求解实现。
 
 差速专属的几何、状态和结果位于 `diff/`，命名空间是 `lunokhod::diff`：
