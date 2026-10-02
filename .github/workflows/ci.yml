@@ -75,10 +75,10 @@ jobs:
         run: |
           case "${{ matrix.component }}" in
             contracts)                 want=0 ;;   # 纯类型库，无测试
-            kinematics)                want=3 ;;
+            kinematics)                want=4 ;;
             odometry)                  want=1 ;;
             actuator/wheel)             want=2 ;;
-            command/twist_acc_limiter) want=5 ;;   # 自身 2 + 引导进来的 kinematics 3
+            command/twist_acc_limiter) want=6 ;;   # 自身 2 + 引导进来的 kinematics 4
             chassis_loop)              want=1 ;;   # 装配层 7 组测试合成 1 个可执行文件
             *) echo "❌ 矩阵里新增了组件但忘了在这里登记期望条数"; exit 1 ;;
           esac
@@ -137,14 +137,14 @@ jobs:
           #include "wheel.hpp"
           // 命名空间（2026-09-17）：全仓类型在 lunokhod:: 之下（见 AGENTS.md §3）
           using namespace lunokhod;                    // Twist / WheelSpeeds / Pose
-          using namespace lunokhod::kinematics;        // MecanumDrive
+          using namespace lunokhod::kinematics;        // MecanumKinematic
           using namespace lunokhod::twist_acc_limiter; // TwistAccLimiter
           using namespace lunokhod::odometry;          // Odometry
           using namespace lunokhod::chassis_loop;      // ChassisLoop / WheelSet / WheelLoop
           static float fake_measure(uint8_t wheel_id, float dt) { (void)wheel_id; (void)dt; return 0.0f; }
           static void  fake_effort(uint8_t wheel_id, int16_t effort) { (void)wheel_id; (void)effort; }
           int main() {
-              MecanumDrive    chassis(0.10f, 0.12f, 0.03f);
+              MecanumKinematic    chassis(0.10f, 0.12f, 0.03f);
               TwistAccLimiter limiter(1.5f, 1.5f, 4.0f);
               Odometry        odom;
               (void)chassis.inverse_kinematics(Twist{0.5f, 0.0f, 0.0f});
@@ -153,7 +153,7 @@ jobs:
               // 装配层（接缝版）：被消费时能真用起来
               ChassisLoopConfig cfg;
               WheelSetConfig    wcfg;
-              WheelLoop<MecanumDrive> loop(cfg, WheelSet<MecanumDrive>(wcfg, chassis, fake_measure, fake_effort));
+              WheelLoop<MecanumKinematic> loop(cfg, WheelSet<MecanumKinematic>(wcfg, chassis, fake_measure, fake_effort));
               loop.set_cmd(Twist{0.3f, 0.0f, 0.0f});
               loop.tick(0.001f, 2u);
               return (loop.wheel_target(0) > 0.0f) ? 0 : 1;

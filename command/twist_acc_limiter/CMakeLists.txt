@@ -47,7 +47,7 @@ message(STATUS "twist_acc_limiter: 开发模式 -> 生成测试 / 示例")
 enable_testing()
 
 # ── 开发期独有：示例演示的是【链式集成】，所以它多一层对 kinematics 的依赖 ──
-#   库本体 / 测试都只用 contracts；只有 examples/ 里用了 DiffDrive（见其 include）。
+#   库本体 / 测试都只用 contracts；只有 examples/ 里用了 lunokhod::diff::Kinematic（见其 include）。
 #   把这条边放在开发期，库模式下的依赖就保持干净。
 if(NOT TARGET kinematics)
     if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/../../kinematics/CMakeLists.txt)
@@ -67,7 +67,7 @@ target_compile_options(test_twist_acc_limiter PRIVATE -Wall -Wextra -Werror)
 add_test(NAME test_twist_acc_limiter COMMAND test_twist_acc_limiter)
 
 # Example: another individual executable file with main
-# ⚠ 这个示例额外依赖 kinematics（它演示的是“限幅 → DiffDrive 逆解”的链式集成）
+# ⚠ 这个示例额外依赖 kinematics（它演示的是“限幅 → lunokhod::diff::Kinematic 逆解”的链式集成）
 add_executable(example_twist_acc_limiter examples/example_twist_acc_limiter.cpp)
 target_link_libraries(example_twist_acc_limiter PRIVATE twist_acc_limiter kinematics)
 target_compile_options(example_twist_acc_limiter PRIVATE -Wall -Wextra -Werror)

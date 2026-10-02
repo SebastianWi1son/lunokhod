@@ -1,13 +1,13 @@
 #pragma once
 
 #include "kinematics.hpp"
-namespace lunokhod::kinematics {
+namespace lunokhod::diff {
 
 
-// ----- 实现层: Drive Differential -----
-class DiffDrive : public Kinematics<DiffDrive> {
+// ----- 实现层: Kinematic Differential -----
+class Kinematic : public kinematics::Kinematics<Kinematic> {
 public:
-    DiffDrive(float wheelbase, float wheel_radius)
+    Kinematic(float wheelbase, float wheel_radius)
         : wb_(wheelbase), r_(wheel_radius) {}
 
     WheelSpeeds inverse_impl(const Twist &t_cmd) const {
@@ -15,7 +15,7 @@ public:
             { 1.0f / r_, 0.0f, -wb_ / (2.0f * r_) },   // Left
             { 1.0f / r_, 0.0f,  wb_ / (2.0f * r_) }    // Right
         };
-        return jacobian_apply(J, 2, t_cmd);
+        return kinematics::jacobian_apply(J, 2, t_cmd);
     }
 
     Twist forward_impl(const WheelSpeeds &fb) const {
@@ -32,4 +32,4 @@ private:
     float r_;       // radius (m)
 };
 
-}  // namespace lunokhod::kinematics
+}  // namespace lunokhod::diff

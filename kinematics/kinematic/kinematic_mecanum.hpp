@@ -4,9 +4,9 @@
 namespace lunokhod::kinematics {
 
 
-class MecanumDrive : public Kinematics<MecanumDrive> {
+class MecanumKinematic : public Kinematics<MecanumKinematic> {
 public:
-    MecanumDrive(float lx, float ly, float r)
+    MecanumKinematic(float lx, float ly, float r)
         :lx_(lx), ly_(ly), r_(r) {}
 
     WheelSpeeds inverse_impl(const Twist& t_cmd) const {

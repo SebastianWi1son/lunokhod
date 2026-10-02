@@ -11,7 +11,7 @@ namespace lunokhod::kinematics {
 //   （历史上的越界写栈就是这么来的：契约容量 6 与运行期 wn 是两个互不认识的数）。
 //   换成模板参数后：数组界 / 循环界 / 契约容量**天然一致**，非法轮数**写不出来**。
 template <uint8_t N>
-class OmniDrive : public Kinematics<OmniDrive<N>> {
+class OmniKinematic : public Kinematics<OmniKinematic<N>> {
 public:
     static constexpr uint8_t kMaxWheels = 6;    // 上界 = WheelSpeeds::values_ 的容量（契约容量）
     // 下界 = 3：N=2（γ=0）时 J 的 vx 列全为零（-sin0 = -sinπ = 0）→ 秩只有 2，
@@ -20,10 +20,10 @@ public:
     static constexpr uint8_t kMinWheels = 3;
 
     static_assert(N >= kMinWheels && N <= kMaxWheels,
-                  "OmniDrive: 轮数超出 [kMinWheels, kMaxWheels]"
+                  "OmniKinematic: 轮数超出 [kMinWheels, kMaxWheels]"
                   "（下界 = 全向可解的最小值、上界 = WheelSpeeds 契约容量，见上方常量定义）");
 
-    OmniDrive(float cr, float gamma, float wr) : cr_(cr), gamma_(gamma), wr_(wr) {}
+    OmniKinematic(float cr, float gamma, float wr) : cr_(cr), gamma_(gamma), wr_(wr) {}
 
     uint8_t wheel_count() const { return N; }   // 编译期就是 N
 

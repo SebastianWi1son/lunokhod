@@ -59,8 +59,8 @@ bool simulate(const char* name, Chassis& ch, const Leg* legs, int n, float dt) {
 int main() {
     const float dt = 0.01f;
 
-    // ---- DiffDrive: 正方形（前进 0.3m + 原地转 90°）× 4 ----
-    DiffDrive diff(0.16f, 0.03f);
+    // ---- lunokhod::diff::Kinematic: 正方形（前进 0.3m + 原地转 90°）× 4 ----
+    lunokhod::diff::Kinematic diff(0.16f, 0.03f);
     const Leg diff_legs[] = {
         {{0.3f, 0.0f, 0.0f}, 1.0f}, {{0.0f, 0.0f, 1.5707963f}, 1.0f},
         {{0.3f, 0.0f, 0.0f}, 1.0f}, {{0.0f, 0.0f, 1.5707963f}, 1.0f},
@@ -68,16 +68,16 @@ int main() {
         {{0.3f, 0.0f, 0.0f}, 1.0f}, {{0.0f, 0.0f, 1.5707963f}, 1.0f},
     };
 
-    // ---- MecanumDrive: 回字形（前进→横移→后退→横移回）+ 转 360° ----
-    MecanumDrive mec(0.1f, 0.1f, 0.03f);
+    // ---- MecanumKinematic: 回字形（前进→横移→后退→横移回）+ 转 360° ----
+    MecanumKinematic mec(0.1f, 0.1f, 0.03f);
     const Leg mec_legs[] = {
         {{0.3f, 0.0f, 0.0f}, 1.0f}, {{0.0f, 0.3f, 0.0f}, 1.0f},
         {{-0.3f, 0.0f, 0.0f}, 1.0f}, {{0.0f, -0.3f, 0.0f}, 1.0f},
         {{0.0f, 0.0f, 3.1415926f}, 2.0f},
     };
 
-    // ---- OmniDrive: 菱形斜线（(0.3,0.3) × 4 边）+ 转 360° ----
-    OmniDrive<3> omni(0.15f, 0.0f, 0.03f);
+    // ---- OmniKinematic: 菱形斜线（(0.3,0.3) × 4 边）+ 转 360° ----
+    OmniKinematic<3> omni(0.15f, 0.0f, 0.03f);
     const Leg omni_legs[] = {
         {{0.3f, 0.3f, 0.0f}, 1.0f}, {{0.0f, 0.0f, 1.5707963f}, 1.0f},
         {{0.3f, 0.3f, 0.0f}, 1.0f}, {{0.0f, 0.0f, 1.5707963f}, 1.0f},
@@ -86,9 +86,9 @@ int main() {
     };
 
     bool ok = true;
-    ok &= simulate("DiffDrive 正方形", diff, diff_legs, 8, dt);
-    ok &= simulate("MecanumDrive 回字形+旋转", mec, mec_legs, 5, dt);
-    ok &= simulate("OmniDrive 菱形", omni, omni_legs, 8, dt);
+    ok &= simulate("lunokhod::diff::Kinematic 正方形", diff, diff_legs, 8, dt);
+    ok &= simulate("MecanumKinematic 回字形+旋转", mec, mec_legs, 5, dt);
+    ok &= simulate("OmniKinematic 菱形", omni, omni_legs, 8, dt);
     printf("L3 仿真总判据: %s\n", ok ? "ALL PASS ✅" : "FAIL ❌");
     return ok ? 0 : 1;
 }

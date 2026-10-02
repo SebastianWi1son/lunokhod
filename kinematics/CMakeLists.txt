@@ -33,7 +33,7 @@ endif()
 add_library(kinematics INTERFACE)
 target_include_directories(kinematics INTERFACE
         ${CMAKE_CURRENT_SOURCE_DIR}
-        ${CMAKE_CURRENT_SOURCE_DIR}/drive
+        ${CMAKE_CURRENT_SOURCE_DIR}/kinematic
         ${CMAKE_CURRENT_SOURCE_DIR}/solver)
 target_link_libraries(kinematics INTERFACE contracts)
 
@@ -72,6 +72,16 @@ target_link_libraries(test_kinematics PRIVATE kinematics)
 target_compile_options(test_kinematics PRIVATE -Wall -Wextra -Werror)
 add_test(NAME test_kinematics COMMAND test_kinematics)
 
+# V2 solver tests also exercise the header-only ControllerCore.
+# Keep this dependency private to the test target.
+add_executable(test_diff_solver test/test_diff_solver.cpp)
+target_link_libraries(test_diff_solver PRIVATE kinematics)
+target_include_directories(test_diff_solver PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../chassis_loop)
+target_compile_options(test_diff_solver PRIVATE
+    -Wall -Wextra -Werror -fno-exceptions -fno-rtti)
+add_test(NAME test_diff_solver COMMAND test_diff_solver)
+
 # Example: another individual executable file with main
 add_executable(example_diff examples/example.cpp)
 target_link_libraries(example_diff PRIVATE kinematics)
@@ -87,7 +97,7 @@ add_test(NAME simulation_demo COMMAND simulation_demo)
 # ---------------------------------------------------------------------------
 # 反例编译测试：非法轮数**必须编不过**（改坏必红）
 #
-# 判据：`OmniDrive<7>` 若编过了，说明 drive_omni.hpp 里的 static_assert 被删/放宽了
+# 判据：`OmniKinematic<7>` 若编过了，说明 kinematic_omni.hpp 里的 static_assert 被删/放宽了
 #       → 配置阶段直接 FATAL_ERROR（本地与 CI 一起红），而不是静默退化成运行期越界。
 # 放在【开发模式】段内：消费方（库模式）不付这笔配置开销。
 # ---------------------------------------------------------------------------
@@ -98,12 +108,12 @@ foreach(_case IN ITEMS omni_over_capacity omni_under_minimum)
         SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/test/compile_fail/${_case}.cpp
         CMAKE_FLAGS
             "-DCMAKE_CXX_STANDARD=17"
-            "-DINCLUDE_DIRECTORIES=${CMAKE_CURRENT_SOURCE_DIR};${CMAKE_CURRENT_SOURCE_DIR}/drive;${CMAKE_CURRENT_SOURCE_DIR}/../contracts;${CMAKE_CURRENT_SOURCE_DIR}/../contracts/feedback"
+            "-DINCLUDE_DIRECTORIES=${CMAKE_CURRENT_SOURCE_DIR};${CMAKE_CURRENT_SOURCE_DIR}/kinematic;${CMAKE_CURRENT_SOURCE_DIR}/../contracts;${CMAKE_CURRENT_SOURCE_DIR}/../contracts/feedback"
         OUTPUT_VARIABLE _neg_out)
     if(_neg_${_case}_compiled)
         message(FATAL_ERROR
             "反例编译测试失败：test/compile_fail/${_case}.cpp 本应编不过，却编过了 ——\n"
-            "轮数边界守卫（OmniDrive 的 static_assert / kMinWheels / kMaxWheels）被删或放宽了。")
+            "轮数边界守卫（OmniKinematic 的 static_assert / kMinWheels / kMaxWheels）被删或放宽了。")
     endif()
 endforeach()
 message(STATUS "kinematics: 反例编译测试通过（超上界 + 低于下界两个非法轮数都编不过）")

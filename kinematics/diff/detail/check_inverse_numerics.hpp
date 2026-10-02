@@ -1,0 +1,28 @@
+#pragma once
+
+#include <cmath>
+
+#include "diff/geometry.hpp"
+#include "diff/inverse_numerics_status.hpp"
+
+namespace lunokhod::diff::detail {
+
+
+inline InverseNumericsStatus check_inverse_numerics(const Geometry& g) {
+    // is diameter finite check
+    const float diameter = 2.0f * g.wheel_radius_;
+    if (!std::isfinite(diameter)) { return InverseNumericsStatus::diameter_non_finite; }
+    // is linear coefficient finite/positive check
+    const float linear_coefficient = 1.0f / g.wheel_radius_;
+    if (!std::isfinite(linear_coefficient)) { return InverseNumericsStatus::linear_coefficient_non_finite; }
+    if (linear_coefficient <= 0.0f) { return InverseNumericsStatus::linear_coefficient_non_positive; }
+    // is angular coefficient finite/positive check
+    const float angular_coefficient = g.track_width_ / diameter;
+    if (!std::isfinite(angular_coefficient)) { return InverseNumericsStatus::angular_coefficient_non_finite; }
+    if (angular_coefficient <= 0.0f) { return InverseNumericsStatus::angular_coefficient_non_positive; }
+
+    return InverseNumericsStatus::valid;
+}
+
+
+}
