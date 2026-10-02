@@ -95,6 +95,12 @@ target_compile_options(test_vel_axis_feedback PRIVATE
     -Wall -Wextra -Werror -fno-exceptions -fno-rtti)
 add_test(NAME test_vel_axis_feedback COMMAND test_vel_axis_feedback)
 
+add_executable(test_twist_finite test/test_twist_finite.cpp)
+target_link_libraries(test_twist_finite PRIVATE kinematics)
+target_compile_options(test_twist_finite PRIVATE
+    -Wall -Wextra -Werror -fno-exceptions -fno-rtti)
+add_test(NAME test_twist_finite COMMAND test_twist_finite)
+
 # Example: another individual executable file with main
 add_executable(example_diff examples/example.cpp)
 target_link_libraries(example_diff PRIVATE kinematics)

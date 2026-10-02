@@ -58,3 +58,14 @@
 实现来自 Diff 与 Mecanum 原先重复的单轮反馈检查；两种模型仍分别组装左右轮或四轮报告，并保留正解是否继续的原有条件。检查不依赖车型，未来的驱动轴也可复用，但不覆盖位置轴的检查。
 
 状态定义来自 `contracts/report/vel_axis_feedback_status.hpp` 中的 `lunokhod::VelAxisFeedbackStatus`。`diff::WheelFeedbackStatus` 和 `mecanum::WheelFeedbackStatus` 是该类型的别名，不再是两个不同的枚举；使用两者区分重载或特化的消费方需要迁移。
+
+## 跨家族共享 Twist 有限性检查
+
+`check/twist_finite.hpp` 提供 `lunokhod::kinematics::check::check_twist_finite(const Twist&)`，返回 `contracts/report/twist_finite_status.hpp` 定义的 `lunokhod::TwistFiniteStatus`：
+
+- 按 `vx_`、`vy_`、`wz_` 顺序返回首个非有限分量对应的状态；NaN 与正负 Inf 均不通过。
+- 三个分量均有限时返回 `valid`，不修改输入，也不判断车型兼容、机械可达或观测可信。
+
+状态是全库共享契约，实现是 `kinematics` 内跨家族共享职责；来源是 Diff 与 Mecanum 原先重复的正解输出状态与检查。目前两种模型的 `check_forward_output()` 已委托给共享函数，正解公式、编排与结果交付条件不变，请求检查未修改。其他家族尚未接入，不能将可复用性视为已完成实现或验收。
+
+两个模型的 `ForwardOutputStatus` 名称保留为共享类型的别名，不再是两个不同的枚举；按原类型区分重载或特化的代码须迁移。`Twist` 只描述车体坐标系下、模型约定参考点的平面瞬时运动，不包含转向构型或位姿；有限性检查不能替代模型自己的反馈与求解检查。

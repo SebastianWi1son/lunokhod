@@ -45,6 +45,14 @@ Twist forward_kinematics(const WheelSpeeds& measured) const;
 
 两种模型的 `WheelFeedbackStatus` 名称保留为共享枚举的别名，原来依赖不同枚举类型区分重载或特化的代码需要调整。独立共享检查测试与两种模型的 solver 测试共同覆盖这一职责。
 
+## 跨家族共享 Twist 有限性检查
+
+`check/twist_finite.hpp` 提供 `lunokhod::kinematics::check::check_twist_finite(const Twist&)`，返回全库共享契约 `TwistFiniteStatus`。实现归属是 `kinematics` 内的跨家族共享职责，而不是固定轮家族专用检查；目前只接入 Diff 与 Mecanum 的正解输出，其他家族尚未接入。
+
+状态与实现分别来自两种模型原先重复的 `ForwardOutputStatus` 和 `check_forward_output()`。检查按 `vx_`、`vy_`、`wz_` 顺序报告首个非有限分量，全部有限时返回 `valid`；不判断运动可达性、转向构型、位姿或观测可信度，也不修改输入。
+
+模型的 `check_forward_output()` 保留为共享函数的阶段命名入口；`solve/forward.hpp`、正解公式、结果结构和请求检查均未修改。两个 `ForwardOutputStatus` 名称现在是共享枚举的别名，依赖原类型差异的重载或特化需迁移。共享检查测试覆盖有限值、NaN、正负 Inf 与多分量失败的报告顺序，solver 回归测试继续覆盖整条链路。
+
 ```cmake
 add_subdirectory(path/to/lunokhod/kinematics)
 target_link_libraries(your_target PRIVATE kinematics)

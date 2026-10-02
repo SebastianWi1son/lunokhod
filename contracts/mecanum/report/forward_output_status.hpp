@@ -1,14 +1,9 @@
 #pragma once
 
+#include "report/twist_finite_status.hpp"
+
 namespace lunokhod::mecanum {
 
+using ForwardOutputStatus = TwistFiniteStatus;
 
-enum class ForwardOutputStatus {
-    valid,
-    vx_non_finite,
-    vy_non_finite,
-    wz_non_finite,
-};
-
-
-}
+} // namespace lunokhod::mecanum
