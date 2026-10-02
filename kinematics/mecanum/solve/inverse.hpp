@@ -2,25 +2,26 @@
 
 #include "request.hpp"
 #include "mecanum/result/inverse.hpp"
+#include "mecanum/geometry.hpp"
 #include "mecanum/kinematic.hpp"
 
 #include "mecanum/check/request.hpp"
-#include "mecanum/check/geometry.hpp"
 #include "mecanum/check/inverse_numerics.hpp"
 #include "mecanum/check/inverse_output.hpp"
 
 namespace lunokhod::mecanum::solve {
 
-// The kinematic object must use the same geometry as the checks.
+// Geometry, cached status, and kinematic object must describe the same configuration.
 inline InverseResult solve_inverse(
     const TwistRequest& request,
     const Geometry& geometry,
+    GeometryStatus geometry_status,
     const kinematics::MecanumKinematic& kinematic) {
     InverseResult result;
     result.request_status_ = check::check_request(request);
     if (*result.request_status_ != RequestStatus::compatible) { return result; }
 
-    result.geometry_status_ = check::check_geometry(geometry);
+    result.geometry_status_ = geometry_status;
     if (*result.geometry_status_ != GeometryStatus::valid) { return result; }
 
     result.numerics_status_ = check::check_inverse_numerics(geometry);

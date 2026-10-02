@@ -5,6 +5,7 @@
 #include "mecanum/geometry.hpp"
 #include "mecanum/result.hpp"
 #include "mecanum/kinematic.hpp"
+#include "mecanum/check/geometry.hpp"
 
 #include "mecanum/solve/inverse.hpp"
 #include "mecanum/solve/forward.hpp"
@@ -19,6 +20,7 @@ public:
 
     explicit Solver(Geometry geometry)
         : geometry_(geometry),
+          geometry_status_(check::check_geometry(geometry)),
           kinematic_(geometry.half_wheelbase_,
                      geometry.half_track_width_,
                      geometry.wheel_radius_) {}
@@ -30,14 +32,15 @@ public:
                  float /* dt */) const {
         Result result;
         result.inverse_ = lunokhod::mecanum::solve::solve_inverse(
-            request, geometry_, kinematic_);
+            request, geometry_, geometry_status_, kinematic_);
         result.forward_ = lunokhod::mecanum::solve::solve_forward(
-            feedback, geometry_, kinematic_);
+            feedback, geometry_, geometry_status_, kinematic_);
         return result;
     }
 
 private:
     Geometry geometry_;
+    GeometryStatus geometry_status_;
     kinematics::MecanumKinematic kinematic_;
 };
 

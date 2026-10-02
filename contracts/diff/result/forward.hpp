@@ -12,7 +12,7 @@ namespace lunokhod::diff {
 
 
 struct ForwardResult {
-    // Absent means that this check was not performed.
+    // Absent means this branch did not reach the corresponding stage.
     std::optional<FeedbackReport> feedback_report_;
     std::optional<GeometryStatus> geometry_status_;
     std::optional<ForwardOutputStatus> output_status_;

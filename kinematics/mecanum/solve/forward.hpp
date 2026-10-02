@@ -2,19 +2,20 @@
 
 #include "feedback/feedback_fixed_wheel.hpp"
 #include "mecanum/result/forward.hpp"
+#include "mecanum/geometry.hpp"
 #include "mecanum/kinematic.hpp"
 
 #include "mecanum/check/feedback.hpp"
-#include "mecanum/check/geometry.hpp"
 #include "mecanum/check/forward_numerics.hpp"
 #include "mecanum/check/forward_output.hpp"
 
 namespace lunokhod::mecanum::solve {
 
-// The kinematic object must use the same geometry as the checks.
+// Geometry, cached status, and kinematic object must describe the same configuration.
 inline ForwardResult solve_forward(
     const FixedWheelFeedback<4>& feedback,
     const Geometry& geometry,
+    GeometryStatus geometry_status,
     const kinematics::MecanumKinematic& kinematic) {
     ForwardResult result;
     const FeedbackReport report = check::check_feedback(feedback);
@@ -27,7 +28,7 @@ inline ForwardResult solve_forward(
         return result;
     }
 
-    result.geometry_status_ = check::check_geometry(geometry);
+    result.geometry_status_ = geometry_status;
     if (*result.geometry_status_ != GeometryStatus::valid) { return result; }
 
     result.numerics_status_ = check::check_forward_numerics(geometry);

@@ -21,9 +21,9 @@ Twist forward_kinematics(const WheelSpeeds& measured) const;
 
 `diff/solver.hpp` 提供 `lunokhod::diff::Solver`，接收 `TwistRequest`、`FixedWheelFeedback<2>` 和 `dt`，返回 `diff::SolveResult`。它持有一份 `diff::Geometry` 和由同一配置构造的 `diff::Kinematic`，独立运行带检查的正、逆解，不访问硬件，也不替调用方决定停止或降级。
 
-检查函数位于 `diff/check/` 与 `lunokhod::diff::check`；正、逆解编排位于 `diff/solve/` 与 `lunokhod::diff::solve`。`check/` 返回状态或报告，`solve/` 编排检查、调用纯数学算法并组装分支结果，`Solver` 持有配置与算法对象并汇总两条独立链路。内部函数不属于稳定公共入口；几何重复检查尚未收敛。
+检查函数位于 `diff/check/` 与 `lunokhod::diff::check`；正、逆解编排位于 `diff/solve/` 与 `lunokhod::diff::solve`。`check/` 返回状态或报告，`solve/` 编排检查、调用纯数学算法并组装分支结果，`Solver` 持有配置与算法对象并汇总两条独立链路。内部函数不属于稳定公共入口。几何在 Solver 构造时检查一次并保存状态，分支到达几何阶段时复用。
 
-算法对象的收敛来源是正、逆解编排原先各自构造的相同配置对象，归属仅为 Diff 模型内部：两条链路通过 `const Kinematic&` 借用 Solver 的同一对象，仍分别进行检查和计算，一条失败不阻止另一条执行。对象构造只保存参数，不代表配置已通过检查；当前无重新配置接口。直接调用内部 `solve_inverse()` 或 `solve_forward()` 的代码需补入与几何一致的算法对象。公开 `Solver::solve()` 接口、检查顺序、结果报告与数学公式不变；Mecanum 采用同样的对象持有方式，但不共用算法类型或实例。
+算法对象的收敛来源是正、逆解编排原先各自构造的相同配置对象，归属仅为 Diff 模型内部：两条链路通过 `const Kinematic&` 借用 Solver 的同一对象，仍分别进行检查和计算，一条失败不阻止另一条执行。纯数学对象构造只保存参数；Solver 另外检查并保存几何状态，失败状态也会保留。当前无重新配置接口。内部正逆解函数需传入与同一配置一致的几何状态和算法对象；Diff 正解不再接收未使用的 Geometry。公开 `Solver::solve()` 接口、分支报告阶段与数学公式不变；Mecanum 采用同样的对象持有方式，但不共用算法类型或实例。
 
 差速专属契约来自 `contracts/diff/`。`TwistRequest`、轴反馈和固定轮反馈仍使用共享契约；“固定轮”不意味着不能横移，见[领域术语](../GLOSSARY.md)。
 
@@ -35,9 +35,11 @@ Twist forward_kinematics(const WheelSpeeds& measured) const;
 
 逆解接受有限横移，检查请求、几何、当前公式的数值条件及输出。正解逐轮报告反馈状态，只有四轮都提供有限测量才继续检查几何、公式数值条件及车体速度输出。失败不交付零值替代结果，也不做缺轮降级、限速或可信度判断；当前无状态实现不使用也不校验 `dt`。
 
-契约位于 `contracts/mecanum/`；检查与正逆解编排分别位于 `mecanum/check/`、`mecanum/solve/`，作用域分别是 `lunokhod::mecanum::check`、`lunokhod::mecanum::solve`，不属于稳定公共入口。纯数学算法位于 `mecanum/kinematic.hpp`，仍使用 `lunokhod::kinematics::MecanumKinematic`。几何重复检查尚未收敛。回归测试使用独立运动学复算，覆盖脏数据、数值边界、分支独立性、Solver 复制赋值和 `ControllerCore` 接入；尚未进行实车验收。
+契约位于 `contracts/mecanum/`；检查与正逆解编排分别位于 `mecanum/check/`、`mecanum/solve/`，作用域分别是 `lunokhod::mecanum::check`、`lunokhod::mecanum::solve`，不属于稳定公共入口。纯数学算法位于 `mecanum/kinematic.hpp`，仍使用 `lunokhod::kinematics::MecanumKinematic`。几何在 Solver 构造时检查一次并保存状态。回归测试使用独立运动学复算，覆盖脏数据、数值边界、分支独立性、Solver 复制赋值和 `ControllerCore` 接入；尚未进行实车验收。
 
-麦轮正、逆解编排原先各自构造相同配置的算法对象，现在通过 `const MecanumKinematic&` 借用 Solver 的同一对象。这项收敛仅在 Mecanum 模型内部，统一的是与 Diff 相同的持有方式，不是固定轮家族或全库共享算法。构造只保存参数，数学映射前仍分别执行原有检查；检查顺序、报告、公式和公开求解接口不变。直接调用内部正逆解函数需补入与几何一致的算法对象；当前无重新配置接口。
+麦轮正、逆解编排原先各自构造相同配置的算法对象，现在通过 `const MecanumKinematic&` 借用 Solver 的同一对象。这项收敛仅在 Mecanum 模型内部，统一的是与 Diff 相同的持有方式，不是固定轮家族或全库共享算法。纯数学对象构造只保存参数；Solver 另行检查并保存几何状态，分支到达原有几何阶段时报告该状态。请求、反馈、公式数值条件及输出仍逐拍检查，公式和公开求解接口不变。内部正逆解函数需传入同一配置的几何、保存的状态和算法对象；当前无重新配置接口。
+
+几何检查的复用分别收敛于 Diff 和 Mecanum 模型内部，来源是每种模型正逆解编排中重复的 `check_geometry()` 调用，不统一两种 Geometry。空阶段报告表示本分支未到达对应阶段，而非配置从未检查过；构造时检查可能早于请求或反馈检查，但每拍报告的阶段优先级保持不变。公式数值条件尚未缓存。
 
 本次职责整理改变了直接包含的头文件路径；旧 `detail/`、平铺分支结果和检查状态头文件需迁移至新路径。`diff/solver.hpp`、`mecanum/solver.hpp`、`chassis.hpp` 入口及公共类型名称不变，没有添加旧路径转发头。契约目录的 `report/` 与 `result/` 不引入新的公共类型命名空间。
 

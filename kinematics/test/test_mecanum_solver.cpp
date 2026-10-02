@@ -319,6 +319,58 @@ static void test_solver_copy_and_assignment() {
         near(result.forward_.twist_->wz_, 5.0 / 24);
     }
 }
+static void test_owned_geometry_status() {
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    for (float wheelbase : {0.25f, 0.0f, nan}) {
+        m::Geometry geometry{wheelbase, 0.5f, 0.125f};
+        const auto expected = !std::isfinite(wheelbase) ? m::GeometryStatus::non_finite
+            : wheelbase <= 0 ? m::GeometryStatus::non_positive : m::GeometryStatus::valid;
+        const m::Solver source{geometry};
+        const m::Solver copied{source};
+        m::Solver assigned{{1.0f, 1.0f, 0.25f}};
+        assigned = source;
+        geometry = {2.0f, 2.0f, 1.0f};
+
+        const m::Solver* solvers[] = {&source, &copied, &assigned};
+        for (const m::Solver* solver : solvers) {
+            for (int repeat = 0; repeat < 3; ++repeat) {
+                const auto result = solver->solve({{1, 2, 4}}, measured({1, 2, 4, 8}), 0);
+                CHECK(result.inverse_.geometry_status_ == expected);
+                CHECK(result.forward_.geometry_status_ == expected);
+                const bool valid = expected == m::GeometryStatus::valid;
+                CHECK(result.inverse_.wheel_speeds_.has_value() == valid);
+                CHECK(result.forward_.twist_.has_value() == valid);
+                if (valid) {
+                    const double wheels[] = {-32, 48, 0, 16};
+                    for (int wheel = 0; wheel < 4; ++wheel)
+                        near(result.inverse_.wheel_speeds_->values_[wheel], wheels[wheel]);
+                    near(result.forward_.twist_->vx_, 15.0 / 32);
+                    near(result.forward_.twist_->vy_, -3.0 / 32);
+                    near(result.forward_.twist_->wz_, 5.0 / 24);
+                } else {
+                    CHECK(!result.inverse_.numerics_status_);
+                    CHECK(!result.forward_.numerics_status_);
+                    CHECK(!result.inverse_.output_status_);
+                    CHECK(!result.forward_.output_status_);
+                }
+                // A saved geometry status is reported only when the branch reaches it.
+                const auto skipped = solver->solve({{nan, 0, 0}}, {}, 0);
+                CHECK(skipped.inverse_.request_status_ == m::RequestStatus::non_finite);
+                CHECK(!skipped.inverse_.geometry_status_);
+                CHECK(!skipped.forward_.geometry_status_);
+                CHECK(!skipped.inverse_.wheel_speeds_ && !skipped.forward_.twist_);
+            }
+        }
+    }
+    m::Solver valid{{0.25f, 0.5f, 0.125f}};
+    m::Solver invalid{{0, 0.5f, 0.125f}};
+    valid = invalid;
+    CHECK(valid.solve({{}}, measured({0, 0, 0, 0}), 0).inverse_.geometry_status_
+          == m::GeometryStatus::non_positive);
+    invalid = m::Solver{{0.25f, 0.5f, 0.125f}};
+    CHECK(invalid.solve({{}}, measured({0, 0, 0, 0}), 0).inverse_.wheel_speeds_);
+    CHECK(invalid.solve({{}}, measured({0, 0, 0, 0}), 0).forward_.twist_);
+}
 static void test_core_and_recovery() {
     static_assert(std::is_same<m::Solver::Request, TwistRequest>::value, "Request");
     static_assert(std::is_same<m::Solver::Feedback, FixedWheelFeedback<4>>::value, "Feedback");
@@ -363,6 +415,7 @@ int main() {
     test_geometry_and_numerics();
     test_output_reports_and_overflow();
     test_solver_copy_and_assignment();
+    test_owned_geometry_status();
     test_core_and_recovery();
     std::printf("PASS: Mecanum solver, %d checks\n", checks);
 }

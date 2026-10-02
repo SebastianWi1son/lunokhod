@@ -11,7 +11,7 @@
 namespace lunokhod::mecanum {
 
 struct InverseResult {
-    // Absent means that this check was not performed.
+    // Absent means this branch did not reach the corresponding stage.
     std::optional<RequestStatus> request_status_;
     std::optional<GeometryStatus> geometry_status_;
     std::optional<InverseNumericsStatus> numerics_status_;

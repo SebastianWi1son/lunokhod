@@ -1,19 +1,17 @@
 #pragma once
 
 #include "feedback_fixed_wheel.hpp"
-#include "diff/geometry.hpp"
 #include "diff/result/forward.hpp"
 #include "diff/kinematic.hpp"
 
 #include "diff/check/feedback.hpp"
-#include "diff/check/geometry.hpp"
 #include "diff/check/forward_output.hpp"
 
 namespace lunokhod::diff::solve {
 
-// The kinematic object must use the same geometry as the checks.
+// Geometry, cached status, and kinematic object must describe the same configuration.
 inline ForwardResult solve_forward(const FixedWheelFeedback<2>& feedback,
-                                   const Geometry& geometry,
+                                   GeometryStatus geometry_status,
                                    const Kinematic& kinematic) {
     ForwardResult result;
     const FeedbackReport report = check::check_feedback(feedback);
@@ -24,7 +22,7 @@ inline ForwardResult solve_forward(const FixedWheelFeedback<2>& feedback,
         return result;
     }
 
-    result.geometry_status_ = check::check_geometry(geometry);
+    result.geometry_status_ = geometry_status;
     if (*result.geometry_status_ != GeometryStatus::valid) { return result; }
 
     WheelSpeeds measured{};

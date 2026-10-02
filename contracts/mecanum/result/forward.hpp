@@ -11,7 +11,7 @@
 namespace lunokhod::mecanum {
 
 struct ForwardResult {
-    // Absent means that this check was not performed.
+    // Absent means this branch did not reach the corresponding stage.
     std::optional<FeedbackReport> feedback_report_;
     std::optional<GeometryStatus> geometry_status_;
     std::optional<ForwardNumericsStatus> numerics_status_;
