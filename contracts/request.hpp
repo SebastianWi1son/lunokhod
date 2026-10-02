@@ -1,6 +1,6 @@
 #pragma once
 
-#include "contracts.hpp"
+#include <contracts/contracts.hpp>
 
 namespace lunokhod {
 
@@ -11,13 +11,7 @@ struct TwistRequest {
     Twist twist_;
 };
 
-// Native request for the current front-steered vehicle model.
-// Reference point: the midpoint of the rear axle.
-// Curvature retains the steering intent even when speed is zero.
-struct CurvatureRequest {
-    float speed_;           // m/s
-    float curvature_;       // 1/m; positive for left steering
-};
+
 
 
 }

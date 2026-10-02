@@ -1,17 +1,78 @@
 # 架构
 
-lunokhod 是一组可独立消费的 C++17 底盘控制库。公共数据类型位于 `contracts`，其余组件按职责组合：
+## 产品定位
+
+lunokhod 是面向单刚体、平面轮式底盘的一个 C++17 库，工具按需组合，统一维护、版本、文档和构建入口。多个构建目标不意味着多个独立发布产品，也不要求接入完整控制框架。
+
+调用方可以直接使用纯运动学、使用带检查和事实报告的 Solver，或选择控制编排、执行器控制和里程计工具。使用深度可选，不是必须逐层接入的流水线。当前 Solver 输出理想轮速；完整执行器约束、更多车型和宿主适配仍须逐项实现与验收。
+
+核心不要求硬件访问、操作系统、ROS、动态分配、异常或 RTTI。库只交事实，不替调用方决定数据可信度、故障响应或安全策略。单轮控制使用 vendored ctlkit，不能把整个库称为没有第三方实现的“零依赖库”。
+
+## 源码归属
+
+以下为仓库根目录，不再另设内层 `lunokhod/`。include 路径相对仓库根，namespace 仍使用 `lunokhod`。
 
 ```text
-contracts ← kinematics
-contracts ← odometry
-contracts ← twist_acc_limiter
-contracts ← wheel（独立执行器层）
-chassis_loop ← contracts / kinematics / odometry / wheel / twist_acc_limiter
+仓库根/
+├── contracts/                  全库契约
+├── check/                      跨家族共享检查
+├── families/
+│   ├── fixed_wheel/
+│   │   ├── contracts/          固定轮反馈
+│   │   ├── feedback/           轮速打包
+│   │   ├── kinematics/base.hpp 共享数学设施
+│   │   ├── kinematics.hpp      可选数学聚合入口
+│   │   └── models/
+│   │       ├── diff/
+│   │       ├── mecanum/
+│   │       └── omni/
+│   ├── axle_steered/
+│   │   ├── contracts/          曲率请求
+│   │   └── models/ackermann/   当前反馈契约
+│   └── swerve/
+│       ├── contracts/          舵驱反馈
+│       └── models/independent_modules/ 现有 Solver 声明
+├── control/                    轻量纯计算编排
+├── chassis_loop/               保留现有固定轮循环
+├── command/
+├── actuator/
+└── odometry/
 ```
 
-根 CMake 工程是开发期聚合器，不是消费方入口。固件或其他项目应按需引入具体组件。
+模型专属 Geometry、Report、Result、算法、检查和 Solver 放在同一模型目录，契约位于其 `contracts/`；Omni 当前只有数学实现。家族共享内容属于家族，真正跨家族共享的内容才进入全库目录。家族可以仅有一个模型，不提前建立虚构模型、空目录或通用算法基类。
 
-典型数据流是：`Twist` 命令经限幅后进入逆运动学，得到 `WheelSpeeds`；执行器输出并测量轮速，再经正运动学得到实测 `Twist`，最后由里程计积分为 `Pose`。`chassis_loop` 提供这一编排，但不替应用决定故障策略或数据可信度。
+`axle_steered` 是本项目的车轴转向家族组织名称，不是所有转向轮的全集；Swerve 同样具有转向轮。家族依据机械组织、运动约束与求解原理，而不是只凭请求相同。术语见[领域词表](../../GLOSSARY.md)。
 
-各组件 README 说明独立接入方式；实际行为以源码和测试为准。
+namespace 表达家族和模型，不复制纯组织目录 `families/models`：
+
+- `lunokhod::fixed_wheel::diff`、`mecanum`、`omni` 提供各自的 `Kinematic`；Diff/Mecanum 各自提供 `Solver`。
+- `lunokhod::fixed_wheel::kinematics` 保存当前固定轮共享 Base 与数学设施。
+- `lunokhod::check` 保存全库共享检查；`fixed_wheel::feedback` 保存家族打包函数。
+- `lunokhod::axle_steered::ackermann` 保存当前 Ackermann 反馈；`lunokhod::swerve::independent_modules` 保存当前舵驱 Solver 声明。
+
+聚合头仅包含数学模型，不包含 Solver，也不建立一个万能算法对象。可见的内部 `check/`、`solve/` 不因此成为稳定公共接口。
+
+## 单向依赖与构建目标
+
+契约只依赖标准库和必要的更通用契约，不依赖算法；模型纯算法不依赖 Solver；检查消费契约，正逆解编排组合检查和算法，Solver 持有本模型配置与算法对象。Solver 不引入执行器、控制循环或里程计。
+
+当前构建目标：
+
+| target | 内容 | target 依赖 |
+|---|---|---|
+| `lunokhod::core` | 全库头文件的路径与 C++17 要求 | 无仓内编译目标 |
+| `lunokhod::wheel` | 单轮编译实现 | vendored ctlkit |
+| `lunokhod::twist_acc_limiter` | 指令限制器编译实现 | core 中的必要契约 |
+| `lunokhod::chassis_loop` | 现有装配工具 | core / wheel / twist_acc_limiter |
+
+`core` 是 INTERFACE 目标，不会包含或编译全部头文件。消费方按实际需要 include。选择完整控制循环会启用两个必要的编译工具；选择 core 不会注册它们。消费方默认无开发产物，详情见[集成指南](INTEGRATION.md)。
+
+## 当前链路与未实现范围
+
+Diff/Mecanum Solver 接收调用方已取得的请求与反馈，独立求解请求逆解与反馈正解。几何构造时检查一次；逐拍检查请求、反馈、公式数值条件和输出，失败报告不以合法零值代替。一条分支失败不阻止另一条执行。
+
+`ControllerCore<Solver>` 持有 Solver，转发 `step()`；当前只是纯计算入口，不是已实现的完整 V2 控制内核，也没有硬件副作用。它的头文件不引入具体模型、轮控或里程计。
+
+现有 `chassis_loop` 保留限幅、逆解、apply、measure、正解、里程计的顺序及行为，不降级为 legacy。未来可作为可选宿主编排工具演进为先取反馈、再求解并下发；该新顺序尚未实现，不在本次目录整理中改变。
+
+Swerve 当前只有契约和声明，Ackermann 当前只有契约；家族结构不表示算法、约束、更多车型或宿主已验收。具体固定轮行为见[模型契约](components/kinematics.md)，其余 V2 设计输入见[共享草案](../shared/V2_WORK.md)。目录与 namespace 迁移不改变冻结的 v1.0.0。

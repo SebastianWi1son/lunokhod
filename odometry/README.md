@@ -1,22 +1,9 @@
 # odometry
 
-`odometry` 把车体坐标系中的 `Twist` 积分为二维 `Pose`。它不读取编码器，也不知道底盘类型；调用方先用运动学正解得到实测 `Twist`，再交给它积分。
+odometry 将调用方提供的车体 Twist 积分为二维 Pose，不读取编码器，不依赖车型算法，也不判断测量可信度。
 
-公共入口是 `inc/odometry.hpp`，命名空间是 `lunokhod::odometry`，CMake target 是 `odometry`，唯一依赖是 `contracts`。
+公共头文件为 `<odometry/odometry.hpp>`，namespace 为 `lunokhod::odometry`，通过 `lunokhod::core` 使用。必要的数据依赖来自全库 contracts。
 
-除 `pose()` 与连续角 `yaw_continuous()` 外，组件还提供可选的 `SampleSink`。每次更新后可输出同一拍的时间、命令、实测轮速、实测车体速度和位姿，但不负责缓存或文件 I/O。
+SampleSink 仍保留当前逐拍时间、指令、轮速、车体速度和位姿记录形状，不负责缓存或文件 I/O。本次没有将其改为未来 MotionObservation 协议。
 
-积分顺序、标定系数和记录边界见[里程计组件说明](../docs/public/components/odometry.md)。
-
-```cmake
-add_subdirectory(path/to/lunokhod/odometry)
-target_link_libraries(your_target PRIVATE odometry)
-```
-
-单独构建和测试：
-
-```bash
-cmake -S odometry -B build/odometry
-cmake --build build/odometry -j
-ctest --test-dir build/odometry --output-on-failure
-```
+积分顺序、连续航向和记录条件见[里程计契约](../docs/public/components/odometry.md)。独立验证可在根工程构建后运行 `ctest --test-dir build -L odometry --output-on-failure`；金标在 tests/odometry，生成器在该目录的 tools/，分析工具在仓库 tools/odometry。

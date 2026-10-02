@@ -9,3 +9,5 @@ set_cmd → 加速度限幅 → 逆运动学 → apply → measure → 正运动
 `ActuatorSet` 需要提供 `inverse(Twist)`、`apply(WheelSpeeds, dt)`、`measure(WheelSpeeds)`、`forward(WheelSpeeds)` 和 `effort(index)`。仓内的 `WheelSet<Chassis>` 是一个可直接使用的实现，并通过 `WheelLoop` 别名接入。
 
 循环提供最近一拍的命令、实测速度、位姿、限幅标志、轮目标和 effort。它不决定安全策略、故障响应或传感器可信度；这些决定属于应用层。
+
+入口已迁至 `chassis_loop/`，链接可选目标 `lunokhod::chassis_loop`。当前实现不归为 legacy，但仍保留上述顺序，不代表未来反馈先行的通用宿主已经实现。轻量的 `ControllerCore` 独立位于 `control/`，只转发注入 Solver 的调用，使用它不需要启用完整控制循环。

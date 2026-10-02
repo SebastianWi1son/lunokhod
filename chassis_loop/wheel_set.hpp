@@ -1,9 +1,9 @@
 #pragma once
 
-#include "chassis.hpp"
-#include "chassis_loop.hpp"
-#include "contracts.hpp"
-#include "wheel.hpp"
+#include <families/fixed_wheel/kinematics.hpp>
+#include <chassis_loop/chassis_loop.hpp>
+#include <contracts/contracts.hpp>
+#include <actuator/wheel/wheel.hpp>
 #include <array>
 #include <cstdint>
 namespace lunokhod::chassis_loop {

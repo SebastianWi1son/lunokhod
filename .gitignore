@@ -1,6 +1,7 @@
 # 构建产物
 build/
-cmake-build-debug/
+build-*/
+cmake-build-*/
 
 # IDE
 .idea/
@@ -13,7 +14,7 @@ __pycache__/
 # 参考库（只读，来源可拉取，不进版本库）
 reference/
 
-# 本地仿真产物（tools/odometry_demo.cpp + tools/plot_odometry.py）
+# 本地仿真产物（tools/odometry/odometry_demo.cpp + tools/odometry/plot_odometry.py）
 run.csv
 run.png
 odometry_demo.png

@@ -1,24 +1,15 @@
 # chassis_loop
 
-`chassis_loop` 是底盘装配层。它不实现新的控制算法，而是在同一份 `dt` 与时间戳下固定执行：
+保留现有固定轮装配工具，不归为 legacy。本次只整理路径与构建依赖，不改变 tick 的顺序：
 
 ```text
-限幅 → 逆运动学 → 轮控输出 → 轮速测量 → 正运动学 → 位姿积分
+限幅 → 逆运动学 → apply → measure → 正运动学 → 里程计
 ```
 
-公共入口是 `inc/chassis_loop.hpp`；`inc/wheel_set.hpp` 提供现成的 `WheelSet<Chassis>` 和 `WheelLoop<Chassis>`。命名空间是 `lunokhod::chassis_loop`，CMake target 是 `chassis_loop`，它传递依赖其余五个组件。
+公共头文件为 `<chassis_loop/chassis_loop.hpp>`；`wheel_set.hpp` 提供 WheelSet 与 WheelLoop。namespace 仍为 `lunokhod::chassis_loop`。
 
-应用通过 `set_cmd()` 写入期望车体速度，每拍调用一次 `tick(dt, now)`，再从只读接口取得限幅后命令、实测速度、位姿和单轮状态。完整契约见[装配层组件说明](../docs/public/components/chassis_loop.md)。
+启用 `LUNOKHOD_BUILD_CHASSIS_LOOP` 后链接 `lunokhod::chassis_loop`；该完整工具需要 core、wheel 与 twist_acc_limiter。只使用 Solver + ControllerCore 则链接 core，不需要启用本工具。
 
-```cmake
-add_subdirectory(path/to/lunokhod/chassis_loop)
-target_link_libraries(your_target PRIVATE chassis_loop)
-```
+应用提供执行器适配并驱动 tick，库不拥有线程、定时器或 HAL。未来可演进为反馈先行的可选宿主编排，但当前仍是旧固定轮顺序，不声称已经实现新流程。
 
-单独构建和测试：
-
-```bash
-cmake -S chassis_loop -B build/chassis_loop
-cmake --build build/chassis_loop -j
-ctest --test-dir build/chassis_loop --output-on-failure
-```
+当前行为见[装配契约](../docs/public/components/chassis_loop.md)，接入见[集成指南](../docs/public/INTEGRATION.md)。根工程开发构建后，独立验证使用 `ctest --test-dir build -L chassis_loop --output-on-failure`。

@@ -13,7 +13,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 COMPONENTS = (
     "contracts",
-    "kinematics",
+    "families/fixed_wheel",
+    "families/axle_steered",
+    "families/swerve",
+    "control",
     "odometry",
     "actuator/wheel",
     "command/twist_acc_limiter",
@@ -43,6 +46,7 @@ ACTIVE_PREFIXES = (
 )
 ACTIVE_FILES = {
     Path("CONTRIBUTING.md"),
+    Path("GLOSSARY.md"),
     *(Path(component) / "README.md" for component in COMPONENTS),
 }
 
@@ -115,7 +119,7 @@ def check(root: Path) -> tuple[list[tuple[str, str, str]], list[str]]:
     for component in COMPONENTS:
         readme = f"{component}/README.md"
         if not (root / readme).exists():
-            errors.append(("组件入口", readme, "可独立消费的组件缺少 README"))
+            errors.append(("模块入口", readme, "按需消费的模块缺少 README"))
 
     for tracked_path in sorted(tracked):
         if Path(tracked_path).parts[:2] == ("docs", "agent"):
@@ -129,6 +133,7 @@ def check(root: Path) -> tuple[list[tuple[str, str, str]], list[str]]:
             or relative == "AGENTS.md"
             or relative == "docs/README.md"
             or relative == "CONTRIBUTING.md"
+            or relative == "GLOSSARY.md"
             or relative in {f"{component}/README.md" for component in COMPONENTS}
             or relative.startswith("docs/public/")
             or relative.startswith("docs/shared/")
@@ -152,7 +157,7 @@ def check(root: Path) -> tuple[list[tuple[str, str, str]], list[str]]:
 WHY = """\
 规则来源：新的 public/shared/user/agent 文档工作流
 
-  入口    根入口、三类文档入口与六个组件 README 必须存在
+  入口    根入口、三类文档入口与已配置模块 README 必须存在
   链接    活跃文档的本地链接必须存在
   Agent   docs/agent/ 是本地耗材，不得被 Git 跟踪
   隔离    活跃文档不得链接到 trash/ 或 legacy/
