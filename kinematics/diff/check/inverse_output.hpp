@@ -2,9 +2,10 @@
 
 #include <cmath>
 
-#include "diff/inverse_result.hpp"
+#include "contracts.hpp"
+#include "diff/report/inverse_output_status.hpp"
 
-namespace lunokhod::diff::detail {
+namespace lunokhod::diff::check {
 
 
 inline InverseOutputStatus check_inverse_output(const WheelSpeeds& ws) {

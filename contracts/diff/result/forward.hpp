@@ -3,21 +3,16 @@
 #include <optional>
 
 #include "contracts.hpp"
-#include "diff/geometry.hpp"
-#include "diff/feedback.hpp"
+#include "diff/report/forward_output_status.hpp"
+#include "diff/report/geometry_status.hpp"
+#include "diff/report/feedback.hpp"
 
 namespace lunokhod::diff {
 
 
-enum class ForwardOutputStatus {
-    valid,
-    vx_non_finite,
-    vy_non_finite,
-    wz_non_finite,
-};
 
 struct ForwardResult {
-    // Absent means that this check was not performed.
+    // Absent means this branch did not reach the corresponding stage.
     std::optional<FeedbackReport> feedback_report_;
     std::optional<GeometryStatus> geometry_status_;
     std::optional<ForwardOutputStatus> output_status_;

@@ -1,11 +1,11 @@
 #pragma once
 
-namespace lunokhod::diff {
+namespace lunokhod::mecanum {
 
 
 enum class InverseNumericsStatus {
     valid,
-    diameter_non_finite,
+    half_spacing_sum_non_finite,
     linear_coefficient_non_finite,
     linear_coefficient_non_positive,
     angular_coefficient_non_finite,

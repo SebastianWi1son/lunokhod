@@ -1,0 +1,14 @@
+#pragma once
+
+#include "diff/geometry.hpp"
+#include "diff/report/geometry_status.hpp"
+#include "check/positive_lengths.hpp"
+
+namespace lunokhod::diff::check {
+
+inline GeometryStatus check_geometry(const Geometry& geometry) {
+    return kinematics::check::check_positive_lengths(
+        std::array<float, 2>{geometry.track_width_, geometry.wheel_radius_});
+}
+
+} // namespace lunokhod::diff::check

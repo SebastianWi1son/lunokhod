@@ -1,7 +1,7 @@
 #pragma once
 
-#include "diff/inverse_result.hpp"
-#include "diff/forward_result.hpp"
+#include "diff/result/inverse.hpp"
+#include "diff/result/forward.hpp"
 
 namespace lunokhod::diff {
 

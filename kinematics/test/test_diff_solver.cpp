@@ -197,19 +197,19 @@ static void test_outputs() {
     WheelSpeeds wheels{};
     for (int count : {0, 1, 3, 6, 255}) {
         wheels.count_ = static_cast<uint8_t>(count);
-        CHECK(diff::detail::check_inverse_output(wheels) ==
+        CHECK(diff::check::check_inverse_output(wheels) ==
               diff::InverseOutputStatus::unexpected_wheel_count);
     }
     wheels.count_ = 2;
     for (int i = 2; i < 6; ++i) wheels.values_[i] = nan;
-    CHECK(diff::detail::check_inverse_output(wheels) == diff::InverseOutputStatus::valid);
+    CHECK(diff::check::check_inverse_output(wheels) == diff::InverseOutputStatus::valid);
     wheels.values_[0] = nan;
-    CHECK(diff::detail::check_inverse_output(wheels) == diff::InverseOutputStatus::left_non_finite);
+    CHECK(diff::check::check_inverse_output(wheels) == diff::InverseOutputStatus::left_non_finite);
     wheels.values_[0] = 0;
     wheels.values_[1] = inf;
-    CHECK(diff::detail::check_inverse_output(wheels) == diff::InverseOutputStatus::right_non_finite);
+    CHECK(diff::check::check_inverse_output(wheels) == diff::InverseOutputStatus::right_non_finite);
     wheels.values_[0] = nan;
-    CHECK(diff::detail::check_inverse_output(wheels) == diff::InverseOutputStatus::both_non_finite);
+    CHECK(diff::check::check_inverse_output(wheels) == diff::InverseOutputStatus::both_non_finite);
 
     const diff::ForwardOutputStatus expected[] = {
         diff::ForwardOutputStatus::vx_non_finite,
@@ -222,10 +222,10 @@ static void test_outputs() {
             if (axis == 0) twist.vx_ = dirty;
             if (axis == 1) twist.vy_ = dirty;
             if (axis == 2) twist.wz_ = dirty;
-            CHECK(diff::detail::check_forward_output(twist) == expected[axis]);
+            CHECK(diff::check::check_forward_output(twist) == expected[axis]);
         }
     }
-    CHECK(diff::detail::check_forward_output({nan, nan, nan}) == diff::ForwardOutputStatus::vx_non_finite);
+    CHECK(diff::check::check_forward_output({nan, nan, nan}) == diff::ForwardOutputStatus::vx_non_finite);
 
     const diff::Solver solver{{2, 1}};
     auto result = solver.solve({{max, 0, max}}, measured(0, 0), 0);
@@ -243,6 +243,82 @@ static void test_outputs() {
     result = solver.solve({{0, 0, 0}}, measured(-max, max), 0);
     CHECK(result.forward_.output_status_ == diff::ForwardOutputStatus::wz_non_finite);
     CHECK(!result.forward_.twist_);
+}
+
+static void test_solver_copy_and_assignment() {
+    diff::Geometry geometry{0.5f, 0.125f};
+    const diff::Solver source{geometry};
+    const diff::Solver copied{source};
+    diff::Solver assigned{{1.0f, 0.25f}};
+    assigned = source;
+    geometry = {std::numeric_limits<float>::quiet_NaN(), -1.0f};
+
+    // Geometry and the owned kinematic object must remain consistent.
+    const diff::Solver* solvers[] = {&source, &copied, &assigned};
+    for (const diff::Solver* solver : solvers) {
+        const auto result = solver->solve({{1, 0, 2}}, measured(4, 12), 0);
+        CHECK(result.inverse_.geometry_status_ == diff::GeometryStatus::valid);
+        CHECK(result.forward_.geometry_status_ == diff::GeometryStatus::valid);
+        CHECK(result.inverse_.wheel_speeds_);
+        CHECK(result.forward_.twist_);
+        CHECK(result.inverse_.wheel_speeds_->count_ == 2);
+        // Independent values for track 0.5 m and radius 0.125 m.
+        near(result.inverse_.wheel_speeds_->values_[0], 4);
+        near(result.inverse_.wheel_speeds_->values_[1], 12);
+        near(result.forward_.twist_->vx_, 1);
+        near(result.forward_.twist_->vy_, 0);
+        near(result.forward_.twist_->wz_, 2);
+    }
+}
+
+static void test_owned_geometry_status() {
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    for (float width : {0.5f, 0.0f, nan}) {
+        diff::Geometry geometry{width, 0.125f};
+        const auto expected = !std::isfinite(width) ? diff::GeometryStatus::non_finite
+            : width <= 0 ? diff::GeometryStatus::non_positive : diff::GeometryStatus::valid;
+        const diff::Solver source{geometry};
+        const diff::Solver copied{source};
+        diff::Solver assigned{{1.0f, 0.25f}};
+        assigned = source;
+        geometry = {2.0f, 1.0f};
+
+        const diff::Solver* solvers[] = {&source, &copied, &assigned};
+        for (const diff::Solver* solver : solvers) {
+            for (int repeat = 0; repeat < 3; ++repeat) {
+                const auto result = solver->solve({{1, 0, 2}}, measured(4, 12), 0);
+                CHECK(result.inverse_.geometry_status_ == expected);
+                CHECK(result.forward_.geometry_status_ == expected);
+                const bool valid = expected == diff::GeometryStatus::valid;
+                CHECK(result.inverse_.wheel_speeds_.has_value() == valid);
+                CHECK(result.forward_.twist_.has_value() == valid);
+                if (valid) {
+                    near(result.inverse_.wheel_speeds_->values_[0], 4);
+                    near(result.inverse_.wheel_speeds_->values_[1], 12);
+                    near(result.forward_.twist_->vx_, 1);
+                    near(result.forward_.twist_->wz_, 2);
+                } else {
+                    CHECK(!result.inverse_.numerics_status_);
+                    CHECK(!result.inverse_.output_status_);
+                    CHECK(!result.forward_.output_status_);
+                }
+                // A saved geometry status is reported only when the branch reaches it.
+                const auto skipped = solver->solve({{nan, 0, 0}}, {}, 0);
+                CHECK(skipped.inverse_.request_status_ == diff::RequestStatus::non_finite);
+                CHECK(!skipped.inverse_.geometry_status_);
+                CHECK(!skipped.forward_.geometry_status_);
+                CHECK(!skipped.inverse_.wheel_speeds_ && !skipped.forward_.twist_);
+            }
+        }
+    }
+    diff::Solver valid{{0.5f, 0.125f}};
+    diff::Solver invalid{{0, 0.125f}};
+    valid = invalid;
+    CHECK(valid.solve({{}}, measured(0, 0), 0).inverse_.geometry_status_
+          == diff::GeometryStatus::non_positive);
+    invalid = diff::Solver{{0.5f, 0.125f}};
+    CHECK(invalid.solve({{}}, measured(0, 0), 0).inverse_.wheel_speeds_);
+    CHECK(invalid.solve({{}}, measured(0, 0), 0).forward_.twist_);
 }
 
 static void test_core() {
@@ -278,6 +354,8 @@ int main() {
     test_feedback();
     test_geometry_and_coefficients();
     test_outputs();
+    test_solver_copy_and_assignment();
+    test_owned_geometry_status();
     test_core();
     std::printf("PASS: diff solver, %d checks\n", checks);
 }

@@ -3,9 +3,9 @@
 #include <cmath>
 
 #include "diff/geometry.hpp"
-#include "diff/inverse_numerics_status.hpp"
+#include "diff/report/inverse_numerics_status.hpp"
 
-namespace lunokhod::diff::detail {
+namespace lunokhod::diff::check {
 
 
 inline InverseNumericsStatus check_inverse_numerics(const Geometry& g) {

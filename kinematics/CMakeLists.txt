@@ -33,8 +33,7 @@ endif()
 add_library(kinematics INTERFACE)
 target_include_directories(kinematics INTERFACE
         ${CMAKE_CURRENT_SOURCE_DIR}
-        ${CMAKE_CURRENT_SOURCE_DIR}/kinematic
-        ${CMAKE_CURRENT_SOURCE_DIR}/solver)
+        ${CMAKE_CURRENT_SOURCE_DIR}/kinematic)
 target_link_libraries(kinematics INTERFACE contracts)
 
 # ===========================================================================
@@ -82,6 +81,40 @@ target_compile_options(test_diff_solver PRIVATE
     -Wall -Wextra -Werror -fno-exceptions -fno-rtti)
 add_test(NAME test_diff_solver COMMAND test_diff_solver)
 
+add_executable(test_mecanum_solver test/test_mecanum_solver.cpp)
+target_link_libraries(test_mecanum_solver PRIVATE kinematics)
+target_include_directories(test_mecanum_solver PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../chassis_loop)
+target_compile_options(test_mecanum_solver PRIVATE
+    -Wall -Wextra -Werror -fno-exceptions -fno-rtti)
+add_test(NAME test_mecanum_solver COMMAND test_mecanum_solver)
+
+add_executable(test_vel_axis_feedback test/test_vel_axis_feedback.cpp)
+target_link_libraries(test_vel_axis_feedback PRIVATE kinematics)
+target_compile_options(test_vel_axis_feedback PRIVATE
+    -Wall -Wextra -Werror -fno-exceptions -fno-rtti)
+add_test(NAME test_vel_axis_feedback COMMAND test_vel_axis_feedback)
+
+add_executable(test_twist_finite test/test_twist_finite.cpp)
+target_link_libraries(test_twist_finite PRIVATE kinematics)
+target_compile_options(test_twist_finite PRIVATE
+    -Wall -Wextra -Werror -fno-exceptions -fno-rtti)
+add_test(NAME test_twist_finite COMMAND test_twist_finite)
+
+# Shared positive-length validation and model geometry integration.
+add_executable(test_positive_lengths test/test_positive_lengths.cpp)
+target_link_libraries(test_positive_lengths PRIVATE kinematics)
+target_compile_options(test_positive_lengths PRIVATE
+    -Wall -Wextra -Werror -fno-exceptions -fno-rtti)
+add_test(NAME test_positive_lengths COMMAND test_positive_lengths)
+
+# Fixed-wheel feedback packaging, independent of the model algorithm.
+add_executable(test_fixed_wheel_speeds test/test_fixed_wheel_speeds.cpp)
+target_link_libraries(test_fixed_wheel_speeds PRIVATE kinematics)
+target_compile_options(test_fixed_wheel_speeds PRIVATE
+    -Wall -Wextra -Werror -fno-exceptions -fno-rtti)
+add_test(NAME test_fixed_wheel_speeds COMMAND test_fixed_wheel_speeds)
+
 # Example: another individual executable file with main
 add_executable(example_diff examples/example.cpp)
 target_link_libraries(example_diff PRIVATE kinematics)
@@ -117,6 +150,18 @@ foreach(_case IN ITEMS omni_over_capacity omni_under_minimum)
     endif()
 endforeach()
 message(STATUS "kinematics: 反例编译测试通过（超上界 + 低于下界两个非法轮数都编不过）")
+
+# Packaging must reject feedback larger than WheelSpeeds capacity.
+try_compile(_fixed_wheel_over_capacity_compiled
+    ${CMAKE_BINARY_DIR}/_neg_compile/fixed_wheel_over_capacity
+    SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/test/compile_fail/fixed_wheel_over_capacity.cpp
+    CMAKE_FLAGS
+        "-DCMAKE_CXX_STANDARD=17"
+        "-DINCLUDE_DIRECTORIES=${CMAKE_CURRENT_SOURCE_DIR};${CMAKE_CURRENT_SOURCE_DIR}/../contracts"
+    OUTPUT_VARIABLE _fixed_wheel_negative_output)
+if(_fixed_wheel_over_capacity_compiled)
+    message(FATAL_ERROR "Fixed-wheel packaging accepted an oversized wheel count")
+endif()
 
 # ---------------------------------------------------------------------------
 # odometry 已独立成组件（`../odometry/`），不再在本库注册。
