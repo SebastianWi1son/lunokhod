@@ -16,6 +16,8 @@ Diff 与 Mecanum 原有的两份 `WheelFeedbackStatus` 已提取为该共享类�
 
 `diff::ForwardOutputStatus` 与 `mecanum::ForwardOutputStatus` 保留为共享类型的别名，不再是两个不同的枚举；依赖不同类型区分重载或特化的代码须调整。该类型提取不改变正解结果字段或载荷交付条件。`Twist` 描述平面车体瞬时运动，不包含转向构型或位姿。
 
+`report/positive_lengths_status.hpp` 提供共享契约 `PositiveLengthsStatus`，仅描述一组长度是否全部有限且严格为正。来源是 Diff 与 Mecanum 相同的几何检查状态；两个模型的 `GeometryStatus` 保留为该类型的别名，不再是两个不同枚举，依赖原类型区分重载或特化的代码须调整。两种 Geometry 的字段与参考点仍各自定义；该状态不表示公式数值条件或任意车辆几何已通过检查。
+
 模型契约按职责组织：`geometry.hpp` 定义配置，`report/` 定义检查结论，`result/` 定义分支结果，`result.hpp` 汇总正逆解。`Status` 是单项检查结论，`FeedbackReport` 汇集逐轮结论，因此目录统一命名为 `report/`，但保留两种类型名称。各类型仍位于原模型命名空间，契约层不包含检查或求解实现。
 
 差速专属的几何、状态和结果位于 `diff/`，命名空间是 `lunokhod::diff`：

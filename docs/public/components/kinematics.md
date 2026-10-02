@@ -65,6 +65,14 @@ Mecanum 的 `Solver` 持有由其几何配置构造的一份 `MecanumKinematic`�
 
 状态定义来自 `contracts/report/vel_axis_feedback_status.hpp` 中的 `lunokhod::VelAxisFeedbackStatus`。`diff::WheelFeedbackStatus` 和 `mecanum::WheelFeedbackStatus` 是该类型的别名，不再是两个不同的枚举；使用两者区分重载或特化的消费方需要迁移。
 
+## 跨家族共享正长度检查
+
+`check/positive_lengths.hpp` 提供 `lunokhod::kinematics::check::check_positive_lengths(const std::array<float, N>&)`，要求 `N > 0`，返回全库共享契约 `PositiveLengthsStatus`。全部长度有限且严格为正时返回 `valid`；任何非有限项优先于非正项报告，不修改输入，不检查公式中间量或机械范围。
+
+来源是 Diff 与 Mecanum 的重复几何检查规则；实际消费者为两个模型的 `check_geometry()`，分别选择轮距/半间距与轮半径字段，Solver 继续在构造时保存检查状态。实现是跨家族正长度职责，不是统一的车辆几何验证器；不同 Geometry 和模型公式保持独立。
+
+`diff::GeometryStatus` 与 `mecanum::GeometryStatus` 保留为共享状态别名，依赖原来不同枚举类型区分重载或特化的代码须调整。检查优先级、阶段报告与结果交付条件不变。
+
 ## 跨家族共享 Twist 有限性检查
 
 `check/twist_finite.hpp` 提供 `lunokhod::kinematics::check::check_twist_finite(const Twist&)`，返回 `contracts/report/twist_finite_status.hpp` 定义的 `lunokhod::TwistFiniteStatus`：

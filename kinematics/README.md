@@ -51,6 +51,12 @@ Twist forward_kinematics(const WheelSpeeds& measured) const;
 
 两种模型的 `WheelFeedbackStatus` 名称保留为共享枚举的别名，原来依赖不同枚举类型区分重载或特化的代码需要调整。独立共享检查测试与两种模型的 solver 测试共同覆盖这一职责。
 
+## 跨家族共享正长度检查
+
+`check/positive_lengths.hpp` 提供 `lunokhod::kinematics::check::check_positive_lengths(std::array<float, N>)`，返回共享契约 `PositiveLengthsStatus`。它先检查整组长度是否有限，再检查是否严格为正；不修改输入，不检查公式中间量。实现来自 Diff 两项与 Mecanum 三项几何检查中重复的规则；各模型的 `check_geometry()` 仍负责选择自己的字段，供 Solver 构造时检查配置。
+
+共享归属是跨家族正长度检查，实际消费者仅为 Diff 和 Mecanum，不统一整个 Geometry，也不要求转向角等其他几何字段为正。两个 `GeometryStatus` 名称现在是共享枚举的别名；依赖原来不同类型的重载或特化需迁移。独立测试覆盖正负零、极小值、非有限优先级和两个模型的接入。
+
 ## 跨家族共享 Twist 有限性检查
 
 `check/twist_finite.hpp` 提供 `lunokhod::kinematics::check::check_twist_finite(const Twist&)`，返回全库共享契约 `TwistFiniteStatus`。实现归属是 `kinematics` 内的跨家族共享职责，而不是固定轮家族专用检查；目前接入 Diff 与 Mecanum 的正解输出和请求检查，其他家族尚未接入。

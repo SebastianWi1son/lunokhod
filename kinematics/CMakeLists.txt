@@ -101,6 +101,13 @@ target_compile_options(test_twist_finite PRIVATE
     -Wall -Wextra -Werror -fno-exceptions -fno-rtti)
 add_test(NAME test_twist_finite COMMAND test_twist_finite)
 
+# Shared positive-length validation and model geometry integration.
+add_executable(test_positive_lengths test/test_positive_lengths.cpp)
+target_link_libraries(test_positive_lengths PRIVATE kinematics)
+target_compile_options(test_positive_lengths PRIVATE
+    -Wall -Wextra -Werror -fno-exceptions -fno-rtti)
+add_test(NAME test_positive_lengths COMMAND test_positive_lengths)
+
 # Example: another individual executable file with main
 add_executable(example_diff examples/example.cpp)
 target_link_libraries(example_diff PRIVATE kinematics)

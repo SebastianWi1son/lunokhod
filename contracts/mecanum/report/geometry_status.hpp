@@ -1,11 +1,9 @@
 #pragma once
 
+#include "report/positive_lengths_status.hpp"
+
 namespace lunokhod::mecanum {
 
-enum class GeometryStatus {
-    valid,
-    non_finite,
-    non_positive,
-};
+using GeometryStatus = PositiveLengthsStatus;
 
 } // namespace lunokhod::mecanum
