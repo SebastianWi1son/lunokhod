@@ -19,9 +19,11 @@ Twist forward_kinematics(const WheelSpeeds& measured) const;
 
 ## 差速 solver
 
-`diff/solver.hpp` 提供 `lunokhod::diff::Solver`，接收 `TwistRequest`、`FixedWheelFeedback<2>` 和 `dt`，返回 `diff::SolveResult`。它持有一份 `diff::Geometry`，独立运行带检查的正、逆解，不访问硬件，也不替调用方决定停止或降级。
+`diff/solver.hpp` 提供 `lunokhod::diff::Solver`，接收 `TwistRequest`、`FixedWheelFeedback<2>` 和 `dt`，返回 `diff::SolveResult`。它持有一份 `diff::Geometry` 和由同一配置构造的 `diff::Kinematic`，独立运行带检查的正、逆解，不访问硬件，也不替调用方决定停止或降级。
 
-检查函数位于 `diff/check/` 与 `lunokhod::diff::check`；正、逆解编排位于 `diff/solve/` 与 `lunokhod::diff::solve`。`check/` 返回状态或报告，`solve/` 编排检查、调用纯数学算法并组装分支结果，`Solver` 持有配置并汇总两条独立链路。内部函数不属于稳定公共入口；检查顺序、几何重复检查和局部算法对象构造尚未收敛。
+检查函数位于 `diff/check/` 与 `lunokhod::diff::check`；正、逆解编排位于 `diff/solve/` 与 `lunokhod::diff::solve`。`check/` 返回状态或报告，`solve/` 编排检查、调用纯数学算法并组装分支结果，`Solver` 持有配置与算法对象并汇总两条独立链路。内部函数不属于稳定公共入口；几何重复检查尚未收敛。
+
+算法对象的收敛来源是正、逆解编排原先各自构造的相同配置对象，归属仅为 Diff 模型内部：两条链路通过 `const Kinematic&` 借用 Solver 的同一对象，仍分别进行检查和计算，一条失败不阻止另一条执行。对象构造只保存参数，不代表配置已通过检查；当前无重新配置接口。直接调用内部 `solve_inverse()` 或 `solve_forward()` 的代码需补入与几何一致的算法对象。公开 `Solver::solve()` 接口、检查顺序、结果报告与数学公式不变；Mecanum 尚未进行该项收敛。
 
 差速专属契约来自 `contracts/diff/`。`TwistRequest`、轴反馈和固定轮反馈仍使用共享契约；“固定轮”不意味着不能横移，见[领域术语](../GLOSSARY.md)。
 

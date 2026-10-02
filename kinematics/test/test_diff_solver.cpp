@@ -245,6 +245,32 @@ static void test_outputs() {
     CHECK(!result.forward_.twist_);
 }
 
+static void test_solver_copy_and_assignment() {
+    diff::Geometry geometry{0.5f, 0.125f};
+    const diff::Solver source{geometry};
+    const diff::Solver copied{source};
+    diff::Solver assigned{{1.0f, 0.25f}};
+    assigned = source;
+    geometry = {std::numeric_limits<float>::quiet_NaN(), -1.0f};
+
+    // Geometry and the owned kinematic object must remain consistent.
+    const diff::Solver* solvers[] = {&source, &copied, &assigned};
+    for (const diff::Solver* solver : solvers) {
+        const auto result = solver->solve({{1, 0, 2}}, measured(4, 12), 0);
+        CHECK(result.inverse_.geometry_status_ == diff::GeometryStatus::valid);
+        CHECK(result.forward_.geometry_status_ == diff::GeometryStatus::valid);
+        CHECK(result.inverse_.wheel_speeds_);
+        CHECK(result.forward_.twist_);
+        CHECK(result.inverse_.wheel_speeds_->count_ == 2);
+        // Independent values for track 0.5 m and radius 0.125 m.
+        near(result.inverse_.wheel_speeds_->values_[0], 4);
+        near(result.inverse_.wheel_speeds_->values_[1], 12);
+        near(result.forward_.twist_->vx_, 1);
+        near(result.forward_.twist_->vy_, 0);
+        near(result.forward_.twist_->wz_, 2);
+    }
+}
+
 static void test_core() {
     static_assert(std::is_same_v<diff::Solver::Request, TwistRequest>);
     static_assert(std::is_same_v<diff::Solver::Feedback, FixedWheelFeedback<2>>);
@@ -278,6 +304,7 @@ int main() {
     test_feedback();
     test_geometry_and_coefficients();
     test_outputs();
+    test_solver_copy_and_assignment();
     test_core();
     std::printf("PASS: diff solver, %d checks\n", checks);
 }

@@ -1,7 +1,6 @@
 #pragma once
 
 #include "request.hpp"
-#include "diff/check/geometry.hpp"
 #include "diff/result/inverse.hpp"
 #include "diff/kinematic.hpp"
 
@@ -12,10 +11,10 @@
 
 namespace lunokhod::diff::solve {
 
-
+// The kinematic object must use the same geometry as the checks.
 inline InverseResult solve_inverse(const TwistRequest& request,
-                                            const Geometry& geometry) {
-
+                                   const Geometry& geometry,
+                                   const Kinematic& kinematic) {
     InverseResult result;
 
     result.request_status_ = check::check_request(request);
@@ -27,9 +26,7 @@ inline InverseResult solve_inverse(const TwistRequest& request,
     result.numerics_status_ = check::check_inverse_numerics(geometry);
     if (*result.numerics_status_ != InverseNumericsStatus::valid) { return result; }
 
-    const Kinematic kinematic(geometry.track_width_, geometry.wheel_radius_);
     const WheelSpeeds ws = kinematic.inverse_kinematics(request.twist_);
-
     result.output_status_ = check::check_inverse_output(ws);
     if (*result.output_status_ != InverseOutputStatus::valid) { return result; }
 
@@ -37,8 +34,4 @@ inline InverseResult solve_inverse(const TwistRequest& request,
     return result;
 }
 
-
-
-
-
-}
+} // namespace lunokhod::diff::solve
