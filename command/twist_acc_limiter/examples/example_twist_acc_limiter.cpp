@@ -1,4 +1,4 @@
-// 链式演示：指令阶跃 → TwistAccLimiter 平滑 → DiffKinematic 逆解 → 轮速
+// 链式演示：指令阶跃 → TwistAccLimiter 平滑 → lunokhod::diff::Kinematic 逆解 → 轮速
 // 展示：限幅器把阶跃指令变成平滑斜坡，轮速单调爬升无跳变
 #include "twist_acc_limiter.hpp"
 #include "chassis.hpp"
@@ -12,7 +12,7 @@ using namespace lunokhod::kinematics;
 
 int main() {
     TwistAccLimiter limiter(1.0f, 1.0f, 2.0f);   // vx/vy: 1 m/s², wz: 2 rad/s²
-    DiffKinematic chassis(0.16f, 0.03f);             // 轮距 0.16m，轮半径 0.03m
+    lunokhod::diff::Kinematic chassis(0.16f, 0.03f);             // 轮距 0.16m，轮半径 0.03m
 
     const float dt = 0.01f;                      // 10ms 控制周期
     const Twist cmd{0.5f, 0.3f, 1.0f};           // 指令阶跃

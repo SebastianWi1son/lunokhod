@@ -3,13 +3,13 @@
 #include <optional>
 
 #include "contracts.hpp"
-#include "request_status_diff.hpp"
-#include "geometry_diff.hpp"
-#include "inverse_numerics_status_diff.hpp"
+#include "diff/request_status.hpp"
+#include "diff/geometry.hpp"
+#include "diff/inverse_numerics_status.hpp"
 
-namespace lunokhod {
+namespace lunokhod::diff {
 
-enum class DiffInverseOutputStatus {
+enum class InverseOutputStatus {
     valid,
     unexpected_wheel_count,
     left_non_finite,
@@ -17,12 +17,12 @@ enum class DiffInverseOutputStatus {
     both_non_finite,
 };
 
-struct DiffInverseResult {
+struct InverseResult {
     // Absent means that this check was not performed.
-    std::optional<DiffRequestStatus> request_status_;
-    std::optional<DiffGeometryStatus> geometry_status_;
-    std::optional<DiffInverseNumericsStatus> numerics_status_;
-    std::optional<DiffInverseOutputStatus> output_status_;
+    std::optional<RequestStatus> request_status_;
+    std::optional<GeometryStatus> geometry_status_;
+    std::optional<InverseNumericsStatus> numerics_status_;
+    std::optional<InverseOutputStatus> output_status_;
     // Present only after successful inverse solving and output validation.
     // Ideal wheel velocities before actuator constraints are applied.
     // Wheel order: left, right. Unit: rad/s.

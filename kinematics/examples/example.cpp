@@ -20,9 +20,9 @@ int main() {
     printf("== lunokhod kinematics 使用演示 ==\n\n");
 
     // ===== 1. 差速底盘（轮距 0.16m，轮半径 0.03m）=====
-    DiffKinematic diff(0.16f, 0.03f);
+    lunokhod::diff::Kinematic diff(0.16f, 0.03f);
     Twist cmd1{0.5f, 0.0f, 1.0f};                    // 指令：前进 0.5m/s + 自转 1rad/s
-    printf("[DiffKinematic]  cmd: 前进 0.5m/s + 旋转 1rad/s\n");
+    printf("[lunokhod::diff::Kinematic]  cmd: 前进 0.5m/s + 旋转 1rad/s\n");
     WheelSpeeds ws1 = diff.inverse_kinematics(cmd1); // inverse = 下发指令给轮速环
     print_ws("wheel", ws1);
     Twist back1 = diff.forward_kinematics(ws1);      // forward = 里程计观测（编码器→速度）

@@ -3,11 +3,11 @@
 #include <optional>
 #include "contracts.hpp"
 
-namespace lunokhod {
+namespace lunokhod::diff {
 
 
 // input valid
-enum class DiffRequestStatus {
+enum class RequestStatus {
     compatible,
     non_finite,
     lateral_motion,

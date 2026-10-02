@@ -59,8 +59,8 @@ bool simulate(const char* name, Chassis& ch, const Leg* legs, int n, float dt) {
 int main() {
     const float dt = 0.01f;
 
-    // ---- DiffKinematic: 正方形（前进 0.3m + 原地转 90°）× 4 ----
-    DiffKinematic diff(0.16f, 0.03f);
+    // ---- lunokhod::diff::Kinematic: 正方形（前进 0.3m + 原地转 90°）× 4 ----
+    lunokhod::diff::Kinematic diff(0.16f, 0.03f);
     const Leg diff_legs[] = {
         {{0.3f, 0.0f, 0.0f}, 1.0f}, {{0.0f, 0.0f, 1.5707963f}, 1.0f},
         {{0.3f, 0.0f, 0.0f}, 1.0f}, {{0.0f, 0.0f, 1.5707963f}, 1.0f},
@@ -86,7 +86,7 @@ int main() {
     };
 
     bool ok = true;
-    ok &= simulate("DiffKinematic 正方形", diff, diff_legs, 8, dt);
+    ok &= simulate("lunokhod::diff::Kinematic 正方形", diff, diff_legs, 8, dt);
     ok &= simulate("MecanumKinematic 回字形+旋转", mec, mec_legs, 5, dt);
     ok &= simulate("OmniKinematic 菱形", omni, omni_legs, 8, dt);
     printf("L3 仿真总判据: %s\n", ok ? "ALL PASS ✅" : "FAIL ❌");

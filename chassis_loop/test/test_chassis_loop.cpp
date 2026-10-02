@@ -183,7 +183,7 @@ static void test_cmd_is_post_limit_and_limit_precedes_inverse() {
 // ============ 4. 执行顺序 + 未用到的轮子不被触碰（决策 3）================
 static void test_order_and_unused_wheels() {
     zero_meas();
-    WheelLoop<DiffKinematic> loop(unlimited_cfg(), wset(DiffKinematic(0.24f, 0.03f)));
+    WheelLoop<lunokhod::diff::Kinematic> loop(unlimited_cfg(), wset(lunokhod::diff::Kinematic(0.24f, 0.03f)));
     ev_reset();
     loop.set_cmd(Twist{0.2f, 0.0f, 0.1f});
     for (int i = 0; i < 5; ++i) { loop.tick(0.01f, 1000u + 10u * static_cast<uint32_t>(i)); }

@@ -11,7 +11,7 @@ static int fails = 0;
 static bool close(float a, float b) { return (a - b < 1e-5f) && (b - a < 1e-5f); }
 
 static void test_diff() {
-    DiffKinematic chassis(0.16f, 0.03f);          // 轮距 0.16m，轮半径 0.03m
+    lunokhod::diff::Kinematic chassis(0.16f, 0.03f);          // 轮距 0.16m，轮半径 0.03m
     // 锚点：直行 0.5/0.03 = 50/3
     auto s1 = chassis.inverse_kinematics({0.5f, 0.0f, 0.0f});
     CHECK(s1.count_ == 2);

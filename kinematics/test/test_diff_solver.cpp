@@ -4,7 +4,7 @@
 #include <limits>
 #include <type_traits>
 
-#include "solver_diff.hpp"
+#include "diff/solver.hpp"
 #include "controller_core.hpp"
 
 using namespace lunokhod;
@@ -35,9 +35,9 @@ static FixedWheelFeedback<2> measured(float left, float right) {
 }
 
 static void test_nominal() {
-    for (const DiffGeometry geometry :
-         {DiffGeometry{0.5f, 0.125f}, {0.16f, 0.03f}, {1.2f, 0.21f}}) {
-        const DiffSolver solver{geometry};
+    for (const diff::Geometry geometry :
+         {diff::Geometry{0.5f, 0.125f}, {0.16f, 0.03f}, {1.2f, 0.21f}}) {
+        const diff::Solver solver{geometry};
         for (int i = -15; i <= 15; ++i) {
             for (int j = -10; j <= 10; ++j) {
                 const float vx = i * 0.07f;
@@ -47,18 +47,18 @@ static void test_nominal() {
                 const auto result = solver.solve(
                     {{vx, 0.0f, wz}}, measured(left, right), 0.01f);
 
-                CHECK(result.inverse_.request_status_ == DiffRequestStatus::compatible);
-                CHECK(result.inverse_.geometry_status_ == DiffGeometryStatus::valid);
-                CHECK(result.inverse_.numerics_status_ == DiffInverseNumericsStatus::valid);
-                CHECK(result.inverse_.output_status_ == DiffInverseOutputStatus::valid);
+                CHECK(result.inverse_.request_status_ == diff::RequestStatus::compatible);
+                CHECK(result.inverse_.geometry_status_ == diff::GeometryStatus::valid);
+                CHECK(result.inverse_.numerics_status_ == diff::InverseNumericsStatus::valid);
+                CHECK(result.inverse_.output_status_ == diff::InverseOutputStatus::valid);
                 CHECK(result.inverse_.wheel_speeds_);
                 CHECK(result.forward_.feedback_report_);
                 CHECK(result.forward_.feedback_report_->left_ ==
-                      DiffWheelFeedbackStatus::finite_measurement);
+                      diff::WheelFeedbackStatus::finite_measurement);
                 CHECK(result.forward_.feedback_report_->right_ ==
-                      DiffWheelFeedbackStatus::finite_measurement);
-                CHECK(result.forward_.geometry_status_ == DiffGeometryStatus::valid);
-                CHECK(result.forward_.output_status_ == DiffForwardOutputStatus::valid);
+                      diff::WheelFeedbackStatus::finite_measurement);
+                CHECK(result.forward_.geometry_status_ == diff::GeometryStatus::valid);
+                CHECK(result.forward_.output_status_ == diff::ForwardOutputStatus::valid);
                 CHECK(result.forward_.twist_);
 
                 // Independent double-precision equations, not DUT-generated values.
@@ -78,7 +78,7 @@ static void test_nominal() {
 }
 
 static void test_request() {
-    const DiffSolver solver{{0.5f, 0.125f}};
+    const diff::Solver solver{{0.5f, 0.125f}};
     const float nan = std::numeric_limits<float>::quiet_NaN();
     const float inf = std::numeric_limits<float>::infinity();
 
@@ -89,7 +89,7 @@ static void test_request() {
             if (axis == 1) request.vy_ = dirty;
             if (axis == 2) request.wz_ = dirty;
             const auto result = solver.solve({request}, measured(4, 12), 0.01f);
-            CHECK(result.inverse_.request_status_ == DiffRequestStatus::non_finite);
+            CHECK(result.inverse_.request_status_ == diff::RequestStatus::non_finite);
             CHECK(!result.inverse_.geometry_status_);
             CHECK(!result.inverse_.numerics_status_);
             CHECK(!result.inverse_.output_status_);
@@ -100,7 +100,7 @@ static void test_request() {
 
     for (float lateral : {1.0f, -1.0f, std::numeric_limits<float>::denorm_min()}) {
         const auto result = solver.solve({{0, lateral, 0}}, measured(4, 12), 0.01f);
-        CHECK(result.inverse_.request_status_ == DiffRequestStatus::lateral_motion);
+        CHECK(result.inverse_.request_status_ == diff::RequestStatus::lateral_motion);
         CHECK(!result.inverse_.geometry_status_);
         CHECK(!result.inverse_.wheel_speeds_);
         CHECK(result.forward_.twist_);
@@ -108,12 +108,12 @@ static void test_request() {
 }
 
 static void test_feedback() {
-    const DiffSolver solver{{0.5f, 0.125f}};
+    const diff::Solver solver{{0.5f, 0.125f}};
     const float nan = std::numeric_limits<float>::quiet_NaN();
-    const DiffWheelFeedbackStatus states[] = {
-        DiffWheelFeedbackStatus::missing_measurement,
-        DiffWheelFeedbackStatus::non_finite,
-        DiffWheelFeedbackStatus::finite_measurement,
+    const diff::WheelFeedbackStatus states[] = {
+        diff::WheelFeedbackStatus::missing_measurement,
+        diff::WheelFeedbackStatus::non_finite,
+        diff::WheelFeedbackStatus::finite_measurement,
     };
 
     for (int left = 0; left < 3; ++left) {
@@ -156,12 +156,12 @@ static void test_geometry_and_coefficients() {
 
     for (int dimension = 0; dimension < 2; ++dimension) {
         for (float dirty : {0.0f, -1.0f, nan, inf, -inf}) {
-            DiffGeometry geometry{0.5f, 0.125f};
+            diff::Geometry geometry{0.5f, 0.125f};
             if (dimension == 0) geometry.track_width_ = dirty;
             else geometry.wheel_radius_ = dirty;
             const auto expected = std::isfinite(dirty)
-                ? DiffGeometryStatus::non_positive : DiffGeometryStatus::non_finite;
-            const auto result = DiffSolver{geometry}.solve({{1, 0, 2}}, measured(4, 12), 0);
+                ? diff::GeometryStatus::non_positive : diff::GeometryStatus::non_finite;
+            const auto result = diff::Solver{geometry}.solve({{1, 0, 2}}, measured(4, 12), 0);
             CHECK(result.inverse_.geometry_status_ == expected);
             CHECK(result.forward_.geometry_status_ == expected);
             CHECK(!result.inverse_.numerics_status_);
@@ -172,16 +172,16 @@ static void test_geometry_and_coefficients() {
         }
     }
 
-    struct Case { DiffGeometry geometry; DiffInverseNumericsStatus expected; };
+    struct Case { diff::Geometry geometry; diff::InverseNumericsStatus expected; };
     const Case cases[] = {
-        {{max, max}, DiffInverseNumericsStatus::diameter_non_finite},
-        {{1, tiny}, DiffInverseNumericsStatus::linear_coefficient_non_finite},
-        {{max, 0.25f}, DiffInverseNumericsStatus::angular_coefficient_non_finite},
-        {{tiny, max / 4}, DiffInverseNumericsStatus::angular_coefficient_non_positive},
+        {{max, max}, diff::InverseNumericsStatus::diameter_non_finite},
+        {{1, tiny}, diff::InverseNumericsStatus::linear_coefficient_non_finite},
+        {{max, 0.25f}, diff::InverseNumericsStatus::angular_coefficient_non_finite},
+        {{tiny, max / 4}, diff::InverseNumericsStatus::angular_coefficient_non_positive},
     };
     for (const auto& test : cases) {
-        const auto result = DiffSolver{test.geometry}.solve({{0, 0, 1}}, measured(0, 0), 0);
-        CHECK(result.inverse_.geometry_status_ == DiffGeometryStatus::valid);
+        const auto result = diff::Solver{test.geometry}.solve({{0, 0, 1}}, measured(0, 0), 0);
+        CHECK(result.inverse_.geometry_status_ == diff::GeometryStatus::valid);
         CHECK(result.inverse_.numerics_status_ == test.expected);
         CHECK(!result.inverse_.output_status_);
         CHECK(!result.inverse_.wheel_speeds_);
@@ -197,24 +197,24 @@ static void test_outputs() {
     WheelSpeeds wheels{};
     for (int count : {0, 1, 3, 6, 255}) {
         wheels.count_ = static_cast<uint8_t>(count);
-        CHECK(detail::check_inverse_output_diff(wheels) ==
-              DiffInverseOutputStatus::unexpected_wheel_count);
+        CHECK(diff::detail::check_inverse_output(wheels) ==
+              diff::InverseOutputStatus::unexpected_wheel_count);
     }
     wheels.count_ = 2;
     for (int i = 2; i < 6; ++i) wheels.values_[i] = nan;
-    CHECK(detail::check_inverse_output_diff(wheels) == DiffInverseOutputStatus::valid);
+    CHECK(diff::detail::check_inverse_output(wheels) == diff::InverseOutputStatus::valid);
     wheels.values_[0] = nan;
-    CHECK(detail::check_inverse_output_diff(wheels) == DiffInverseOutputStatus::left_non_finite);
+    CHECK(diff::detail::check_inverse_output(wheels) == diff::InverseOutputStatus::left_non_finite);
     wheels.values_[0] = 0;
     wheels.values_[1] = inf;
-    CHECK(detail::check_inverse_output_diff(wheels) == DiffInverseOutputStatus::right_non_finite);
+    CHECK(diff::detail::check_inverse_output(wheels) == diff::InverseOutputStatus::right_non_finite);
     wheels.values_[0] = nan;
-    CHECK(detail::check_inverse_output_diff(wheels) == DiffInverseOutputStatus::both_non_finite);
+    CHECK(diff::detail::check_inverse_output(wheels) == diff::InverseOutputStatus::both_non_finite);
 
-    const DiffForwardOutputStatus expected[] = {
-        DiffForwardOutputStatus::vx_non_finite,
-        DiffForwardOutputStatus::vy_non_finite,
-        DiffForwardOutputStatus::wz_non_finite,
+    const diff::ForwardOutputStatus expected[] = {
+        diff::ForwardOutputStatus::vx_non_finite,
+        diff::ForwardOutputStatus::vy_non_finite,
+        diff::ForwardOutputStatus::wz_non_finite,
     };
     for (int axis = 0; axis < 3; ++axis) {
         for (float dirty : {nan, inf, -inf}) {
@@ -222,36 +222,36 @@ static void test_outputs() {
             if (axis == 0) twist.vx_ = dirty;
             if (axis == 1) twist.vy_ = dirty;
             if (axis == 2) twist.wz_ = dirty;
-            CHECK(check_forward_output_diff(twist) == expected[axis]);
+            CHECK(diff::detail::check_forward_output(twist) == expected[axis]);
         }
     }
-    CHECK(check_forward_output_diff({nan, nan, nan}) == DiffForwardOutputStatus::vx_non_finite);
+    CHECK(diff::detail::check_forward_output({nan, nan, nan}) == diff::ForwardOutputStatus::vx_non_finite);
 
-    const DiffSolver solver{{2, 1}};
+    const diff::Solver solver{{2, 1}};
     auto result = solver.solve({{max, 0, max}}, measured(0, 0), 0);
-    CHECK(result.inverse_.output_status_ == DiffInverseOutputStatus::right_non_finite);
+    CHECK(result.inverse_.output_status_ == diff::InverseOutputStatus::right_non_finite);
     CHECK(!result.inverse_.wheel_speeds_);
     result = solver.solve({{-max, 0, max}}, measured(0, 0), 0);
-    CHECK(result.inverse_.output_status_ == DiffInverseOutputStatus::left_non_finite);
-    result = DiffSolver{{0.5f, 0.125f}}.solve({{max, 0, 0}}, measured(0, 0), 0);
-    CHECK(result.inverse_.output_status_ == DiffInverseOutputStatus::both_non_finite);
+    CHECK(result.inverse_.output_status_ == diff::InverseOutputStatus::left_non_finite);
+    result = diff::Solver{{0.5f, 0.125f}}.solve({{max, 0, 0}}, measured(0, 0), 0);
+    CHECK(result.inverse_.output_status_ == diff::InverseOutputStatus::both_non_finite);
 
     result = solver.solve({{0, 0, 0}}, measured(max, max), 0);
-    CHECK(result.forward_.output_status_ == DiffForwardOutputStatus::vx_non_finite);
+    CHECK(result.forward_.output_status_ == diff::ForwardOutputStatus::vx_non_finite);
     CHECK(!result.forward_.twist_);
     CHECK(result.inverse_.wheel_speeds_);
     result = solver.solve({{0, 0, 0}}, measured(-max, max), 0);
-    CHECK(result.forward_.output_status_ == DiffForwardOutputStatus::wz_non_finite);
+    CHECK(result.forward_.output_status_ == diff::ForwardOutputStatus::wz_non_finite);
     CHECK(!result.forward_.twist_);
 }
 
 static void test_core() {
-    static_assert(std::is_same_v<DiffSolver::Request, TwistRequest>);
-    static_assert(std::is_same_v<DiffSolver::Feedback, FixedWheelFeedback<2>>);
-    static_assert(std::is_same_v<DiffSolver::Result, DiffSolveResult>);
+    static_assert(std::is_same_v<diff::Solver::Request, TwistRequest>);
+    static_assert(std::is_same_v<diff::Solver::Feedback, FixedWheelFeedback<2>>);
+    static_assert(std::is_same_v<diff::Solver::Result, diff::SolveResult>);
 
-    DiffGeometry geometry{0.5f, 0.125f};
-    ControllerCore<DiffSolver> core{DiffSolver{geometry}};
+    diff::Geometry geometry{0.5f, 0.125f};
+    ControllerCore<diff::Solver> core{diff::Solver{geometry}};
     geometry.wheel_radius_ = 1; // The core's solver owns a geometry copy.
     for (float dt : {0.01f, 0.0f, -1.0f,
                      std::numeric_limits<float>::quiet_NaN(),

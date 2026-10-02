@@ -1,9 +1,9 @@
 #pragma once
 
-namespace lunokhod {
+namespace lunokhod::diff {
 
 
-enum class DiffInverseNumericsStatus {
+enum class InverseNumericsStatus {
     valid,
     diameter_non_finite,
     linear_coefficient_non_finite,
