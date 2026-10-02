@@ -51,6 +51,12 @@ Twist forward_kinematics(const WheelSpeeds& measured) const;
 
 两种模型的 `WheelFeedbackStatus` 名称保留为共享枚举的别名，原来依赖不同枚举类型区分重载或特化的代码需要调整。独立共享检查测试与两种模型的 solver 测试共同覆盖这一职责。
 
+## 固定轮家族反馈打包
+
+`fixed_wheel/feedback/wheel_speeds.hpp` 提供 `lunokhod::kinematics::fixed_wheel::copy_wheel_speeds(const FixedWheelFeedback<N>&)`。它按输入数组顺序复制速度，设置轮数并将未使用的容量位置初始化为零，编译期拒绝超出 `WheelSpeeds` 容量的轮数。不检查 `has_meas_`、有限性或可信度，也不清洗脏数值。
+
+来源是 Diff 和 Mecanum 正解中重复的轮数及速度数组填充，归属固定轮家族，实际消费者仅为这两条正解链路。它们仍在原有反馈、几何及公式数值阶段通过后才调用该函数；各模型轮序、逐轮报告、阶段优先级、缺轮处理和算法不变。该函数不把 Swerve 转向反馈或 Ackermann 构型打包为完整车体状态。
+
 ## 跨家族共享正长度检查
 
 `check/positive_lengths.hpp` 提供 `lunokhod::kinematics::check::check_positive_lengths(std::array<float, N>)`，返回共享契约 `PositiveLengthsStatus`。它先检查整组长度是否有限，再检查是否严格为正；不修改输入，不检查公式中间量。实现来自 Diff 两项与 Mecanum 三项几何检查中重复的规则；各模型的 `check_geometry()` 仍负责选择自己的字段，供 Solver 构造时检查配置。

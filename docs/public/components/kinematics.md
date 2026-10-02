@@ -65,6 +65,12 @@ Mecanum 的 `Solver` 持有由其几何配置构造的一份 `MecanumKinematic`�
 
 状态定义来自 `contracts/report/vel_axis_feedback_status.hpp` 中的 `lunokhod::VelAxisFeedbackStatus`。`diff::WheelFeedbackStatus` 和 `mecanum::WheelFeedbackStatus` 是该类型的别名，不再是两个不同的枚举；使用两者区分重载或特化的消费方需要迁移。
 
+## 固定轮家族反馈打包
+
+`fixed_wheel/feedback/wheel_speeds.hpp` 的 `lunokhod::kinematics::fixed_wheel::copy_wheel_speeds()` 按 `FixedWheelFeedback<N>` 的数组顺序生成 `WheelSpeeds`，轮数为 N，未使用容量位置为零；N 必须为正且不超过输出容量。它仅复制速度，不检查测量是否提供或有限，不修改输入，不将 NaN/Inf 清成零。
+
+来源是 Diff/Mecanum 正解中的重复打包，归属固定轮家族，实际消费者仅为两种模型的正解。它们只有通过原有前置检查才调用此函数，之后仍调用各自算法与输出检查；报告、轮序及分支独立性不变。直接调用者必须先检查反馈，才能将打包数值解释为测量。该函数不是全库反馈检查或完整车体状态转换器。
+
 ## 跨家族共享正长度检查
 
 `check/positive_lengths.hpp` 提供 `lunokhod::kinematics::check::check_positive_lengths(const std::array<float, N>&)`，要求 `N > 0`，返回全库共享契约 `PositiveLengthsStatus`。全部长度有限且严格为正时返回 `valid`；任何非有限项优先于非正项报告，不修改输入，不检查公式中间量或机械范围。

@@ -3,6 +3,7 @@
 #include "feedback_fixed_wheel.hpp"
 #include "diff/result/forward.hpp"
 #include "diff/kinematic.hpp"
+#include "fixed_wheel/feedback/wheel_speeds.hpp"
 
 #include "diff/check/feedback.hpp"
 #include "diff/check/forward_output.hpp"
@@ -25,10 +26,8 @@ inline ForwardResult solve_forward(const FixedWheelFeedback<2>& feedback,
     result.geometry_status_ = geometry_status;
     if (*result.geometry_status_ != GeometryStatus::valid) { return result; }
 
-    WheelSpeeds measured{};
-    measured.count_ = 2;
-    measured.values_[0] = feedback.wheel_[0].velocity_;
-    measured.values_[1] = feedback.wheel_[1].velocity_;
+    const WheelSpeeds measured =
+        kinematics::fixed_wheel::copy_wheel_speeds(feedback);
 
     const Twist observed = kinematic.forward_kinematics(measured);
     result.output_status_ = check::check_forward_output(observed);

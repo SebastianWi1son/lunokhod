@@ -4,6 +4,7 @@
 #include "mecanum/result/forward.hpp"
 #include "mecanum/geometry.hpp"
 #include "mecanum/kinematic.hpp"
+#include "fixed_wheel/feedback/wheel_speeds.hpp"
 
 #include "mecanum/check/feedback.hpp"
 #include "mecanum/check/forward_numerics.hpp"
@@ -34,12 +35,8 @@ inline ForwardResult solve_forward(
     result.numerics_status_ = check::check_forward_numerics(geometry);
     if (*result.numerics_status_ != ForwardNumericsStatus::valid) { return result; }
 
-    WheelSpeeds measured{};
-    measured.count_ = 4;
-    measured.values_[0] = feedback.wheel_[0].velocity_;
-    measured.values_[1] = feedback.wheel_[1].velocity_;
-    measured.values_[2] = feedback.wheel_[2].velocity_;
-    measured.values_[3] = feedback.wheel_[3].velocity_;
+    const WheelSpeeds measured =
+        kinematics::fixed_wheel::copy_wheel_speeds(feedback);
 
     const Twist observed = kinematic.forward_kinematics(measured);
     result.output_status_ = check::check_forward_output(observed);
