@@ -72,6 +72,16 @@ target_link_libraries(test_kinematics PRIVATE kinematics)
 target_compile_options(test_kinematics PRIVATE -Wall -Wextra -Werror)
 add_test(NAME test_kinematics COMMAND test_kinematics)
 
+# V2 solver tests also exercise the header-only ControllerCore.
+# Keep this dependency private to the test target.
+add_executable(test_diff_solver test/test_diff_solver.cpp)
+target_link_libraries(test_diff_solver PRIVATE kinematics)
+target_include_directories(test_diff_solver PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../chassis_loop)
+target_compile_options(test_diff_solver PRIVATE
+    -Wall -Wextra -Werror -fno-exceptions -fno-rtti)
+add_test(NAME test_diff_solver COMMAND test_diff_solver)
+
 # Example: another individual executable file with main
 add_executable(example_diff examples/example.cpp)
 target_link_libraries(example_diff PRIVATE kinematics)
