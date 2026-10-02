@@ -17,7 +17,16 @@
 
 通用类型仍位于 `lunokhod`，不会因差速 namespace 整理而复制一份。差速的 `FeedbackReport` 不是所有固定轮或 Swerve 模型的通用报告。
 
-基础公共头文件是 `contracts.hpp`，CMake target 是 `contracts`。这是纯头文件组件，没有独立测试程序；差速契约行为由 `kinematics` 的 solver 测试覆盖。
+麦轮专属契约位于 `mecanum/`，命名空间是 `lunokhod::mecanum`：
+
+- `mecanum/geometry.hpp`：对称矩形四轮、等轮半径的 `Geometry` 与检查状态；参考点为轮组矩形中心。
+- `mecanum/feedback.hpp`：前左、前右、后左、后右的四轮 `FeedbackReport`。
+- `mecanum/result.hpp`：组合正、逆解的 `SolveResult`；分支结果分别位于 `inverse_result.hpp` 与 `forward_result.hpp`。
+- 请求、公式数值和输出检查状态分别位于对应的 `*_status.hpp`。
+
+麦轮仍消费共享的 `TwistRequest` 与 `FixedWheelFeedback<4>`，允许有限横移请求。阶段报告中的空 `optional` 表示未执行；结果载荷仅在该分支成功时提供。输出检查报告首个失败项，反馈检查则报告全部四轮。有限测量不代表测量可信或真实运动已知。
+
+基础公共头文件是 `contracts.hpp`，CMake target 是 `contracts`。这是纯头文件组件，没有独立测试程序；差速与麦轮契约行为由 `kinematics` 的 solver 测试覆盖。
 
 ```cmake
 add_subdirectory(path/to/lunokhod/contracts)

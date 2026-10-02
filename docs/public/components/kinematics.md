@@ -4,7 +4,7 @@
 
 - 长度单位为米，线速度为米每秒，角速度和轮速为弧度每秒。
 - `lunokhod::diff::Kinematic(track_width, wheel_radius)` 输出左、右轮，尺寸分别是轮距和共同轮半径；输入的 `vy` 不参与纯数学映射。
-- `MecanumKinematic(lx, ly, radius)` 按四轮固定顺序计算；调用方必须保持同一轮序。
+- `MecanumKinematic(lx, ly, radius)` 的 `lx` 为半轴距、`ly` 为半轮距、`radius` 为共同轮半径；轮序为前左、前右、后左、后右。
 - `OmniKinematic<N>(center_radius, angle_offset, wheel_radius)` 的 `N` 在编译期限定为 3 至 6。
 - 结果通过 `WheelSpeeds::count_` 表示有效轮数，数组容量固定为 6。
 
@@ -23,3 +23,24 @@
 - 理想轮速尚未处理执行器约束。构造算法对象和几何检查的共享收敛尚未实施。
 
 契约定义位于 `contracts/diff/`，不依赖 solver。内部检查位于 `diff/detail/`，不属于稳定公共入口。
+
+## V2 四轮麦轮求解入口
+
+`mecanum/solver.hpp` 提供 `lunokhod::mecanum::Solver(mecanum::Geometry)`，通过 `solve(TwistRequest, FixedWheelFeedback<4>, dt)` 独立运行请求逆解与反馈正解，返回 `mecanum::SolveResult`。
+
+模型与输入约定：
+
+- 对称矩形四轮、相同轮半径；`half_wheelbase_`、`half_track_width_`、`wheel_radius_` 均须有限且严格为正。
+- 请求与反馈推算速度的参考点均为轮组矩形中心，不承诺等于车体质心。
+- 车体 `+x` 向前、`+y` 向左、`+wz` 逆时针；轮序为前左、前右、后左、后右，轮速正方向为向前驱动。硬件适配层须统一电机与测量方向。
+- 滚子轴在车体平面的投影：前左、后右平行于 `(1, 1)`，前右、后左平行于 `(1, -1)`。当前不覆盖任意轮位、滚子角度或不同轮半径。
+
+逆解接受有限的 `vx`、`vy`、`wz`，依次检查请求、几何、当前公式的数值条件及四轮输出；结果是尚未处理执行器约束的理想轮速。
+
+正解首先完整报告四轮是否提供测量、测量是否有限；任一轮不满足条件时不交付完整车体速度。随后检查几何、当前公式的数值条件及输出，不做缺轮降级，也不判定打滑或测量可信度。
+
+数值检查包含半间距之和、逆解系数与正解角速度分母，避免非有限中间量被除法掩盖成有限零值。输出检查报告首个失败项，反馈检查保留全部四轮状态。阶段报告为空表示未执行；载荷仅在该分支成功时存在，失败不以零值替代。
+
+当前 solver 无动态控制状态，`dt` 不使用也不校验，可按相同接口由 `ControllerCore` 消费。正、逆解的几何重复检查与局部算法对象构造尚未收敛。
+
+契约定义位于 `contracts/mecanum/`，不依赖 solver；内部检查位于 `mecanum/detail/`，不属于稳定公共入口。当前测试覆盖库层行为，不代替实车验收。

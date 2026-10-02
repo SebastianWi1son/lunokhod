@@ -75,10 +75,10 @@ jobs:
         run: |
           case "${{ matrix.component }}" in
             contracts)                 want=0 ;;   # 纯类型库，无测试
-            kinematics)                want=4 ;;
+            kinematics)                want=5 ;;
             odometry)                  want=1 ;;
             actuator/wheel)             want=2 ;;
-            command/twist_acc_limiter) want=6 ;;   # 自身 2 + 引导进来的 kinematics 4
+            command/twist_acc_limiter) want=7 ;;   # 自身 2 + 引导进来的 kinematics 5
             chassis_loop)              want=1 ;;   # 装配层 7 组测试合成 1 个可执行文件
             *) echo "❌ 矩阵里新增了组件但忘了在这里登记期望条数"; exit 1 ;;
           esac

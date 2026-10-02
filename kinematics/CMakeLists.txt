@@ -82,6 +82,14 @@ target_compile_options(test_diff_solver PRIVATE
     -Wall -Wextra -Werror -fno-exceptions -fno-rtti)
 add_test(NAME test_diff_solver COMMAND test_diff_solver)
 
+add_executable(test_mecanum_solver test/test_mecanum_solver.cpp)
+target_link_libraries(test_mecanum_solver PRIVATE kinematics)
+target_include_directories(test_mecanum_solver PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../chassis_loop)
+target_compile_options(test_mecanum_solver PRIVATE
+    -Wall -Wextra -Werror -fno-exceptions -fno-rtti)
+add_test(NAME test_mecanum_solver COMMAND test_mecanum_solver)
+
 # Example: another individual executable file with main
 add_executable(example_diff examples/example.cpp)
 target_link_libraries(example_diff PRIVATE kinematics)
