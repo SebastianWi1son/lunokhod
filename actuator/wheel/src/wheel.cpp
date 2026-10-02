@@ -1,4 +1,4 @@
-#include "wheel.hpp"
+#include <actuator/wheel/wheel.hpp>
 
 namespace lunokhod::wheel {
 

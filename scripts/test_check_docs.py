@@ -13,7 +13,10 @@ from pathlib import Path
 SCRIPT_SOURCE = Path(__file__).with_name("check_docs.py")
 COMPONENTS = (
     "contracts",
-    "kinematics",
+    "families/fixed_wheel",
+    "families/axle_steered",
+    "families/swerve",
+    "control",
     "odometry",
     "actuator/wheel",
     "command/twist_acc_limiter",
@@ -146,7 +149,7 @@ class CheckDocsTests(unittest.TestCase):
 
     def test_broken_link_in_component_readme_fails(self) -> None:
         self.make_minimal_layout(legacy_headers=True)
-        self.write("kinematics/README.md", "# Kinematics\n\n[missing](nope.md)\n")
+        self.write("families/fixed_wheel/README.md", "# Kinematics\n\n[missing](nope.md)\n")
         self.assert_gate_fails()
 
 

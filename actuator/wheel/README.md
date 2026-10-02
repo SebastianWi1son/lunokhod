@@ -1,27 +1,16 @@
 # wheel
 
-`wheel` 是单轮执行层：接收轮速目标，经平滑规划和 PID 计算后，通过回调读取实测转速并写出 effort。
+单轮控制接收速度目标，经规划与 PID 计算后，通过回调读取实测转速并写出 effort。
 
-公共入口是 `inc/wheel.hpp`，命名空间是 `lunokhod::wheel`，CMake target 是静态库 `wheel`。算法原语来自仓内 vendored `ctlkit`，消费方只需链接 `wheel`。
+公共头文件为 `<actuator/wheel/wheel.hpp>`，namespace 为 `lunokhod::wheel`。启用 `LUNOKHOD_BUILD_WHEEL` 后链接 `lunokhod::wheel`，target 传递 vendored ctlkit 的必要头文件和编译依赖，不引入模型 Solver 或里程计。
 
-平台需要提供两个函数：
+平台提供：
 
 ```cpp
 float measure_speed(uint8_t motor_id, float dt);
 void set_effort(uint8_t motor_id, int16_t effort);
 ```
 
-`measure_speed` 返回轮角速度；`set_effort` 接收 PID 配置所定义量程内的有符号输出。`Wheel::update(dt)` 每拍各调用一次。
+Wheel::update(dt) 每拍调用测量与输出回调；effort 量程由 PID 配置定义。现有接口和数值行为未在目录整理中改变。
 
-```cmake
-add_subdirectory(path/to/lunokhod/actuator/wheel)
-target_link_libraries(your_target PRIVATE wheel)
-```
-
-单独构建和测试：
-
-```bash
-cmake -S actuator/wheel -B build/wheel
-cmake --build build/wheel -j
-ctest --test-dir build/wheel --output-on-failure
-```
+接入见[集成指南](../../docs/public/INTEGRATION.md)。根工程开发构建后，独立验证使用 `ctest --test-dir build -L wheel --output-on-failure`。

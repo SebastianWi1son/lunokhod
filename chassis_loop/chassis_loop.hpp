@@ -1,8 +1,8 @@
 #pragma once
 
-#include "contracts.hpp"
-#include "odometry.hpp"
-#include "twist_acc_limiter.hpp"
+#include <contracts/contracts.hpp>
+#include <odometry/odometry.hpp>
+#include <command/twist_acc_limiter/twist_acc_limiter.hpp>
 #include <cstdint>
 namespace lunokhod::chassis_loop {
 

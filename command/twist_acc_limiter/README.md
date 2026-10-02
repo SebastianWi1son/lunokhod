@@ -1,20 +1,9 @@
 # twist_acc_limiter
 
-`twist_acc_limiter` 在车体 `Twist` 空间分别限制 `vx`、`vy`、`wz` 的每秒变化量。它输出限幅后的命令，并报告三个通道是否发生限幅；它不替调用方决定如何响应饱和。
+在车体 Twist 空间分别限制 vx、vy、wz 的每秒变化量，返回整形后的指令及各通道限幅事实，不替调用方决定响应策略。
 
-公共入口是 `inc/twist_acc_limiter.hpp`，命名空间是 `lunokhod::twist_acc_limiter`，CMake target 是静态库 `twist_acc_limiter`，唯一库依赖是 `contracts`。
+公共头文件为 `<command/twist_acc_limiter/twist_acc_limiter.hpp>`，namespace 为 `lunokhod::twist_acc_limiter`。启用 `LUNOKHOD_BUILD_TWIST_ACC_LIMITER` 后链接 `lunokhod::twist_acc_limiter`，只消费 core 中的必要契约，不连带编译 wheel。
 
-限幅应发生在逆运动学之前，使车体命令保持为一个整体。`limit(cmd, dt)` 持有上一拍状态，`reset()` 清空该状态。
+limit 持有上一拍状态，reset 清空状态。本次未更改公式、dt 行为或 Ramp 实现；尚未统一的 Ramp 见[开放缺口](../../docs/shared/GAPS.md)。
 
-```cmake
-add_subdirectory(path/to/lunokhod/command/twist_acc_limiter)
-target_link_libraries(your_target PRIVATE twist_acc_limiter)
-```
-
-单独构建和测试：
-
-```bash
-cmake -S command/twist_acc_limiter -B build/twist_acc_limiter
-cmake --build build/twist_acc_limiter -j
-ctest --test-dir build/twist_acc_limiter --output-on-failure
-```
+接入见[集成指南](../../docs/public/INTEGRATION.md)。根工程开发构建后，独立验证使用 `ctest --test-dir build -L limiter --output-on-failure`。

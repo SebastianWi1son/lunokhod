@@ -1,36 +1,47 @@
 # lunokhod
 
-lunokhod 是一组面向嵌入式底盘的 C++17 组件。它把车体速度指令转换为轮速与执行器输出，并从实测轮速恢复车体运动和二维位姿。
+lunokhod 是面向单刚体、平面轮式底盘的 C++17 库，内部提供可按需组合的运动学、Solver、执行器控制和里程计工具。统一维护、版本、文档与构建入口，不要求使用者接入完整控制框架。
 
-库本体不依赖操作系统、动态分配或异常机制；各组件可以单独拖入 STM32 工程。固件、硬件驱动和上层任务逻辑不属于本仓库。
+可以只调用纯运动学，选择带检查和事实报告的 Solver，或自行组合控制工具。必要依赖保持单向，不连带引入无关算法、执行器或宿主；核心不要求操作系统、ROS、动态分配、异常或 RTTI。单轮控制使用仓内 vendored 的 ctlkit。固件、硬件驱动与上层故障响应不属于本仓库。
 
-1.0 源码已冻结在 `4433775595113233bda16d892a03eecc0c0eef33`，整理后的冻结快照标识为 `v1.0.0`。后续功能开发在 `develop/2.x` 及其 `feature/2.x/*`、`fix/2.x/*` topic 分支进行，验收后晋级 `main`；急停历史归档在 `archive/estop-emergency`，留作 V2 参考。标签及远端发布状态以 Git refs 为准，维护边界见[共享入口](docs/shared/README.md)。
+1.0 源码冻结基线为 `4433775595113233bda16d892a03eecc0c0eef33`，冻结快照为 `v1.0.0`。2.x 在 `develop/2.x` 与对应 topic 开发，验收后晋级 `main`；标签及远端状态以 Git refs 为准，见[贡献指南](CONTRIBUTING.md)。
 
-## 组件
+## 组织与能力
 
-| 组件 | 职责 | CMake target |
-|---|---|---|
-| [`contracts`](contracts/README.md) | 跨组件共享的 `Twist`、`WheelSpeeds`、`Pose` | `contracts` |
-| [`kinematics`](kinematics/README.md) | 差速、Mecanum、全向底盘的正逆运动学 | `kinematics` |
-| [`odometry`](odometry/README.md) | 车体速度积分与逐拍样本出口 | `odometry` |
-| [`wheel`](actuator/wheel/README.md) | 单轮目标规划、PID 与 effort 输出 | `wheel` |
-| [`twist_acc_limiter`](command/twist_acc_limiter/README.md) | 车体三通道加速度限制 | `twist_acc_limiter` |
-| [`chassis_loop`](chassis_loop/README.md) | 把上述组件编排成一拍底盘控制链 | `chassis_loop` |
+源码职责目录直接位于仓库根，模型契约和算法就近维护。家族与具体模型不是同一层；目录存在不等于已支持整个家族。
 
-依赖方向与数据流见[架构说明](docs/public/ARCHITECTURE.md)。
+- [全库契约](contracts/README.md)：Twist、Pose、轴反馈与共享状态。
+- [固定轮家族](families/fixed_wheel/README.md)：Diff、Mecanum、Omni 纯运动学；Diff/Mecanum 已有检查求解。
+- [车轴转向家族](families/axle_steered/README.md)：目前仅请求与 Ackermann 反馈契约，没有算法。
+- [舵驱家族](families/swerve/README.md)：目前仅反馈契约与 Solver 声明，没有算法。
+- [轻量编排](control/README.md)、[里程计](odometry/README.md)：头文件工具。
+- [单轮控制](actuator/wheel/README.md)、[加速度限制器](command/twist_acc_limiter/README.md)：可选编译工具。
+- [现有控制循环](chassis_loop/README.md)：保留固定轮装配流程，不归为 legacy，不是 V2 通用宿主的已实现版本。
 
-## 构建与测试
+## 接入
 
-需要 CMake 3.28 或更新版本，以及支持 C++17 的编译器。
+根 CMake 同时是消费入口和开发入口，要求 CMake 3.28 及 C++17 编译器。消费方默认不生成测试、示例、工具或可选编译实现：
 
-```bash
-cmake -S . -B build
-cmake --build build -j
-ctest --test-dir build --output-on-failure
+```cmake
+add_subdirectory(path/to/lunokhod external/lunokhod)
+target_link_libraries(your_target PRIVATE lunokhod::core)
 ```
 
-根工程是开发期聚合器，会构建全部组件、测试和示例。固件工程应按需引入具体组件；完整做法见[接入指南](docs/public/INTEGRATION.md)。
+```cpp
+#include <families/fixed_wheel/models/diff/kinematic.hpp>
+```
 
-参与开发前请读[贡献指南](CONTRIBUTING.md)。项目公开文档的入口在 [`docs/public/`](docs/public/README.md)。
+`core` 提供头文件路径和 C++17 要求，不自动包含或实例化全部模型。可选目标的启用方式及 2.x 路径、namespace 迁移见[集成指南](docs/public/INTEGRATION.md)。
+
+## 开发验证
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build -j
+ctest --test-dir build --output-on-failure
+python3 scripts/ci_local.py
+```
+
+顶层开发模式默认验证全部工具。测试、示例、分析工具分别位于 `tests/`、`examples/`、`tools/`；具体架构见[公开架构](docs/public/ARCHITECTURE.md)，文档入口见[docs/public](docs/public/README.md)。
 
 本项目按 MIT 许可证发布，见 [LICENSE](LICENSE)。
