@@ -296,6 +296,29 @@ static void test_output_reports_and_overflow() {
         inverse_ok(result.inverse_);
     }
 }
+static void test_solver_copy_and_assignment() {
+    m::Geometry geometry{0.25f, 0.5f, 0.125f};
+    const m::Solver source{geometry};
+    const m::Solver copied{source};
+    m::Solver assigned{{1.0f, 1.0f, 0.25f}};
+    assigned = source;
+    geometry = {0, 0, 0};
+
+    // Owned geometry and kinematic parameters must remain consistent after copying.
+    const m::Solver* solvers[] = {&source, &copied, &assigned};
+    for (const m::Solver* solver : solvers) {
+        const auto result = solver->solve({{1, 2, 4}}, measured({1, 2, 4, 8}), 0);
+        inverse_ok(result.inverse_);
+        forward_ok(result.forward_);
+        // Independent anchors: spacing sum 0.75 m and wheel radius 0.125 m.
+        const double expected_wheels[] = {-32, 48, 0, 16};
+        for (int wheel = 0; wheel < 4; ++wheel)
+            near(result.inverse_.wheel_speeds_->values_[wheel], expected_wheels[wheel]);
+        near(result.forward_.twist_->vx_, 15.0 / 32);
+        near(result.forward_.twist_->vy_, -3.0 / 32);
+        near(result.forward_.twist_->wz_, 5.0 / 24);
+    }
+}
 static void test_core_and_recovery() {
     static_assert(std::is_same<m::Solver::Request, TwistRequest>::value, "Request");
     static_assert(std::is_same<m::Solver::Feedback, FixedWheelFeedback<4>>::value, "Feedback");
@@ -339,6 +362,7 @@ int main() {
     test_request_and_feedback();
     test_geometry_and_numerics();
     test_output_reports_and_overflow();
+    test_solver_copy_and_assignment();
     test_core_and_recovery();
     std::printf("PASS: Mecanum solver, %d checks\n", checks);
 }

@@ -11,8 +11,11 @@
 
 namespace lunokhod::mecanum::solve {
 
-
-inline InverseResult solve_inverse(const TwistRequest& request, const Geometry& geometry) {
+// The kinematic object must use the same geometry as the checks.
+inline InverseResult solve_inverse(
+    const TwistRequest& request,
+    const Geometry& geometry,
+    const kinematics::MecanumKinematic& kinematic) {
     InverseResult result;
     result.request_status_ = check::check_request(request);
     if (*result.request_status_ != RequestStatus::compatible) { return result; }
@@ -23,11 +26,7 @@ inline InverseResult solve_inverse(const TwistRequest& request, const Geometry& 
     result.numerics_status_ = check::check_inverse_numerics(geometry);
     if (*result.numerics_status_ != InverseNumericsStatus::valid) { return result; }
 
-    const kinematics::MecanumKinematic kinematic(geometry.half_wheelbase_,
-                                                 geometry.half_track_width_,
-                                                 geometry.wheel_radius_);
     const WheelSpeeds ws = kinematic.inverse_kinematics(request.twist_);
-
     result.output_status_ = check::check_inverse_output(ws);
     if (*result.output_status_ != InverseOutputStatus::valid) { return result; }
 
@@ -35,5 +34,4 @@ inline InverseResult solve_inverse(const TwistRequest& request, const Geometry& 
     return result;
 }
 
-
-}
+} // namespace lunokhod::mecanum::solve

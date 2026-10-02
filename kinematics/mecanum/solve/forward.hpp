@@ -11,9 +11,11 @@
 
 namespace lunokhod::mecanum::solve {
 
-
-inline ForwardResult solve_forward(const FixedWheelFeedback<4>& feedback,
-                                   const Geometry& geometry) {
+// The kinematic object must use the same geometry as the checks.
+inline ForwardResult solve_forward(
+    const FixedWheelFeedback<4>& feedback,
+    const Geometry& geometry,
+    const kinematics::MecanumKinematic& kinematic) {
     ForwardResult result;
     const FeedbackReport report = check::check_feedback(feedback);
     result.feedback_report_ = report;
@@ -38,10 +40,6 @@ inline ForwardResult solve_forward(const FixedWheelFeedback<4>& feedback,
     measured.values_[2] = feedback.wheel_[2].velocity_;
     measured.values_[3] = feedback.wheel_[3].velocity_;
 
-    const kinematics::MecanumKinematic kinematic(geometry.half_wheelbase_,
-                                                 geometry.half_track_width_,
-                                                  geometry.wheel_radius_);
-
     const Twist observed = kinematic.forward_kinematics(measured);
     result.output_status_ = check::check_forward_output(observed);
     if (*result.output_status_ != ForwardOutputStatus::valid) { return result; }
@@ -50,5 +48,4 @@ inline ForwardResult solve_forward(const FixedWheelFeedback<4>& feedback,
     return result;
 }
 
-
-}
+} // namespace lunokhod::mecanum::solve
