@@ -1,22 +1,18 @@
 #pragma once
 
-#include <cmath>
+#include <request.hpp>
 
 #include "mecanum/report/request_status.hpp"
-#include <request.hpp>
+#include "check/twist_finite.hpp"
 
 namespace lunokhod::mecanum::check {
 
-
 inline RequestStatus check_request(const TwistRequest& request) {
     const Twist& t = request.twist_;
-    if (!std::isfinite(t.vx_)
-        || !std::isfinite(t.vy_)
-        || !std::isfinite(t.wz_)) {
+    if (kinematics::check::check_twist_finite(t) != TwistFiniteStatus::valid) {
         return RequestStatus::non_finite;
     }
     return RequestStatus::compatible;
 }
 
-
-}
+} // namespace lunokhod::mecanum::check

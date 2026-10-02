@@ -5,6 +5,8 @@
 
 #include "diff/check/forward_output.hpp"
 #include "mecanum/check/forward_output.hpp"
+#include "diff/check/request.hpp"
+#include "mecanum/check/request.hpp"
 
 using namespace lunokhod;
 using Status = TwistFiniteStatus;
@@ -21,6 +23,8 @@ static void require(bool condition) {
 int main() {
     static_assert(std::is_same<diff::ForwardOutputStatus, Status>::value, "Diff alias");
     static_assert(std::is_same<mecanum::ForwardOutputStatus, Status>::value, "Mecanum alias");
+    static_assert(!std::is_same<diff::RequestStatus, mecanum::RequestStatus>::value,
+                  "Model compatibility statuses remain distinct");
     const float values[] = {
         -std::numeric_limits<float>::max(), -1.0f, -0.0f, 0.0f,
         std::numeric_limits<float>::denorm_min(), std::numeric_limits<float>::max(),
@@ -39,8 +43,19 @@ int main() {
                 require(kinematics::check::check_twist_finite(twist) == expected);
                 require(diff::check::check_forward_output(twist) == expected);
                 require(mecanum::check::check_forward_output(twist) == expected);
+
+                // Only fixture indices 2 and 3 are zero; the last three are non-finite.
+                const bool non_finite = x >= 6 || y >= 6 || z >= 6;
+                const auto diff_expected = non_finite ? diff::RequestStatus::non_finite
+                    : (y == 2 || y == 3) ? diff::RequestStatus::compatible
+                    : diff::RequestStatus::lateral_motion;
+                const auto mecanum_expected = non_finite ? mecanum::RequestStatus::non_finite
+                    : mecanum::RequestStatus::compatible;
+                const TwistRequest request{twist};
+                require(diff::check::check_request(request) == diff_expected);
+                require(mecanum::check::check_request(request) == mecanum_expected);
             }
         }
     }
-    std::printf("PASS: shared Twist finite check, %d checks\n", checks);
+    std::printf("PASS: shared Twist finite check and request integration, %d checks\n", checks);
 }
