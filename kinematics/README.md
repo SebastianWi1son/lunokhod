@@ -2,11 +2,11 @@
 
 `kinematics` 在车体速度 `Twist` 与轮角速度 `WheelSpeeds` 之间做无状态转换：
 
-- `DiffDrive`：两轮差速底盘。
-- `MecanumDrive`：四轮 Mecanum 底盘。
-- `OmniDrive<N>`：三至六轮全向底盘，轮数在编译期检查。
+- `DiffKinematic`：两轮差速底盘。
+- `MecanumKinematic`：四轮 Mecanum 底盘。
+- `OmniKinematic<N>`：三至六轮全向底盘，轮数在编译期检查。
 
-公共入口是 `inc/kinematics.hpp`；具体底盘类型分别在 `drive_diff.hpp`、`drive_mecanum.hpp`、`drive_omni.hpp`。命名空间是 `lunokhod::kinematics`，CMake target 是 `kinematics`，唯一依赖是 `contracts`。
+公共入口是 `inc/kinematics.hpp`；具体底盘类型分别在 `kinematic_diff.hpp`、`kinematic_mecanum.hpp`、`kinematic_omni.hpp`。命名空间是 `lunokhod::kinematics`，CMake target 是 `kinematics`，唯一依赖是 `contracts`。
 
 所有底盘都提供：
 

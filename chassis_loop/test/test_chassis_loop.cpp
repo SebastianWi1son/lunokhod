@@ -110,7 +110,7 @@ static WheelSet<Chassis> wset(const Chassis& c, const WheelSetConfig& wc = neutr
 // 几何：r=0.03, lx=0.10, ly=0.12 → (lx+ly)/r = 0.22/0.03 = 22/3
 static void test_inverse_hand_calc() {
     zero_meas();
-    WheelLoop<MecanumDrive> loop(unlimited_cfg(), wset(MecanumDrive(0.10f, 0.12f, 0.03f)));
+    WheelLoop<MecanumKinematic> loop(unlimited_cfg(), wset(MecanumKinematic(0.10f, 0.12f, 0.03f)));
 
     // ① 纯前进 vx=0.3 → 四轮 = vx/r = 0.3/0.03 = 10.0
     loop.set_cmd(Twist{0.3f, 0.0f, 0.0f});
@@ -139,7 +139,7 @@ static void test_acc_limit_property_and_tick_count() {
     zero_meas();
     ChassisLoopConfig cfg = unlimited_cfg();
     cfg.acc_vx_ = 1.5f;
-    WheelLoop<MecanumDrive> loop(cfg, wset(MecanumDrive(0.10f, 0.12f, 0.03f)));
+    WheelLoop<MecanumKinematic> loop(cfg, wset(MecanumKinematic(0.10f, 0.12f, 0.03f)));
 
     const float dt = 0.01f;             // max_step = 1.5 × 0.01 = 0.015 m/s 每拍
     loop.set_cmd(Twist{1.0f, 0.0f, 0.0f});
@@ -164,7 +164,7 @@ static void test_cmd_is_post_limit_and_limit_precedes_inverse() {
     zero_meas();
     ChassisLoopConfig cfg = unlimited_cfg();
     cfg.acc_vx_ = 1.5f;
-    WheelLoop<MecanumDrive> loop(cfg, wset(MecanumDrive(0.10f, 0.12f, 0.03f)));
+    WheelLoop<MecanumKinematic> loop(cfg, wset(MecanumKinematic(0.10f, 0.12f, 0.03f)));
 
     loop.set_cmd(Twist{1.0f, 0.0f, 0.0f});      // 上游要 1.0 m/s
     loop.tick(0.01f, 1000u);
@@ -183,7 +183,7 @@ static void test_cmd_is_post_limit_and_limit_precedes_inverse() {
 // ============ 4. 执行顺序 + 未用到的轮子不被触碰（决策 3）================
 static void test_order_and_unused_wheels() {
     zero_meas();
-    WheelLoop<DiffDrive> loop(unlimited_cfg(), wset(DiffDrive(0.24f, 0.03f)));
+    WheelLoop<DiffKinematic> loop(unlimited_cfg(), wset(DiffKinematic(0.24f, 0.03f)));
     ev_reset();
     loop.set_cmd(Twist{0.2f, 0.0f, 0.1f});
     for (int i = 0; i < 5; ++i) { loop.tick(0.01f, 1000u + 10u * static_cast<uint32_t>(i)); }
@@ -218,7 +218,7 @@ static void test_order_and_unused_wheels() {
 // ============ 5. dt / now 穿透：装配层不发明时间基 ========================
 static void test_dt_and_now_passthrough() {
     zero_meas();
-    WheelLoop<MecanumDrive> loop(unlimited_cfg(), wset(MecanumDrive(0.10f, 0.12f, 0.03f)));
+    WheelLoop<MecanumKinematic> loop(unlimited_cfg(), wset(MecanumKinematic(0.10f, 0.12f, 0.03f)));
     loop.set_sink(capture_sink, nullptr);
     loop.set_cmd(Twist{0.1f, 0.0f, 0.0f});
     ev_reset();
@@ -263,7 +263,7 @@ static void test_targets_actually_reach_wheels() {
     wcfg.pid_ = PIDConfig{}.kp(1.0f)                  // PWM = 目标（上游链式 API）
                            .limit_out(1.0e6f)
                            .max_rate_out(0.0f);       // 0 = 输出斜坡关闭
-    WheelLoop<MecanumDrive> loop(cfg, wset(MecanumDrive(0.10f, 0.12f, 0.03f), wcfg));
+    WheelLoop<MecanumKinematic> loop(cfg, wset(MecanumKinematic(0.10f, 0.12f, 0.03f), wcfg));
     ev_reset();
     loop.set_cmd(Twist{0.3f, 0.3f, 0.3f});
     loop.tick(0.01f, 1000u);              // 第一拍：measure = 0 → error = planned = 目标
@@ -292,7 +292,7 @@ static void test_targets_actually_reach_wheels() {
 // ============ 6. 互逆：实测 = 目标 → twist() 回到 cmd() ==================
 static void test_round_trip() {
     zero_meas();
-    WheelLoop<MecanumDrive> loop(unlimited_cfg(), wset(MecanumDrive(0.10f, 0.12f, 0.03f)));
+    WheelLoop<MecanumKinematic> loop(unlimited_cfg(), wset(MecanumKinematic(0.10f, 0.12f, 0.03f)));
     const Twist want{0.25f, -0.15f, 0.4f};
 
     loop.set_cmd(want);
@@ -311,7 +311,7 @@ static void test_round_trip() {
 
 // ============ 8. 边界 N：三轮 / 六轮（容量 = 契约上限）================
 // oracle：
-//   手算 —— OmniDrive 的 J 第三列 = cr/wr（与轮号无关）→ 只给 wz 时【每一轮】目标都相等
+//   手算 —— OmniKinematic 的 J 第三列 = cr/wr（与轮号无关）→ 只给 wz 时【每一轮】目标都相等
 //   记录 —— 假 IO 数「哪些轮被碰过」，证明活跃数 = count_，其余轮一个都不碰
 // ⚠ 越界是 UB：Debug 下可能侥幸通过，**只有消毒档（ASan）能必然抓住** ——
 //   所以验收必跑 ASan + UBSan（本组就是 P24 的回归用例）。
@@ -322,7 +322,7 @@ static void test_omni_boundary_wheel_counts() {
     {
         zero_meas();
         ev_reset();
-        WheelLoop<OmniDrive<3>> loop(unlimited_cfg(), wset(OmniDrive<3>(0.10f, 0.0f, 0.03f)));
+        WheelLoop<OmniKinematic<3>> loop(unlimited_cfg(), wset(OmniKinematic<3>(0.10f, 0.0f, 0.03f)));
         loop.set_cmd(Twist{0.0f, 0.0f, 1.0f});
         loop.tick(0.01f, 1000u);
         for (uint8_t i = 0; i < 3; ++i) { CHECK(close(loop.wheel_target(i), expect, TOL)); }
@@ -339,7 +339,7 @@ static void test_omni_boundary_wheel_counts() {
     {
         zero_meas();
         ev_reset();
-        WheelLoop<OmniDrive<6>> loop(unlimited_cfg(), wset(OmniDrive<6>(0.10f, 0.0f, 0.03f)));
+        WheelLoop<OmniKinematic<6>> loop(unlimited_cfg(), wset(OmniKinematic<6>(0.10f, 0.0f, 0.03f)));
         loop.set_cmd(Twist{0.0f, 0.0f, 1.0f});
         loop.tick(0.01f, 1000u);
         for (uint8_t i = 0; i < 6; ++i) { CHECK(close(loop.wheel_target(i), expect, TOL)); }
@@ -412,7 +412,7 @@ static void test_limit_result_exposed() {
     zero_meas();
     ChassisLoopConfig cfg;                        // 默认 acc_vx = 1.5、acc_vy = 1.5、acc_wz = 4.0
     cfg.twist_scale_ = 1.0f;
-    WheelLoop<MecanumDrive> loop(cfg, wset(MecanumDrive(0.10f, 0.12f, 0.03f)));
+    WheelLoop<MecanumKinematic> loop(cfg, wset(MecanumKinematic(0.10f, 0.12f, 0.03f)));
 
     // 10.1 首次 tick() 之前：零值（不是垃圾）—— 这一条就是为 `lim_res_{}` 立的行为锚
     CHECK(loop.limit_result().out_.vx_ == 0.0f);

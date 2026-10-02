@@ -4,10 +4,10 @@
 namespace lunokhod::kinematics {
 
 
-// ----- 实现层: Drive Differential -----
-class DiffDrive : public Kinematics<DiffDrive> {
+// ----- 实现层: Kinematic Differential -----
+class DiffKinematic : public Kinematics<DiffKinematic> {
 public:
-    DiffDrive(float wheelbase, float wheel_radius)
+    DiffKinematic(float wheelbase, float wheel_radius)
         : wb_(wheelbase), r_(wheel_radius) {}
 
     WheelSpeeds inverse_impl(const Twist &t_cmd) const {

@@ -11,7 +11,7 @@ static int fails = 0;
 static bool close(float a, float b) { return (a - b < 1e-5f) && (b - a < 1e-5f); }
 
 static void test_diff() {
-    DiffDrive chassis(0.16f, 0.03f);          // 轮距 0.16m，轮半径 0.03m
+    DiffKinematic chassis(0.16f, 0.03f);          // 轮距 0.16m，轮半径 0.03m
     // 锚点：直行 0.5/0.03 = 50/3
     auto s1 = chassis.inverse_kinematics({0.5f, 0.0f, 0.0f});
     CHECK(s1.count_ == 2);
@@ -35,7 +35,7 @@ static void test_diff() {
 }
 
 static void test_mecanum() {
-    MecanumDrive mec(0.1f, 0.1f, 0.03f);      // lx=ly=0.1m, 轮半径 0.03m
+    MecanumKinematic mec(0.1f, 0.1f, 0.03f);      // lx=ly=0.1m, 轮半径 0.03m
     // 锚点：直行 → 四轮相等 = 50/3
     auto s1 = mec.inverse_kinematics({0.5f, 0.0f, 0.0f});
     CHECK(s1.count_ == 4);
@@ -68,7 +68,7 @@ static void test_mecanum() {
 }
 
 static void test_omni() {
-    OmniDrive<3> omni(0.15f, 0.0f, 0.03f);    // n=3, R=0.15m, γ=0, 轮半径 0.03m
+    OmniKinematic<3> omni(0.15f, 0.0f, 0.03f);    // n=3, R=0.15m, γ=0, 轮半径 0.03m
     // 锚点：直行 0.5 → {0, -√3·25/3, +√3·25/3}
     auto s1 = omni.inverse_kinematics({0.5f, 0.0f, 0.0f});
     CHECK(s1.count_ == 3);
@@ -96,28 +96,28 @@ static void test_omni() {
         CHECK(close(s0.values_[i], 0.0f));
 
     // 通用 forward 验证（修复后）：n=4 互逆 + γ≠0 互逆
-    OmniDrive<4> omni4(0.15f, 0.0f, 0.03f);
+    OmniKinematic<4> omni4(0.15f, 0.0f, 0.03f);
     auto back4 = omni4.forward_kinematics(omni4.inverse_kinematics(cmd));
     CHECK(close(back4.vx_, 0.3f));
     CHECK(close(back4.vy_, 0.2f));
     CHECK(close(back4.wz_, 0.5f));
-    OmniDrive<3> omni_g(0.15f, 3.14159265f / 6.0f, 0.03f);   // γ=30°
+    OmniKinematic<3> omni_g(0.15f, 3.14159265f / 6.0f, 0.03f);   // γ=30°
     auto backg = omni_g.forward_kinematics(omni_g.inverse_kinematics(cmd));
     CHECK(close(backg.vx_, 0.3f));
     CHECK(close(backg.vy_, 0.2f));
     CHECK(close(backg.wz_, 0.5f));
 
     // ---- 轮数：合法性是**编译期**的事（P12，2026-09-17 定案）----
-    // 非法轮数（0 / 1 / 7 …）现在**写不出来** —— `OmniDrive<7>` 会被 static_assert 挡住。
+    // 非法轮数（0 / 1 / 7 …）现在**写不出来** —— `OmniKinematic<7>` 会被 static_assert 挡住。
     // 这条保证由 CMake 的【反例编译测试】把关（test/compile_fail/omni_over_capacity.cpp
     // 必须编不过）：谁把 static_assert 删了/放宽了，那份反例就会编过 → cmake 配置阶段直接失败。
     // 这里只钉两端合法值：wheel_count / count_ / 数组写满 三个事实必须都等于 N。
     // 合法边界照常（用**声明出来的界**做锚，界本身改了测试仍然成立）
     {
-        OmniDrive<3> at_min(0.15f, 0.0f, 0.03f);          // 合法下界（3 = 全向可解的最小值）
+        OmniKinematic<3> at_min(0.15f, 0.0f, 0.03f);          // 合法下界（3 = 全向可解的最小值）
         CHECK(at_min.wheel_count() == 3);
         CHECK(at_min.inverse_kinematics(cmd).count_ == 3);
-        OmniDrive<6> at_max(0.15f, 0.0f, 0.03f);          // 合法上界 = WheelSpeeds 容量
+        OmniKinematic<6> at_max(0.15f, 0.0f, 0.03f);          // 合法上界 = WheelSpeeds 容量
         CHECK(at_max.wheel_count() == 6);
         const auto ws6 = at_max.inverse_kinematics(cmd);
         CHECK(ws6.count_ == 6);

@@ -5,7 +5,7 @@
 #include "chassis.hpp"
 
 int main() {
-    lunokhod::kinematics::OmniDrive<2> under(0.15f, 0.0f, 0.03f);   // 2 < kMinWheels
+    lunokhod::kinematics::OmniKinematic<2> under(0.15f, 0.0f, 0.03f);   // 2 < kMinWheels
     (void)under;
     return 0;
 }
