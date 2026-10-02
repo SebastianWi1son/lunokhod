@@ -33,8 +33,7 @@ endif()
 add_library(kinematics INTERFACE)
 target_include_directories(kinematics INTERFACE
         ${CMAKE_CURRENT_SOURCE_DIR}
-        ${CMAKE_CURRENT_SOURCE_DIR}/kinematic
-        ${CMAKE_CURRENT_SOURCE_DIR}/solver)
+        ${CMAKE_CURRENT_SOURCE_DIR}/kinematic)
 target_link_libraries(kinematics INTERFACE contracts)
 
 # ===========================================================================

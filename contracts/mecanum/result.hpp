@@ -1,7 +1,7 @@
 #pragma once
 
-#include "mecanum/inverse_result.hpp"
-#include "mecanum/forward_result.hpp"
+#include "mecanum/result/inverse.hpp"
+#include "mecanum/result/forward.hpp"
 
 namespace lunokhod::mecanum {
 

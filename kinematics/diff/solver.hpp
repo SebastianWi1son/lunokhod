@@ -5,8 +5,8 @@
 #include "diff/geometry.hpp"
 #include "diff/result.hpp"
 
-#include "detail/solve_inverse.hpp"
-#include "detail/solve_forward.hpp"
+#include "diff/solve/inverse.hpp"
+#include "diff/solve/forward.hpp"
 
 namespace lunokhod::diff {
 
@@ -24,8 +24,8 @@ public:
                  const Feedback& feedback, float /* dt */) const {
 
         Result result;
-        result.inverse_ = detail::solve_inverse(request, geometry_);
-        result.forward_ = detail::solve_forward(feedback, geometry_);
+        result.inverse_ = lunokhod::diff::solve::solve_inverse(request, geometry_);
+        result.forward_ = lunokhod::diff::solve::solve_forward(feedback, geometry_);
         return result;
     }
 

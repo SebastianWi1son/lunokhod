@@ -5,8 +5,8 @@
 #include "mecanum/geometry.hpp"
 #include "mecanum/result.hpp"
 
-#include "detail/solve_inverse.hpp"
-#include "detail/solve_forward.hpp"
+#include "mecanum/solve/inverse.hpp"
+#include "mecanum/solve/forward.hpp"
 
 namespace lunokhod::mecanum {
 
@@ -25,8 +25,8 @@ public:
                  const Feedback& feedback,
                  float /* dt */) const {
         Result result;
-        result.inverse_ = detail::solve_inverse(request, geometry_);
-        result.forward_ = detail::solve_forward(feedback, geometry_);
+        result.inverse_ = lunokhod::mecanum::solve::solve_inverse(request, geometry_);
+        result.forward_ = lunokhod::mecanum::solve::solve_forward(feedback, geometry_);
         return result;
     }
 

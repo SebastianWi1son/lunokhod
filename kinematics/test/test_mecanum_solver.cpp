@@ -234,7 +234,7 @@ static void test_output_reports_and_overflow() {
     WheelSpeeds wheels{};
     for (int count : {0, 1, 2, 3, 5, 6, 255}) {
         wheels.count_ = static_cast<uint8_t>(count);
-        CHECK(m::detail::check_inverse_output(wheels) == m::InverseOutputStatus::unexpected_wheel_count);
+        CHECK(m::check::check_inverse_output(wheels) == m::InverseOutputStatus::unexpected_wheel_count);
     }
     const m::InverseOutputStatus inverse_status[] = {
         m::InverseOutputStatus::front_left_non_finite, m::InverseOutputStatus::front_right_non_finite,
@@ -250,14 +250,14 @@ static void test_output_reports_and_overflow() {
                     if (first < 0) first = wheel;
                 }
             }
-            CHECK(m::detail::check_inverse_output(wheels) == inverse_status[first]);
+            CHECK(m::check::check_inverse_output(wheels) == inverse_status[first]);
         }
     }
     wheels = {};
     wheels.count_ = 4;
     wheels.values_[4] = nan;
     wheels.values_[5] = inf;
-    CHECK(m::detail::check_inverse_output(wheels) == m::InverseOutputStatus::valid);
+    CHECK(m::check::check_inverse_output(wheels) == m::InverseOutputStatus::valid);
     const m::ForwardOutputStatus forward_status[] = {
         m::ForwardOutputStatus::vx_non_finite, m::ForwardOutputStatus::vy_non_finite,
         m::ForwardOutputStatus::wz_non_finite};
@@ -271,7 +271,7 @@ static void test_output_reports_and_overflow() {
                     if (first < 0) first = index;
                 }
             }
-            CHECK(m::detail::check_forward_output(twist) == forward_status[first]);
+            CHECK(m::check::check_forward_output(twist) == forward_status[first]);
         }
     }
     const m::Solver inverse_solver{{0.25f, 0.5f, 0.125f}};

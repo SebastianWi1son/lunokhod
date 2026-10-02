@@ -19,11 +19,6 @@ struct Geometry {
     float wheel_radius_;      // Common wheel radius, in meters.
 };
 
-enum class GeometryStatus {
-    valid,
-    non_finite,
-    non_positive,
-};
 
 
 }

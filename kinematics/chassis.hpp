@@ -4,5 +4,5 @@
 #include "contracts.hpp"
 #include "kinematics.hpp"
 #include "diff/kinematic.hpp"
-#include "kinematic_mecanum.hpp"
+#include "mecanum/kinematic.hpp"
 #include "kinematic_omni.hpp"

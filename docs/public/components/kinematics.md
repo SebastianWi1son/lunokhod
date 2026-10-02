@@ -22,7 +22,7 @@
 - 当前 solver 无动态控制状态，`dt` 不使用也不校验；反馈推算的运动不保证等于真实运动。
 - 理想轮速尚未处理执行器约束。构造算法对象和几何检查的共享收敛尚未实施。
 
-契约定义位于 `contracts/diff/`，不依赖 solver。内部检查位于 `diff/detail/`，不属于稳定公共入口。
+契约定义位于 `contracts/diff/`，不依赖 solver。检查状态和分支结果分别位于 `contracts/diff/report/`、`contracts/diff/result/`。内部检查位于 `diff/check/`，正逆解编排位于 `diff/solve/`，不属于稳定公共入口。
 
 ## V2 四轮麦轮求解入口
 
@@ -43,4 +43,6 @@
 
 当前 solver 无动态控制状态，`dt` 不使用也不校验，可按相同接口由 `ControllerCore` 消费。正、逆解的几何重复检查与局部算法对象构造尚未收敛。
 
-契约定义位于 `contracts/mecanum/`，不依赖 solver；内部检查位于 `mecanum/detail/`，不属于稳定公共入口。当前测试覆盖库层行为，不代替实车验收。
+契约定义位于 `contracts/mecanum/`，不依赖 solver；检查状态和分支结果分别位于 `contracts/mecanum/report/`、`contracts/mecanum/result/`。内部检查位于 `mecanum/check/`，正逆解编排位于 `mecanum/solve/`，不属于稳定公共入口。当前测试覆盖库层行为，不代替实车验收。
+
+职责整理仅改变头文件位置、内部作用域及引用，公共类型名称与求解行为不变。直接包含旧检查状态、分支结果或 `detail/` 头文件的消费方须更新路径；`chassis.hpp` 和两个 `solver.hpp` 入口保持不变。麦轮纯数学算法的直接入口改为 `mecanum/kinematic.hpp`，类型仍为 `lunokhod::kinematics::MecanumKinematic`。

@@ -8,21 +8,23 @@
 
 `request.hpp` 提供 `TwistRequest` 与 `CurvatureRequest`；`feedback/` 提供轴反馈、固定轮反馈、Swerve 与 Ackermann 反馈。
 
+模型契约按职责组织：`geometry.hpp` 定义配置，`report/` 定义检查结论，`result/` 定义分支结果，`result.hpp` 汇总正逆解。`Status` 是单项检查结论，`FeedbackReport` 汇集逐轮结论，因此目录统一命名为 `report/`，但保留两种类型名称。各类型仍位于原模型命名空间，契约层不包含检查或求解实现。
+
 差速专属的几何、状态和结果位于 `diff/`，命名空间是 `lunokhod::diff`：
 
-- `diff/geometry.hpp`：`Geometry` 与 `GeometryStatus`。
-- `diff/feedback.hpp`：左右轮反馈的 `FeedbackReport` 与相关状态。
-- `diff/result.hpp`：组合正、逆解报告的 `SolveResult`；分别的结果位于 `diff/inverse_result.hpp` 与 `diff/forward_result.hpp`。
-- `diff/request_status.hpp` 与 `diff/inverse_numerics_status.hpp`：差速请求检查、当前逆解公式的数值检查状态。
+- `diff/geometry.hpp`：几何配置 `Geometry`；检查状态位于 `diff/report/geometry_status.hpp`。
+- `diff/report/feedback.hpp`：左右轮反馈的 `FeedbackReport` 与相关状态。
+- `diff/result.hpp`：组合正、逆解报告的 `SolveResult`；分别的结果位于 `diff/result/inverse.hpp` 与 `diff/result/forward.hpp`。
+- `diff/report/request_status.hpp` 与 `diff/report/inverse_numerics_status.hpp`：差速请求检查、当前逆解公式的数值检查状态。
 
 通用类型仍位于 `lunokhod`，不会因差速 namespace 整理而复制一份。差速的 `FeedbackReport` 不是所有固定轮或 Swerve 模型的通用报告。
 
 麦轮专属契约位于 `mecanum/`，命名空间是 `lunokhod::mecanum`：
 
-- `mecanum/geometry.hpp`：对称矩形四轮、等轮半径的 `Geometry` 与检查状态；参考点为轮组矩形中心。
-- `mecanum/feedback.hpp`：前左、前右、后左、后右的四轮 `FeedbackReport`。
-- `mecanum/result.hpp`：组合正、逆解的 `SolveResult`；分支结果分别位于 `inverse_result.hpp` 与 `forward_result.hpp`。
-- 请求、公式数值和输出检查状态分别位于对应的 `*_status.hpp`。
+- `mecanum/geometry.hpp`：对称矩形四轮、等轮半径的 `Geometry`；参考点为轮组矩形中心，检查状态位于 `mecanum/report/geometry_status.hpp`。
+- `mecanum/report/feedback.hpp`：前左、前右、后左、后右的四轮 `FeedbackReport`。
+- `mecanum/result.hpp`：组合正、逆解的 `SolveResult`；分支结果分别位于 `mecanum/result/inverse.hpp` 与 `mecanum/result/forward.hpp`。
+- 请求、公式数值和输出检查状态分别位于 `mecanum/report/` 中对应的 `*_status.hpp`。
 
 麦轮仍消费共享的 `TwistRequest` 与 `FixedWheelFeedback<4>`，允许有限横移请求。阶段报告中的空 `optional` 表示未执行；结果载荷仅在该分支成功时提供。输出检查报告首个失败项，反馈检查则报告全部四轮。有限测量不代表测量可信或真实运动已知。
 

@@ -197,19 +197,19 @@ static void test_outputs() {
     WheelSpeeds wheels{};
     for (int count : {0, 1, 3, 6, 255}) {
         wheels.count_ = static_cast<uint8_t>(count);
-        CHECK(diff::detail::check_inverse_output(wheels) ==
+        CHECK(diff::check::check_inverse_output(wheels) ==
               diff::InverseOutputStatus::unexpected_wheel_count);
     }
     wheels.count_ = 2;
     for (int i = 2; i < 6; ++i) wheels.values_[i] = nan;
-    CHECK(diff::detail::check_inverse_output(wheels) == diff::InverseOutputStatus::valid);
+    CHECK(diff::check::check_inverse_output(wheels) == diff::InverseOutputStatus::valid);
     wheels.values_[0] = nan;
-    CHECK(diff::detail::check_inverse_output(wheels) == diff::InverseOutputStatus::left_non_finite);
+    CHECK(diff::check::check_inverse_output(wheels) == diff::InverseOutputStatus::left_non_finite);
     wheels.values_[0] = 0;
     wheels.values_[1] = inf;
-    CHECK(diff::detail::check_inverse_output(wheels) == diff::InverseOutputStatus::right_non_finite);
+    CHECK(diff::check::check_inverse_output(wheels) == diff::InverseOutputStatus::right_non_finite);
     wheels.values_[0] = nan;
-    CHECK(diff::detail::check_inverse_output(wheels) == diff::InverseOutputStatus::both_non_finite);
+    CHECK(diff::check::check_inverse_output(wheels) == diff::InverseOutputStatus::both_non_finite);
 
     const diff::ForwardOutputStatus expected[] = {
         diff::ForwardOutputStatus::vx_non_finite,
@@ -222,10 +222,10 @@ static void test_outputs() {
             if (axis == 0) twist.vx_ = dirty;
             if (axis == 1) twist.vy_ = dirty;
             if (axis == 2) twist.wz_ = dirty;
-            CHECK(diff::detail::check_forward_output(twist) == expected[axis]);
+            CHECK(diff::check::check_forward_output(twist) == expected[axis]);
         }
     }
-    CHECK(diff::detail::check_forward_output({nan, nan, nan}) == diff::ForwardOutputStatus::vx_non_finite);
+    CHECK(diff::check::check_forward_output({nan, nan, nan}) == diff::ForwardOutputStatus::vx_non_finite);
 
     const diff::Solver solver{{2, 1}};
     auto result = solver.solve({{max, 0, max}}, measured(0, 0), 0);
