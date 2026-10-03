@@ -26,7 +26,7 @@ inline void near(double actual, double expected, double tolerance = 2e-6) {
 inline constexpr float max = std::numeric_limits<float>::max();
 inline constexpr float tiny = std::numeric_limits<float>::denorm_min();
 inline constexpr float inf = std::numeric_limits<float>::infinity();
-inline constexpr float nan = std::numeric_limits<float>::quiet_NaN();
+inline constexpr float quiet_nan = std::numeric_limits<float>::quiet_NaN();
 
 } // namespace ackermann_test
 

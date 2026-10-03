@@ -16,7 +16,9 @@ axle_steered 是项目内组织 Bicycle、Ackermann 等车轴转向几何模型�
 
 `models/ackermann/kinematic.hpp` 提供保存尺寸的 `Kinematic`，其 `inverse(CurvatureRequest)` 返回两前轮转角和两后轮角速度。它是不检查输入、公式中间量或执行器范围的纯数学入口；转向只依赖曲率，倒车不翻转轮向，停车仍保留转向意图。
 
-转向域与纯逆解由 `test_ackermann_kinematics` 验证，覆盖精确边界及相邻浮点数、尺寸极值、有理数锚点、独立刚体轮点速度复算、倒车与左右镜像性质。尚无 Solver 或执行器约束实现，也没有 Bicycle 占位模型。现有反馈不代表所有 Ackermann 机械结构。
+`models/ackermann/solve/inverse.hpp` 编排请求有限性、尺寸、转向域、当前 float 公式数值条件和输出有限性检查。`contracts/result/inverse.hpp` 逐阶段报告，未到达阶段为空，失败不交付轮端目标。数值检查避免非有限中间量被 atan2 隐藏为有限角度，以及非零曲率的转角下溢为零或舍入至域外；不保证任意极小量的相对精度，也不限制后轮速度正负。
+
+转向域与纯逆解由 `test_ackermann_kinematics` 验证，覆盖精确边界及相邻浮点数、尺寸极值、有理数锚点、独立刚体轮点速度复算、倒车与左右镜像性质。逆解检查链路由 `test_ackermann_solver` 验证阶段顺序、异常与可选载荷。尚无完整 Solver 或执行器约束实现，也没有 Bicycle 占位模型。现有反馈不代表所有 Ackermann 机械结构。
 
 尺寸检查已接入现有 `test_positive_lengths`，覆盖四尺寸的 6,561 组边界组合、非有限优先级和输入不变性；测试期望来自预先分类的输入，不由被测检查生成。
 请求检查已接入现有 `test_twist_finite`，覆盖两字段的 81 组边界组合、报告优先级和输入不变性。请求规则归属 axle_steered 家族，不合并到全库 Twist 检查。
