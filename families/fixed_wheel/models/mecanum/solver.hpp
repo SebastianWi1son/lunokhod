@@ -1,7 +1,7 @@
 #pragma once
 
-#include <contracts/request.hpp>
-#include <families/fixed_wheel/contracts/feedback.hpp>
+#include <common/twist_request.hpp>
+#include <families/fixed_wheel/shared/feedback.hpp>
 #include <families/fixed_wheel/models/mecanum/contracts/geometry.hpp>
 #include <families/fixed_wheel/models/mecanum/contracts/result.hpp>
 #include <families/fixed_wheel/models/mecanum/kinematic.hpp>

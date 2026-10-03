@@ -4,7 +4,7 @@
 #include <cmath>
 #include <cstddef>
 
-#include <contracts/report/positive_lengths_status.hpp>
+#include <common/positive_lengths_status.hpp>
 
 namespace lunokhod::check {
 

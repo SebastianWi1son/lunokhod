@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 COMPONENTS = (
-    "contracts",
+    "common",
     "families/fixed_wheel",
     "families/axle_steered",
     "families/swerve",

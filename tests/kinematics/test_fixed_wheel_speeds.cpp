@@ -4,7 +4,7 @@
 #include <initializer_list>
 #include <limits>
 
-#include <families/fixed_wheel/feedback/wheel_speeds.hpp>
+#include <families/fixed_wheel/shared/wheel_speeds.hpp>
 
 using namespace lunokhod;
 using namespace lunokhod::fixed_wheel;

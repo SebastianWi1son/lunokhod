@@ -1,6 +1,6 @@
 #pragma once
 
-#include <contracts/report/vel_axis_feedback_status.hpp>
+#include <common/vel_axis_feedback_status.hpp>
 
 namespace lunokhod::fixed_wheel::diff {
 

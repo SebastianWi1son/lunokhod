@@ -1,9 +1,9 @@
 #pragma once
 
-#include <families/fixed_wheel/contracts/feedback.hpp>
+#include <families/fixed_wheel/shared/feedback.hpp>
 #include <families/fixed_wheel/models/diff/contracts/result/forward.hpp>
 #include <families/fixed_wheel/models/diff/kinematic.hpp>
-#include <families/fixed_wheel/feedback/wheel_speeds.hpp>
+#include <families/fixed_wheel/shared/wheel_speeds.hpp>
 
 #include <families/fixed_wheel/models/diff/check/feedback.hpp>
 #include <families/fixed_wheel/models/diff/check/forward_output.hpp>

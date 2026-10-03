@@ -1,8 +1,8 @@
 #pragma once
 
-#include <families/fixed_wheel/contracts/feedback.hpp>
+#include <families/fixed_wheel/shared/feedback.hpp>
 #include <families/fixed_wheel/models/diff/contracts/report/feedback.hpp>
-#include <check/vel_axis_feedback.hpp>
+#include <common/check_vel_axis_feedback.hpp>
 
 namespace lunokhod::fixed_wheel::diff::check {
 

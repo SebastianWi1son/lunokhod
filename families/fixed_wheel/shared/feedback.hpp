@@ -3,7 +3,7 @@
 #include <array>
 #include <cstddef>
 
-#include <contracts/feedback/axis_feedback.hpp>
+#include <common/axis_feedback.hpp>
 
 namespace lunokhod::fixed_wheel {
 

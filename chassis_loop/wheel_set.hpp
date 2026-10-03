@@ -2,7 +2,7 @@
 
 #include <families/fixed_wheel/kinematics.hpp>
 #include <chassis_loop/chassis_loop.hpp>
-#include <contracts/contracts.hpp>
+#include <common/types.hpp>
 #include <actuator/wheel/wheel.hpp>
 #include <array>
 #include <cstdint>

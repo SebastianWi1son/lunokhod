@@ -2,8 +2,8 @@
 
 #include <cmath>
 
-#include <contracts/contracts.hpp>
-#include <contracts/report/twist_finite_status.hpp>
+#include <common/types.hpp>
+#include <common/twist_finite_status.hpp>
 
 namespace lunokhod::check {
 

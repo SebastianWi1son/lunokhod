@@ -5,7 +5,7 @@
 #include <limits>
 #include <type_traits>
 
-#include <check/positive_lengths.hpp>
+#include <common/check_positive_lengths.hpp>
 #include <families/fixed_wheel/models/diff/check/geometry.hpp>
 #include <families/fixed_wheel/models/mecanum/check/geometry.hpp>
 

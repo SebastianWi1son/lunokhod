@@ -1,8 +1,8 @@
-#include <contracts/request.hpp>
-#include <families/fixed_wheel/contracts/feedback.hpp>
-#include <families/axle_steered/contracts/request.hpp>
+#include <common/twist_request.hpp>
+#include <families/fixed_wheel/shared/feedback.hpp>
+#include <families/axle_steered/shared/request.hpp>
 #include <families/axle_steered/models/ackermann/contracts/feedback.hpp>
-#include <families/swerve/contracts/feedback.hpp>
+#include <families/swerve/shared/feedback.hpp>
 #include <families/swerve/models/independent_modules/solver.hpp>
 
 #include <type_traits>

@@ -1,7 +1,7 @@
 #pragma once
 
 #include <families/fixed_wheel/models/diff/contracts/report/forward_output_status.hpp>
-#include <check/twist_finite.hpp>
+#include <common/check_twist_finite.hpp>
 
 namespace lunokhod::fixed_wheel::diff::check {
 

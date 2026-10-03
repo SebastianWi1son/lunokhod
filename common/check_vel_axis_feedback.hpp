@@ -2,8 +2,8 @@
 
 #include <cmath>
 
-#include <contracts/feedback/axis_feedback.hpp>
-#include <contracts/report/vel_axis_feedback_status.hpp>
+#include <common/axis_feedback.hpp>
+#include <common/vel_axis_feedback_status.hpp>
 
 namespace lunokhod::check {
 

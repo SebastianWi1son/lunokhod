@@ -12,7 +12,7 @@ from pathlib import Path
 
 SCRIPT_SOURCE = Path(__file__).with_name("check_docs.py")
 COMPONENTS = (
-    "contracts",
+    "common",
     "families/fixed_wheel",
     "families/axle_steered",
     "families/swerve",
@@ -139,7 +139,7 @@ class CheckDocsTests(unittest.TestCase):
 
     def test_missing_configured_component_readme_fails(self) -> None:
         self.make_minimal_layout(legacy_headers=True)
-        (self.repo / "contracts/README.md").unlink()
+        (self.repo / "common/README.md").unlink()
         self.assert_gate_fails()
 
     def test_broken_link_in_root_contributing_guide_fails(self) -> None:

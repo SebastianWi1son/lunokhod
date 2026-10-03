@@ -2,7 +2,7 @@
 
 #include <optional>
 
-#include <contracts/contracts.hpp>
+#include <common/types.hpp>
 #include <families/fixed_wheel/models/diff/contracts/report/inverse_output_status.hpp>
 #include <families/fixed_wheel/models/diff/contracts/report/request_status.hpp>
 #include <families/fixed_wheel/models/diff/contracts/report/geometry_status.hpp>

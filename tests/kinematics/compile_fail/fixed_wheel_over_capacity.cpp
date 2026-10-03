@@ -1,4 +1,4 @@
-#include <families/fixed_wheel/feedback/wheel_speeds.hpp>
+#include <families/fixed_wheel/shared/wheel_speeds.hpp>
 
 int main() {
     const lunokhod::fixed_wheel::FixedWheelFeedback<7> feedback{};

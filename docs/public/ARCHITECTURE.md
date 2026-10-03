@@ -14,23 +14,21 @@ lunokhod 是面向单刚体、平面轮式底盘的一个 C++17 库，工具按�
 
 ```text
 仓库根/
-├── contracts/                  全库契约
-├── check/                      跨家族共享检查
+├── common/                     全库共享类型、状态与检查
 ├── families/
 │   ├── fixed_wheel/
-│   │   ├── contracts/          固定轮反馈
-│   │   ├── feedback/           轮速打包
-│   │   ├── kinematics/base.hpp 共享数学设施
+│   │   ├── shared/             固定轮反馈、轮速打包与共享数学设施
+│   │   │   └── kinematics/base.hpp
 │   │   ├── kinematics.hpp      可选数学聚合入口
 │   │   └── models/
 │   │       ├── diff/
 │   │       ├── mecanum/
 │   │       └── omni/
 │   ├── axle_steered/
-│   │   ├── contracts/          曲率请求
+│   │   ├── shared/             曲率请求
 │   │   └── models/ackermann/   当前反馈契约
 │   └── swerve/
-│       ├── contracts/          舵驱反馈
+│       ├── shared/             舵驱反馈
 │       └── models/independent_modules/ 现有 Solver 声明
 ├── control/                    轻量纯计算编排
 ├── chassis_loop/               保留现有固定轮循环
@@ -39,7 +37,7 @@ lunokhod 是面向单刚体、平面轮式底盘的一个 C++17 库，工具按�
 └── odometry/
 ```
 
-模型专属 Geometry、Report、Result、算法、检查和 Solver 放在同一模型目录，契约位于其 `contracts/`；Omni 当前只有数学实现。家族共享内容属于家族，真正跨家族共享的内容才进入全库目录。家族可以仅有一个模型，不提前建立虚构模型、空目录或通用算法基类。
+模型专属 Geometry、Report、Result、算法、检查和 Solver 放在同一模型目录，保留 `contracts/`、`check/`、`solve/` 的职责组织；Omni 当前只有数学实现。家族共享内容进入家族 `shared/`，全库共享内容进入根 `common/`，不在这两层再复制 contracts/check/report 目录。共享类型、状态与检查分别由文件名表达，例如 `axis_feedback.hpp`、`positive_lengths_status.hpp`、`check_positive_lengths.hpp`。家族可以仅有一个模型，不提前建立虚构模型、空目录或通用算法基类。
 
 `axle_steered` 是本项目的车轴转向家族组织名称，不是所有转向轮的全集；Swerve 同样具有转向轮。家族依据机械组织、运动约束与求解原理，而不是只凭请求相同。术语见[领域词表](../../GLOSSARY.md)。
 
@@ -50,11 +48,15 @@ namespace 表达家族和模型，不复制纯组织目录 `families/models`：
 - `lunokhod::check` 保存全库共享检查；`fixed_wheel::feedback` 保存家族打包函数。
 - `lunokhod::axle_steered::ackermann` 保存当前 Ackermann 反馈；`lunokhod::swerve::independent_modules` 保存当前舵驱 Solver 声明。
 
+`common/` 与 `shared/` 也只是目录归属，不增设对应 namespace；本次整理保留类型名、namespace、函数接口、公式和报告行为，只更新文件位置、名称及 include 路径。
+
 聚合头仅包含数学模型，不包含 Solver，也不建立一个万能算法对象。可见的内部 `check/`、`solve/` 不因此成为稳定公共接口。
 
 ## 单向依赖与构建目标
 
 契约只依赖标准库和必要的更通用契约，不依赖算法；模型纯算法不依赖 Solver；检查消费契约，正逆解编排组合检查和算法，Solver 持有本模型配置与算法对象。Solver 不引入执行器、控制循环或里程计。
+
+类型与状态头即使和检查实现同在 common/shared，也不包含检查或算法头。独立头文件门禁同时识别模型 contracts/、common 中的数据头与 shared 中的家族契约，继续验证依赖方向；common 不依赖 families，家族共享契约不依赖具体 models。
 
 当前构建目标：
 

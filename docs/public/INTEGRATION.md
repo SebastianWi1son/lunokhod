@@ -62,4 +62,23 @@ target_link_libraries(fw PRIVATE lunokhod::wheel)
 
 模型的契约均位于模型目录自己的 contracts/。内部状态、检查与编排的直接包含路径也需更新；报告字段、阶段优先级、公式、默认测量状态与当前循环顺序不变。
 
+共享目录现按归属整理为全库 `common/` 与各家族的 `shared/`，仅模型内部继续使用 contracts/check/solve。这一步不改变 namespace、类型名、CMake target 或行为；旧共享路径不提供转发头。
+
+| 原共享头文件 | 当前头文件 |
+|---|---|
+| `contracts/contracts.hpp` | `common/types.hpp` |
+| `contracts/request.hpp` | `common/twist_request.hpp` |
+| `contracts/feedback/axis_feedback.hpp` | `common/axis_feedback.hpp` |
+| `contracts/report/positive_lengths_status.hpp` | `common/positive_lengths_status.hpp` |
+| `contracts/report/twist_finite_status.hpp` | `common/twist_finite_status.hpp` |
+| `contracts/report/vel_axis_feedback_status.hpp` | `common/vel_axis_feedback_status.hpp` |
+| `check/positive_lengths.hpp` | `common/check_positive_lengths.hpp` |
+| `check/twist_finite.hpp` | `common/check_twist_finite.hpp` |
+| `check/vel_axis_feedback.hpp` | `common/check_vel_axis_feedback.hpp` |
+| `families/fixed_wheel/contracts/feedback.hpp` | `families/fixed_wheel/shared/feedback.hpp` |
+| `families/fixed_wheel/feedback/wheel_speeds.hpp` | `families/fixed_wheel/shared/wheel_speeds.hpp` |
+| `families/fixed_wheel/kinematics/base.hpp` | `families/fixed_wheel/shared/kinematics/base.hpp` |
+| `families/axle_steered/contracts/request.hpp` | `families/axle_steered/shared/request.hpp` |
+| `families/swerve/contracts/feedback.hpp` | `families/swerve/shared/feedback.hpp` |
+
 消费模式测试覆盖纯数学入口、Solver + ControllerCore、单轮控制、限制器和完整旧循环，并检查无关目标与开发产物未泄漏。它不代替真实固件或硬件验收。

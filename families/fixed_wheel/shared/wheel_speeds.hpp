@@ -4,8 +4,8 @@
 #include <cstdint>
 #include <type_traits>
 
-#include <contracts/contracts.hpp>
-#include <families/fixed_wheel/contracts/feedback.hpp>
+#include <common/types.hpp>
+#include <families/fixed_wheel/shared/feedback.hpp>
 
 namespace lunokhod::fixed_wheel::feedback {
 

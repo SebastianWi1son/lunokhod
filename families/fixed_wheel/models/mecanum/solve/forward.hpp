@@ -1,10 +1,10 @@
 #pragma once
 
-#include <families/fixed_wheel/contracts/feedback.hpp>
+#include <families/fixed_wheel/shared/feedback.hpp>
 #include <families/fixed_wheel/models/mecanum/contracts/result/forward.hpp>
 #include <families/fixed_wheel/models/mecanum/contracts/geometry.hpp>
 #include <families/fixed_wheel/models/mecanum/kinematic.hpp>
-#include <families/fixed_wheel/feedback/wheel_speeds.hpp>
+#include <families/fixed_wheel/shared/wheel_speeds.hpp>
 
 #include <families/fixed_wheel/models/mecanum/check/feedback.hpp>
 #include <families/fixed_wheel/models/mecanum/check/forward_numerics.hpp>

@@ -10,18 +10,38 @@ ROOT = Path(__file__).resolve().parents[1]
 compiler = shlex.split(os.environ.get('CXX', 'c++'))
 flags = ['-std=c++17', '-Wall', '-Wextra', '-Werror', '-fno-exceptions', '-fno-rtti',
          '-I', str(ROOT), '-I', str(ROOT / 'third_party/ctlkit/inc'), '-x', 'c++']
-SOURCE_DIRS = ('contracts', 'check', 'families', 'control', 'chassis_loop',
+SOURCE_DIRS = ('common', 'families', 'control', 'chassis_loop',
                'command', 'actuator', 'odometry')
 headers = sorted(path for directory in SOURCE_DIRS
                  for path in (ROOT / directory).rglob('*.hpp'))
 for path in headers:
-    source = f'#include <{path.relative_to(ROOT).as_posix()}>\n'
+    relative = path.relative_to(ROOT)
+    source = f'#include <{relative.as_posix()}>\n'
     subprocess.run(compiler + flags + ['-fsyntax-only', '-'], input=source,
                    text=True, check=True)
-    if path.name == 'kinematic.hpp' or path == ROOT / 'control/controller_core.hpp' \
-            or 'contracts' in path.parts:
+    shared_contract = (
+        'shared' in relative.parts
+        and (path.name in {'feedback.hpp', 'request.hpp'}
+             or path.name.endswith('_status.hpp'))
+    )
+    contract_header = (
+        'contracts' in relative.parts
+        or (relative.parts[0] == 'common'
+            and not path.name.startswith('check_'))
+        or shared_contract
+    )
+    pure_math = (path.name == 'kinematic.hpp'
+                 or path == ROOT / 'families/fixed_wheel/shared/kinematics/base.hpp')
+    if pure_math or path == ROOT / 'control/controller_core.hpp' or contract_header:
         deps = subprocess.check_output(compiler + flags + ['-MM', '-'], input=source, text=True)
-        forbidden = ['/check/', '/solve/', '/solver.hpp', '/actuator/', '/chassis_loop/']
+        forbidden = ['/check/', '/check_', '/solve/', '/solver.hpp',
+                     '/actuator/', '/chassis_loop/']
+        if contract_header:
+            forbidden += ['/kinematic.hpp', '/kinematics/']
+        if relative.parts[0] == 'common':
+            forbidden += ['/families/']
+        if shared_contract:
+            forbidden += ['/models/']
         if 'controller_core.hpp' in str(path):
             forbidden += ['/families/', '/odometry/', '/command/']
         if any(name in deps for name in forbidden):
