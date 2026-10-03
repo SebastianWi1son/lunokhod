@@ -6,7 +6,7 @@ namespace lunokhod::fixed_wheel::kinematics {
 
 constexpr float k2PI = 6.283185307179586f;
 
-// ----- 行为层: CRTP Base, to upper chassis API, only assign -----
+// CRTP forwarding interface for fixed-wheel models.
 template<typename Derived>
 class Base {
 public:

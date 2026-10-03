@@ -3,7 +3,7 @@
 #include <common/twist_request.hpp>
 #include <families/fixed_wheel/models/mecanum/contracts/result/inverse.hpp>
 #include <families/fixed_wheel/models/mecanum/contracts/geometry.hpp>
-#include <families/fixed_wheel/models/mecanum/kinematic.hpp>
+#include <families/fixed_wheel/models/mecanum/kinematics.hpp>
 
 #include <families/fixed_wheel/models/mecanum/check/request.hpp>
 #include <families/fixed_wheel/models/mecanum/check/inverse_numerics.hpp>
@@ -11,12 +11,12 @@
 
 namespace lunokhod::fixed_wheel::mecanum::solve {
 
-// Geometry, cached status, and kinematic object must describe the same configuration.
+// Geometry, cached status, and kinematics object must describe the same configuration.
 inline InverseResult solve_inverse(
     const TwistRequest& request,
     const Geometry& geometry,
     GeometryStatus geometry_status,
-    const fixed_wheel::mecanum::Kinematic& kinematic) {
+    const fixed_wheel::mecanum::Kinematics& kinematics) {
     InverseResult result;
     result.request_status_ = check::check_request(request);
     if (*result.request_status_ != RequestStatus::compatible) { return result; }
@@ -27,7 +27,7 @@ inline InverseResult solve_inverse(
     result.numerics_status_ = check::check_inverse_numerics(geometry);
     if (*result.numerics_status_ != InverseNumericsStatus::valid) { return result; }
 
-    const WheelSpeeds ws = kinematic.inverse_kinematics(request.twist_);
+    const WheelSpeeds ws = kinematics.inverse_kinematics(request.twist_);
     result.output_status_ = check::check_inverse_output(ws);
     if (*result.output_status_ != InverseOutputStatus::valid) { return result; }
 

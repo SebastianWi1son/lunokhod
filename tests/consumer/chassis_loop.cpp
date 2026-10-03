@@ -1,10 +1,11 @@
 #include <chassis_loop/wheel_set.hpp>
+#include <families/fixed_wheel/models/mecanum/kinematics.hpp>
 
 static float measure(std::uint8_t, float) { return 0.0f; }
 static void effort(std::uint8_t, std::int16_t) {}
 
 int main() {
-    using Model = lunokhod::fixed_wheel::mecanum::Kinematic;
+    using Model = lunokhod::fixed_wheel::mecanum::Kinematics;
     using namespace lunokhod::chassis_loop;
     const Model model{0.10f, 0.12f, 0.03f};
     WheelLoop<Model> loop{{}, WheelSet<Model>{{}, model, measure, effort}};

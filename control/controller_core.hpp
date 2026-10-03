@@ -5,20 +5,20 @@
 namespace lunokhod {
 
 
-template<class Solver>
+template<class KinematicsSolver>
 class ControllerCore {
 public:
-    using Request = typename Solver::Request;
-    using Feedback = typename Solver::Feedback;
-    using Result = typename Solver::Result;
+    using Request = typename KinematicsSolver::Request;
+    using Feedback = typename KinematicsSolver::Feedback;
+    using Result = typename KinematicsSolver::Result;
     // --- constructor ---
-    explicit ControllerCore(Solver solver): solver_(std::move(solver)) {}
+    explicit ControllerCore(KinematicsSolver solver): solver_(std::move(solver)) {}
     // --- solve step ---
     Result step(const Request& request, const Feedback& feedback, float dt) {
         return solver_.solve(request, feedback, dt);
     }
 private:
-    Solver solver_;
+    KinematicsSolver solver_;
 };
 
 

@@ -4,17 +4,17 @@
 
 ## 入口
 
-纯数学分别位于 models/diff、models/mecanum、models/omni 的 `kinematic.hpp`，类型分别为 `lunokhod::fixed_wheel::diff::Kinematic`、`mecanum::Kinematic` 和 `omni::Kinematic<N>`。
+纯数学分别位于 models/diff、models/mecanum、models/omni 的 `kinematics.hpp`，类型分别为 `lunokhod::fixed_wheel::diff::Kinematics`、`mecanum::Kinematics` 和 `omni::Kinematics<N>`。
 
-`<families/fixed_wheel/kinematics.hpp>` 是可选聚合头，只包含这些纯算法，不包含 Solver。`shared/kinematics/base.hpp` 是家族共享 CRTP 和数学设施，namespace 为 `lunokhod::fixed_wheel::kinematics`，不是所有底盘的公共基类。
+直接包含所需模型的 `kinematics.hpp`；不提供家族聚合头，也不要求引入其他模型。`shared/kinematics_base.hpp` 是家族共享 CRTP 和数学设施，namespace 为 `lunokhod::fixed_wheel::kinematics`，不是所有底盘的公共基类。
 
-当前 Diff/Mecanum 在各自 `solver.hpp` 提供 Solver，接收 TwistRequest、`fixed_wheel::FixedWheelFeedback<2/4>` 与 dt，返回各自 SolveResult。Solver 持有同一份几何、构造时检查的几何状态和算法对象，两条正逆解链路只读借用并独立求解；当前 dt 不使用也不校验。输出仍是理想轮速，尚未处理完整执行器约束。
+当前 Diff/Mecanum 在各自 `kinematics_solver.hpp` 提供 KinematicsSolver，接收 TwistRequest、`fixed_wheel::FixedWheelFeedback<2/4>` 与 dt，返回各自 SolveResult。KinematicsSolver 持有同一份几何、构造时检查的几何状态和算法对象，两条正逆解链路只读借用并独立求解；当前 dt 不使用也不校验。输出仍是理想轮速，尚未处理完整执行器约束。
 
 ## 归属与职责
 
 - 家族 `shared/feedback.hpp` 保存固定轮反馈；`shared/wheel_speeds.hpp` 只按顺序复制原始速度，不检查或清洗 NaN/Inf。
 - 各模型 `contracts/` 保存自己的 Geometry、状态、逐轮报告与结果。
-- 各模型 `check/` 检查，`solve/` 编排检查与算法，Solver 汇总。内部函数不是稳定公共入口。
+- 各模型 `check/` 检查，`solve/` 编排检查与算法，KinematicsSolver 汇总。内部函数不是稳定公共入口。
 - 跨家族有限性与正长度检查位于全库 `common/check_*.hpp`，各模型继续保留自身兼容性、数值条件和轮序。
 
-公式、单位、参考点、报告优先级与结果交付条件见[固定轮模型契约](../../docs/public/components/kinematics.md)。统一链接 `lunokhod::core`；路径和 namespace 迁移见[集成指南](../../docs/public/INTEGRATION.md)。Omni 目前没有 Solver；库内测试不等于实车验收。
+公式、单位、参考点、报告优先级与结果交付条件见[固定轮模型契约](../../docs/public/components/kinematics.md)。统一链接 `lunokhod::core`；路径和 namespace 迁移见[集成指南](../../docs/public/INTEGRATION.md)。Omni 目前没有 KinematicsSolver；库内测试不等于实车验收。

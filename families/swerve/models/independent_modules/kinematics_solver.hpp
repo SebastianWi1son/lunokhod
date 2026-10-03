@@ -10,7 +10,7 @@ template<std::size_t N>
 struct SolveResult;
 
 template<std::size_t N>
-class Solver {
+class KinematicsSolver {
 public:
     using Request = TwistRequest;
     using Feedback = SwerveFeedback<N>;

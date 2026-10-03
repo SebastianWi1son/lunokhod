@@ -1,7 +1,7 @@
-// 链式演示：指令阶跃 → TwistAccLimiter 平滑 → lunokhod::fixed_wheel::diff::Kinematic 逆解 → 轮速
+// 链式演示：指令阶跃 → TwistAccLimiter 平滑 → lunokhod::fixed_wheel::diff::Kinematics 逆解 → 轮速
 // 展示：限幅器把阶跃指令变成平滑斜坡，轮速单调爬升无跳变
 #include <command/twist_acc_limiter/twist_acc_limiter.hpp>
-#include <families/fixed_wheel/kinematics.hpp>
+#include <families/fixed_wheel/models/diff/kinematics.hpp>
 #include <cstdio>
 
 // 命名空间（2026-09-17）：全仓类型收进 lunokhod::（规则见 AGENTS.md §3）
@@ -12,7 +12,7 @@ using namespace lunokhod::fixed_wheel;
 
 int main() {
     TwistAccLimiter limiter(1.0f, 1.0f, 2.0f);   // vx/vy: 1 m/s², wz: 2 rad/s²
-    lunokhod::fixed_wheel::diff::Kinematic chassis(0.16f, 0.03f);             // 轮距 0.16m，轮半径 0.03m
+    lunokhod::fixed_wheel::diff::Kinematics chassis(0.16f, 0.03f);             // 轮距 0.16m，轮半径 0.03m
 
     const float dt = 0.01f;                      // 10ms 控制周期
     const Twist cmd{0.5f, 0.3f, 1.0f};           // 指令阶跃

@@ -7,7 +7,7 @@
 #include <families/axle_steered/models/ackermann/check/steering_feedback_domain.hpp>
 #include <families/axle_steered/models/ackermann/check/consistency.hpp>
 #include <families/axle_steered/models/ackermann/solve/forward.hpp>
-#include <families/axle_steered/models/ackermann/solver.hpp>
+#include <families/axle_steered/models/ackermann/kinematics_solver.hpp>
 #include <control/controller_core.hpp>
 #include <array>
 #include <cstring>
@@ -19,7 +19,7 @@ using lunokhod::axle_steered::RequestFiniteStatus;
 using namespace ackermann_test;
 
 static ack::InverseResult inverse(CurvatureRequest request, ack::Geometry g = {2, 1.2f, 1, 0.2f}) {
-    return ack::solve::solve_inverse(request, g, ack::check::check_geometry(g), ack::Kinematic{g});
+    return ack::solve::solve_inverse(request, g, ack::check::check_geometry(g), ack::Kinematics{g});
 }
 
 static void test_inverse_stages() {
@@ -196,7 +196,7 @@ static ack::ForwardResult forward(const ack::AckermannFeedback& measured,
                                  ack::Geometry g = {2, 1.2f, 1, 0.2f},
                                  ack::ConsistencyTolerance tolerance = {1e-5f, 1e-5f, 1e-5f, 1e-5f}) {
     return ack::solve::solve_forward(measured, g, ack::check::check_geometry(g),
-        tolerance, ack::check::check_tolerance(tolerance), ack::Kinematic{g});
+        tolerance, ack::check::check_tolerance(tolerance), ack::Kinematics{g});
 }
 
 static void test_forward_stages() {
@@ -303,7 +303,7 @@ static void test_solver_grid() {
     for (const ack::Geometry g : {ack::Geometry{2, 1.2f, 1, 0.2f},
                                 ack::Geometry{0.3f, 0.2f, 0.25f, 0.04f},
                                 ack::Geometry{1, 0.25f, 4, 0.1f}}) {
-        const ack::Solver solver{g, tolerance};
+        const ack::KinematicsSolver solver{g, tolerance};
         for (int i = -12; i <= 12; ++i) {
             for (int j = -12; j <= 12; ++j) {
                 const float speed = i * 0.2f;
@@ -338,7 +338,7 @@ static void test_solver_grid() {
 }
 
 static void test_independent_branches() {
-    const ack::Solver solver{{2, 1.2f, 1, 0.2f}, {1e-5f, 1e-5f, 1e-5f, 1e-5f}};
+    const ack::KinematicsSolver solver{{2, 1.2f, 1, 0.2f}, {1e-5f, 1e-5f, 1e-5f, 1e-5f}};
     for (int sample = 0; sample < 81; ++sample) {
         const int states[] = {sample / 27, (sample / 9) % 3, (sample / 3) % 3, sample % 3};
         auto feedback = measured_feedback();
@@ -363,7 +363,7 @@ static void test_independent_branches() {
     auto result = solver.solve({1.5f, 0.25f}, measured_feedback({0.5f, 0.5f, 0, 0}), 0);
     CHECK(result.inverse_.output_ && !result.forward_.output_);
     CHECK(result.forward_.consistency_report_);
-    const ack::Solver invalid_tolerance{{2, 1.2f, 1, 0.2f}, {-1, 0, 0, 0}};
+    const ack::KinematicsSolver invalid_tolerance{{2, 1.2f, 1, 0.2f}, {-1, 0, 0, 0}};
     result = invalid_tolerance.solve({1.5f, 0.25f}, measured_feedback(), 0);
     CHECK(result.inverse_.output_ && !result.forward_.output_);
     CHECK(result.forward_.tolerance_status_ == ack::ToleranceStatus::negative);
@@ -376,21 +376,21 @@ static void test_independent_branches() {
 }
 
 static void test_configuration_ownership_and_core() {
-    static_assert(std::is_same_v<ack::Solver::Request, CurvatureRequest>);
-    static_assert(std::is_same_v<ack::Solver::Feedback, ack::AckermannFeedback>);
-    static_assert(std::is_same_v<ack::Solver::Result, ack::SolveResult>);
+    static_assert(std::is_same_v<ack::KinematicsSolver::Request, CurvatureRequest>);
+    static_assert(std::is_same_v<ack::KinematicsSolver::Feedback, ack::AckermannFeedback>);
+    static_assert(std::is_same_v<ack::KinematicsSolver::Result, ack::SolveResult>);
     for (float length : {2.0f, 0.0f, quiet_nan}) {
         ack::Geometry g{length, 1.2f, 1, 0.2f};
         ack::ConsistencyTolerance t{1e-5f, 1e-5f, 1e-5f, 1e-5f};
-        const ack::Solver source{g, t};
-        const ack::Solver copied{source};
-        ack::Solver assigned{{1, 1, 1, 1}, {0, 0, 0, 0}};
+        const ack::KinematicsSolver source{g, t};
+        const ack::KinematicsSolver copied{source};
+        ack::KinematicsSolver assigned{{1, 1, 1, 1}, {0, 0, 0, 0}};
         assigned = source;
         g = {1, 2, 3, 4};
         t = {quiet_nan, -1, -1, -1};
         const ack::GeometryStatus expected = length == 2 ? ack::GeometryStatus::valid
             : length == 0 ? ack::GeometryStatus::non_positive : ack::GeometryStatus::non_finite;
-        for (const ack::Solver* solver : {&source, &copied, static_cast<const ack::Solver*>(&assigned)}) {
+        for (const ack::KinematicsSolver* solver : {&source, &copied, static_cast<const ack::KinematicsSolver*>(&assigned)}) {
             for (int repeat = 0; repeat < 3; ++repeat) {
                 const auto result = solver->solve({1.5f, 0.25f}, measured_feedback(), 0);
                 CHECK(result.inverse_.geometry_status_ == expected);
@@ -407,7 +407,7 @@ static void test_configuration_ownership_and_core() {
             }
         }
     }
-    lunokhod::ControllerCore<ack::Solver> core{ack::Solver{{2, 1.2f, 1, 0.2f}, {1e-5f, 1e-5f, 1e-5f, 1e-5f}}};
+    lunokhod::ControllerCore<ack::KinematicsSolver> core{ack::KinematicsSolver{{2, 1.2f, 1, 0.2f}, {1e-5f, 1e-5f, 1e-5f, 1e-5f}}};
     for (float dt : {0.01f, 0.0f, -1.0f, quiet_nan, inf}) {
         const auto result = core.step({1.5f, 0.25f}, measured_feedback(), dt);
         CHECK(result.inverse_.output_ && result.forward_.output_);
@@ -415,11 +415,11 @@ static void test_configuration_ownership_and_core() {
         near(result.forward_.output_->twist_.wz_, 0.375);
     }
     // Cached invalid tolerance also survives copy and assignment.
-    const ack::Solver invalid{{2, 1.2f, 1, 0.2f}, {0, quiet_nan, 0, 0}};
-    const ack::Solver copied{invalid};
-    ack::Solver assigned{{1, 1, 1, 1}, {0, 0, 0, 0}};
+    const ack::KinematicsSolver invalid{{2, 1.2f, 1, 0.2f}, {0, quiet_nan, 0, 0}};
+    const ack::KinematicsSolver copied{invalid};
+    ack::KinematicsSolver assigned{{1, 1, 1, 1}, {0, 0, 0, 0}};
     assigned = invalid;
-    for (const ack::Solver* solver : {&invalid, &copied, static_cast<const ack::Solver*>(&assigned)}) {
+    for (const ack::KinematicsSolver* solver : {&invalid, &copied, static_cast<const ack::KinematicsSolver*>(&assigned)}) {
         const auto result = solver->solve({1.5f, 0.25f}, measured_feedback(), 0);
         CHECK(result.inverse_.output_ && !result.forward_.output_);
         CHECK(result.forward_.tolerance_status_ == ack::ToleranceStatus::non_finite);

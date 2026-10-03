@@ -1,6 +1,5 @@
 #pragma once
 
-#include <families/fixed_wheel/kinematics.hpp>
 #include <chassis_loop/chassis_loop.hpp>
 #include <common/types.hpp>
 #include <actuator/wheel/wheel.hpp>

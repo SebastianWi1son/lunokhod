@@ -14,9 +14,9 @@ axle_steered 是项目内组织 Bicycle、Ackermann 等车轴转向几何模型�
 
 另有 `models/ackermann/check/steering_domain.hpp` 与对应状态契约：在有限请求、合法尺寸的前提下，要求 `abs(curvature) * front_track_width / 2 < 1`。这是从直行连续进入、两前轮同向且转角严格位于 ±90° 内的普通转向分支选择，不是所有 Ackermann 车辆的绝对物理极限，也不是舵机可达性检查。零速不跳过该检查。
 
-`models/ackermann/kinematic.hpp` 提供保存尺寸的 `Kinematic`，其 `inverse(CurvatureRequest)` 返回两前轮转角和两后轮角速度。它是不检查输入、公式中间量或执行器范围的纯数学入口；转向只依赖曲率，倒车不翻转轮向，停车仍保留转向意图。
+`models/ackermann/kinematics.hpp` 提供保存尺寸的 `Kinematics`，其 `inverse_kinematics(CurvatureRequest)` 返回两前轮转角和两后轮角速度。它是不检查输入、公式中间量或执行器范围的纯数学入口；转向只依赖曲率，倒车不翻转轮向，停车仍保留转向意图。
 
-`Kinematic::forward(ForwardInput)` 从两后轮的无滑移约束计算后轴中点候选 Twist，同时原样保留两前轮测量角度，返回 `ForwardOutput`。固定后轮使该参考点的 `vy` 为零，这是模型约束而非清洗横移输入；前轮构型与后轮运动是否一致须另行检查。停车时不丢掉转向构型，也不通过 `wz/vx` 恢复曲率。
+`Kinematics::forward_kinematics(ForwardInput)` 从两后轮的无滑移约束计算后轴中点候选 Twist，同时原样保留两前轮测量角度，返回 `ForwardOutput`。固定后轮使该参考点的 `vy` 为零，这是模型约束而非清洗横移输入；前轮构型与后轮运动是否一致须另行检查。停车时不丢掉转向构型，也不通过 `wz/vx` 恢复曲率。
 
 `models/ackermann/solve/inverse.hpp` 编排请求有限性、尺寸、转向域、当前 float 公式数值条件和输出有限性检查。`contracts/result/inverse.hpp` 逐阶段报告，未到达阶段为空，失败不交付轮端目标。数值检查避免非有限中间量被 atan2 隐藏为有限角度，以及非零曲率的转角下溢为零或舍入至域外；不保证任意极小量的相对精度，也不限制后轮速度正负。
 
@@ -28,7 +28,7 @@ axle_steered 是项目内组织 Bicycle、Ackermann 等车轴转向几何模型�
 
 `models/ackermann/check/feedback.hpp` 分别检查两个转向位置和两个驱动速度，`contracts/report/feedback.hpp` 保留全部四轴状态。位置与速度的单轴检查都是全库职责；任意一轴缺失或非有限时，完整反馈不成立。这不判断传感器可信度，也不意味着转向构型或运动彼此一致。
 
-`models/ackermann/solver.hpp` 提供 `Solver(Geometry, ConsistencyTolerance)`，持有一份算法与配置，构造时检查几何和容差；`solve(CurvatureRequest, AckermannFeedback, dt)` 独立执行两条分支，结果分支的 output 仅在该分支通过全部检查时存在。dt 当前不使用或校验。可直接由既有 ControllerCore 持有，不依赖 fixed_wheel；家族 `kinematics.hpp` 为可选纯数学聚合入口，不包含 Solver。
+`models/ackermann/kinematics_solver.hpp` 提供 `KinematicsSolver(Geometry, ConsistencyTolerance)`，持有一份算法与配置，构造时检查几何和容差；`solve(CurvatureRequest, AckermannFeedback, dt)` 独立执行两条分支，结果分支的 output 仅在该分支通过全部检查时存在。dt 当前不使用或校验。可直接由既有 ControllerCore 持有，不依赖 fixed_wheel；纯数学直接包含本模型的 `kinematics.hpp`，不提供家族聚合头。
 
 这些头文件可通过 `lunokhod::core` 使用。完整接口、报告顺序、示例与未实现范围见[Ackermann 契约](../../docs/public/components/ackermann.md)。家族平级只表达组织，不构成支持承诺；见[架构](../../docs/public/ARCHITECTURE.md)。
 

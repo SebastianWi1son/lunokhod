@@ -10,14 +10,14 @@
 
 namespace lunokhod::axle_steered::ackermann {
 
-class Kinematic {
+class Kinematics {
 public:
-    explicit Kinematic(const Geometry& geometry)
+    explicit Kinematics(const Geometry& geometry)
         : geometry_(geometry) {}
 
     // Unchecked pure math for the ordinary steering branch.
     // Input, intermediate and output validation are separate responsibilities.
-    InverseOutput inverse(const CurvatureRequest& request) const {
+    InverseOutput inverse_kinematics(const CurvatureRequest& request) const {
         const float curvature = request.curvature_;
         const float speed = request.speed_;
 
@@ -35,7 +35,7 @@ public:
 
     // Rear rolling constraints uniquely determine the candidate body motion.
     // Front positions are retained; consistency is checked separately.
-    ForwardOutput forward(const ForwardInput& measured) const {
+    ForwardOutput forward_kinematics(const ForwardInput& measured) const {
         const float left = geometry_.wheel_radius_ * measured.drive_rl_;
         const float right = geometry_.wheel_radius_ * measured.drive_rr_;
         return {

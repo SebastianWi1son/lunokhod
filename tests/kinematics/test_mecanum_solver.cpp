@@ -6,7 +6,7 @@
 #include <limits>
 #include <type_traits>
 
-#include <families/fixed_wheel/models/mecanum/solver.hpp>
+#include <families/fixed_wheel/models/mecanum/kinematics_solver.hpp>
 #include <control/controller_core.hpp>
 
 using namespace lunokhod;
@@ -61,7 +61,7 @@ static void forward_ok(const m::ForwardResult& result) {
 static void test_nominal() {
     for (m::Geometry g : {m::Geometry{0.25f, 0.5f, 0.125f},
                          {0.16f, 0.09f, 0.03f}, {0.42f, 0.71f, 0.21f}}) {
-        const m::Solver solver{g};
+        const m::KinematicsSolver solver{g};
         for (int i = -6; i <= 6; ++i) {
             for (int j = -5; j <= 5; ++j) {
                 for (int k = -4; k <= 4; ++k) {
@@ -96,7 +96,7 @@ static void test_nominal() {
             }
         }
     }
-    const m::Solver solver{{0.25f, 0.5f, 0.125f}};
+    const m::KinematicsSolver solver{{0.25f, 0.5f, 0.125f}};
     const std::array<std::array<float, 4>, 3> anchors{{
         {{8, 8, 8, 8}}, {{-8, 8, 8, -8}}, {{-6, 6, -6, 6}}}};
     for (int index = 0; index < 3; ++index) {
@@ -113,7 +113,7 @@ static void test_nominal() {
     }
 }
 static void test_request_and_feedback() {
-    const m::Solver solver{{0.25f, 0.5f, 0.125f}};
+    const m::KinematicsSolver solver{{0.25f, 0.5f, 0.125f}};
     const float nan = std::numeric_limits<float>::quiet_NaN();
     const float inf = std::numeric_limits<float>::infinity();
     for (int index = 0; index < 3; ++index) {
@@ -184,7 +184,7 @@ static void test_geometry_and_numerics() {
             if (dimension == 2) g.wheel_radius_ = dirty;
             const auto expected = std::isfinite(dirty)
                 ? m::GeometryStatus::non_positive : m::GeometryStatus::non_finite;
-            const auto result = m::Solver{g}.solve({{0, 0, 0}}, measured({0, 0, 0, 0}), 0);
+            const auto result = m::KinematicsSolver{g}.solve({{0, 0, 0}}, measured({0, 0, 0, 0}), 0);
             CHECK(result.inverse_.geometry_status_ == expected);
             CHECK(result.forward_.geometry_status_ == expected);
             CHECK(!result.inverse_.numerics_status_);
@@ -206,7 +206,7 @@ static void test_geometry_and_numerics() {
         {{max / 4, max / 4, max / 4}, I::valid, F::angular_denominator_non_finite},
     };
     for (const auto& test : cases) {
-        const auto result = m::Solver{test.geometry}.solve({{0, 0, 0}}, measured({0, 0, 0, 0}), 0);
+        const auto result = m::KinematicsSolver{test.geometry}.solve({{0, 0, 0}}, measured({0, 0, 0, 0}), 0);
         CHECK(result.inverse_.geometry_status_ == m::GeometryStatus::valid);
         CHECK(result.forward_.geometry_status_ == m::GeometryStatus::valid);
         CHECK(result.inverse_.numerics_status_ == test.inverse);
@@ -218,11 +218,11 @@ static void test_geometry_and_numerics() {
     }
     // An ideal yaw rate of 1/8 would otherwise collapse to zero with an infinite denominator.
     const m::Geometry huge{max / 4, max / 4, max / 4};
-    const auto guarded = m::Solver{huge}.solve({{0, 0, 0}}, measured({0, 0, 0, 1}), 0);
+    const auto guarded = m::KinematicsSolver{huge}.solve({{0, 0, 0}}, measured({0, 0, 0, 1}), 0);
     CHECK(guarded.forward_.numerics_status_ == F::angular_denominator_non_finite);
     CHECK(!guarded.forward_.twist_);
     inverse_ok(guarded.inverse_);
-    const auto rejected = m::Solver{{nan, 0.5f, 0.125f}}.solve({{nan, 0, 0}}, {}, 0);
+    const auto rejected = m::KinematicsSolver{{nan, 0.5f, 0.125f}}.solve({{nan, 0, 0}}, {}, 0);
     CHECK(rejected.inverse_.request_status_ == m::RequestStatus::non_finite);
     CHECK(!rejected.inverse_.geometry_status_);
     CHECK(!rejected.forward_.geometry_status_);
@@ -275,7 +275,7 @@ static void test_output_reports_and_overflow() {
             CHECK(m::check::check_forward_output(twist) == forward_status[first]);
         }
     }
-    const m::Solver inverse_solver{{0.25f, 0.5f, 0.125f}};
+    const m::KinematicsSolver inverse_solver{{0.25f, 0.5f, 0.125f}};
     for (int index = 0; index < 3; ++index) {
         Twist twist{};
         axis(twist, index, max);
@@ -289,7 +289,7 @@ static void test_output_reports_and_overflow() {
         {{max, max, max, max}}, {{0, 0, max, -max}},
         {{-max / 2, max / 2, -max / 2, max / 2}}}};
     for (int index = 0; index < 3; ++index) {
-        const auto result = m::Solver{{0.25f, 0.5f, 1}}.solve(
+        const auto result = m::KinematicsSolver{{0.25f, 0.5f, 1}}.solve(
             {{0, 0, 0}}, measured(overflowing[index]), 0);
         CHECK(result.forward_.numerics_status_ == m::ForwardNumericsStatus::valid);
         CHECK(result.forward_.output_status_ == forward_status[index]);
@@ -299,15 +299,15 @@ static void test_output_reports_and_overflow() {
 }
 static void test_solver_copy_and_assignment() {
     m::Geometry geometry{0.25f, 0.5f, 0.125f};
-    const m::Solver source{geometry};
-    const m::Solver copied{source};
-    m::Solver assigned{{1.0f, 1.0f, 0.25f}};
+    const m::KinematicsSolver source{geometry};
+    const m::KinematicsSolver copied{source};
+    m::KinematicsSolver assigned{{1.0f, 1.0f, 0.25f}};
     assigned = source;
     geometry = {0, 0, 0};
 
-    // Owned geometry and kinematic parameters must remain consistent after copying.
-    const m::Solver* solvers[] = {&source, &copied, &assigned};
-    for (const m::Solver* solver : solvers) {
+    // Owned geometry and kinematics parameters must remain consistent after copying.
+    const m::KinematicsSolver* solvers[] = {&source, &copied, &assigned};
+    for (const m::KinematicsSolver* solver : solvers) {
         const auto result = solver->solve({{1, 2, 4}}, measured({1, 2, 4, 8}), 0);
         inverse_ok(result.inverse_);
         forward_ok(result.forward_);
@@ -326,14 +326,14 @@ static void test_owned_geometry_status() {
         m::Geometry geometry{wheelbase, 0.5f, 0.125f};
         const auto expected = !std::isfinite(wheelbase) ? m::GeometryStatus::non_finite
             : wheelbase <= 0 ? m::GeometryStatus::non_positive : m::GeometryStatus::valid;
-        const m::Solver source{geometry};
-        const m::Solver copied{source};
-        m::Solver assigned{{1.0f, 1.0f, 0.25f}};
+        const m::KinematicsSolver source{geometry};
+        const m::KinematicsSolver copied{source};
+        m::KinematicsSolver assigned{{1.0f, 1.0f, 0.25f}};
         assigned = source;
         geometry = {2.0f, 2.0f, 1.0f};
 
-        const m::Solver* solvers[] = {&source, &copied, &assigned};
-        for (const m::Solver* solver : solvers) {
+        const m::KinematicsSolver* solvers[] = {&source, &copied, &assigned};
+        for (const m::KinematicsSolver* solver : solvers) {
             for (int repeat = 0; repeat < 3; ++repeat) {
                 const auto result = solver->solve({{1, 2, 4}}, measured({1, 2, 4, 8}), 0);
                 CHECK(result.inverse_.geometry_status_ == expected);
@@ -363,22 +363,22 @@ static void test_owned_geometry_status() {
             }
         }
     }
-    m::Solver valid{{0.25f, 0.5f, 0.125f}};
-    m::Solver invalid{{0, 0.5f, 0.125f}};
+    m::KinematicsSolver valid{{0.25f, 0.5f, 0.125f}};
+    m::KinematicsSolver invalid{{0, 0.5f, 0.125f}};
     valid = invalid;
     CHECK(valid.solve({{}}, measured({0, 0, 0, 0}), 0).inverse_.geometry_status_
           == m::GeometryStatus::non_positive);
-    invalid = m::Solver{{0.25f, 0.5f, 0.125f}};
+    invalid = m::KinematicsSolver{{0.25f, 0.5f, 0.125f}};
     CHECK(invalid.solve({{}}, measured({0, 0, 0, 0}), 0).inverse_.wheel_speeds_);
     CHECK(invalid.solve({{}}, measured({0, 0, 0, 0}), 0).forward_.twist_);
 }
 static void test_core_and_recovery() {
-    static_assert(std::is_same<m::Solver::Request, TwistRequest>::value, "Request");
-    static_assert(std::is_same<m::Solver::Feedback, FixedWheelFeedback<4>>::value, "Feedback");
-    static_assert(std::is_same<m::Solver::Result, m::SolveResult>::value, "Result");
+    static_assert(std::is_same<m::KinematicsSolver::Request, TwistRequest>::value, "Request");
+    static_assert(std::is_same<m::KinematicsSolver::Feedback, FixedWheelFeedback<4>>::value, "Feedback");
+    static_assert(std::is_same<m::KinematicsSolver::Result, m::SolveResult>::value, "Result");
     m::Geometry geometry{0.25f, 0.5f, 0.125f};
-    const m::Solver solver{geometry};
-    ControllerCore<m::Solver> core{solver};
+    const m::KinematicsSolver solver{geometry};
+    ControllerCore<m::KinematicsSolver> core{solver};
     geometry = {0, 0, 0};
     const float nan = std::numeric_limits<float>::quiet_NaN();
     const float inf = std::numeric_limits<float>::infinity();

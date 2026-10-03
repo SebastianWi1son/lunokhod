@@ -4,7 +4,7 @@
 #include <families/fixed_wheel/shared/feedback.hpp>
 #include <families/fixed_wheel/models/mecanum/contracts/geometry.hpp>
 #include <families/fixed_wheel/models/mecanum/contracts/result.hpp>
-#include <families/fixed_wheel/models/mecanum/kinematic.hpp>
+#include <families/fixed_wheel/models/mecanum/kinematics.hpp>
 #include <families/fixed_wheel/models/mecanum/check/geometry.hpp>
 
 #include <families/fixed_wheel/models/mecanum/solve/inverse.hpp>
@@ -12,16 +12,16 @@
 
 namespace lunokhod::fixed_wheel::mecanum {
 
-class Solver {
+class KinematicsSolver {
 public:
     using Request = TwistRequest;
     using Feedback = FixedWheelFeedback<4>;
     using Result = SolveResult;
 
-    explicit Solver(Geometry geometry)
+    explicit KinematicsSolver(Geometry geometry)
         : geometry_(geometry),
           geometry_status_(check::check_geometry(geometry)),
-          kinematic_(geometry.half_wheelbase_,
+          kinematics_(geometry.half_wheelbase_,
                      geometry.half_track_width_,
                      geometry.wheel_radius_) {}
 
@@ -32,16 +32,16 @@ public:
                  float /* dt */) const {
         Result result;
         result.inverse_ = lunokhod::fixed_wheel::mecanum::solve::solve_inverse(
-            request, geometry_, geometry_status_, kinematic_);
+            request, geometry_, geometry_status_, kinematics_);
         result.forward_ = lunokhod::fixed_wheel::mecanum::solve::solve_forward(
-            feedback, geometry_, geometry_status_, kinematic_);
+            feedback, geometry_, geometry_status_, kinematics_);
         return result;
     }
 
 private:
     Geometry geometry_;
     GeometryStatus geometry_status_;
-    fixed_wheel::mecanum::Kinematic kinematic_;
+    fixed_wheel::mecanum::Kinematics kinematics_;
 };
 
 } // namespace lunokhod::fixed_wheel::mecanum
