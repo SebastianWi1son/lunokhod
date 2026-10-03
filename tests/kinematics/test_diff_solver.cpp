@@ -254,7 +254,7 @@ static void test_solver_copy_and_assignment() {
     assigned = source;
     geometry = {std::numeric_limits<float>::quiet_NaN(), -1.0f};
 
-    // Geometry and the owned kinematic object must remain consistent.
+    // Geometry and the owned kinematics object must remain consistent.
     const diff::Solver* solvers[] = {&source, &copied, &assigned};
     for (const diff::Solver* solver : solvers) {
         const auto result = solver->solve({{1, 0, 2}}, measured(4, 12), 0);

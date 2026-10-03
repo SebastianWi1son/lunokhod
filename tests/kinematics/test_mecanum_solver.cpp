@@ -305,7 +305,7 @@ static void test_solver_copy_and_assignment() {
     assigned = source;
     geometry = {0, 0, 0};
 
-    // Owned geometry and kinematic parameters must remain consistent after copying.
+    // Owned geometry and kinematics parameters must remain consistent after copying.
     const m::Solver* solvers[] = {&source, &copied, &assigned};
     for (const m::Solver* solver : solvers) {
         const auto result = solver->solve({{1, 2, 4}}, measured({1, 2, 4, 8}), 0);

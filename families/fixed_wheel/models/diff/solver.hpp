@@ -4,7 +4,7 @@
 #include <families/fixed_wheel/shared/feedback.hpp>
 #include <families/fixed_wheel/models/diff/contracts/geometry.hpp>
 #include <families/fixed_wheel/models/diff/contracts/result.hpp>
-#include <families/fixed_wheel/models/diff/kinematic.hpp>
+#include <families/fixed_wheel/models/diff/kinematics.hpp>
 #include <families/fixed_wheel/models/diff/check/geometry.hpp>
 
 #include <families/fixed_wheel/models/diff/solve/inverse.hpp>
@@ -21,7 +21,7 @@ public:
     explicit Solver(Geometry geometry)
         : geometry_(geometry),
           geometry_status_(check::check_geometry(geometry)),
-          kinematic_(geometry.track_width_, geometry.wheel_radius_) {}
+          kinematics_(geometry.track_width_, geometry.wheel_radius_) {}
 
     // dt is reserved for the shared solver interface.
     // This stateless solver does not use or validate elapsed time.
@@ -29,16 +29,16 @@ public:
                  const Feedback& feedback, float /* dt */) const {
         Result result;
         result.inverse_ = lunokhod::fixed_wheel::diff::solve::solve_inverse(
-            request, geometry_, geometry_status_, kinematic_);
+            request, geometry_, geometry_status_, kinematics_);
         result.forward_ = lunokhod::fixed_wheel::diff::solve::solve_forward(
-            feedback, geometry_status_, kinematic_);
+            feedback, geometry_status_, kinematics_);
         return result;
     }
 
 private:
     Geometry geometry_;
     GeometryStatus geometry_status_;
-    Kinematic kinematic_;
+    Kinematics kinematics_;
 };
 
 } // namespace lunokhod::fixed_wheel::diff

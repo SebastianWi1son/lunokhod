@@ -1,13 +1,13 @@
 #pragma once
 
-#include <families/fixed_wheel/shared/kinematics/base.hpp>
+#include <families/fixed_wheel/shared/kinematics_base.hpp>
 namespace lunokhod::fixed_wheel::diff {
 
 
-// ----- 实现层: Kinematic Differential -----
-class Kinematic : public kinematics::Base<Kinematic> {
+// ----- 实现层: Kinematics Differential -----
+class Kinematics : public kinematics::Base<Kinematics> {
 public:
-    Kinematic(float wheelbase, float wheel_radius)
+    Kinematics(float wheelbase, float wheel_radius)
         : wb_(wheelbase), r_(wheel_radius) {}
 
     WheelSpeeds inverse_impl(const Twist &t_cmd) const {

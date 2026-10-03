@@ -3,7 +3,7 @@
 #include <array>
 #include <cstring>
 #include <families/axle_steered/models/ackermann/check/steering_domain.hpp>
-#include <families/axle_steered/models/ackermann/kinematic.hpp>
+#include <families/axle_steered/models/ackermann/kinematics.hpp>
 
 namespace ack = lunokhod::axle_steered::ackermann;
 using lunokhod::axle_steered::CurvatureRequest;
@@ -55,8 +55,8 @@ static void test_domain() {
 
 static void test_inverse() {
     const ack::Geometry anchor{2, 1.2f, 1, 0.2f};
-    const ack::Kinematic model{anchor};
-    const auto output = model.inverse({1.5f, 0.25f});
+    const ack::Kinematics model{anchor};
+    const auto output = model.inverse_kinematics({1.5f, 0.25f});
     // Hand-derived rational fixture: tan(FL)=10/17, tan(FR)=10/23.
     near(output.steer_fl_, 0.5317240672588056);
     near(output.steer_fr_, 0.4101273405414910);
@@ -64,11 +64,11 @@ static void test_inverse() {
     near(output.drive_rr_, 135.0 / 16.0);
     for (const ack::Geometry g : {anchor, ack::Geometry{0.3f, 0.2f, 0.25f, 0.04f},
                                  ack::Geometry{1, 0.25f, 4, 0.1f}}) {
-        const ack::Kinematic kinematic{g};
+        const ack::Kinematics kinematics{g};
         for (int i = -12; i <= 12; ++i) {
             const float curvature = i * 0.05f;
             for (float speed : {-2.0f, -0.0f, 0.0f, 1.5f}) {
-                const auto targets = kinematic.inverse({speed, curvature});
+                const auto targets = kinematics.inverse_kinematics({speed, curvature});
                 const double yaw = double(speed) * curvature;
                 // Independent rigid-body point velocities, not an inverse call as oracle.
                 near(double(targets.drive_rl_) * g.wheel_radius_,
@@ -88,12 +88,12 @@ static void test_inverse() {
                          (double(g.wheelbase_) * std::cos(angles[wheel]) + y[wheel] * std::sin(angles[wheel])),
                          curvature);
                 }
-                const auto reversed = kinematic.inverse({-speed, curvature});
+                const auto reversed = kinematics.inverse_kinematics({-speed, curvature});
                 near(reversed.steer_fl_, targets.steer_fl_);
                 near(reversed.steer_fr_, targets.steer_fr_);
                 near(reversed.drive_rl_, -double(targets.drive_rl_));
                 near(reversed.drive_rr_, -double(targets.drive_rr_));
-                const auto mirrored = kinematic.inverse({speed, -curvature});
+                const auto mirrored = kinematics.inverse_kinematics({speed, -curvature});
                 near(mirrored.steer_fl_, -double(targets.steer_fr_));
                 near(mirrored.steer_fr_, -double(targets.steer_fl_));
                 near(mirrored.drive_rl_, targets.drive_rr_);
@@ -101,29 +101,29 @@ static void test_inverse() {
             }
         }
     }
-    const auto stopped = model.inverse({0, 0.25f});
+    const auto stopped = model.inverse_kinematics({0, 0.25f});
     CHECK(stopped.steer_fl_ > stopped.steer_fr_ && stopped.steer_fr_ > 0);
     CHECK(stopped.drive_rl_ == 0 && stopped.drive_rr_ == 0);
 }
 
 static void test_forward() {
-    const ack::Kinematic anchor{{2, 1.2f, 1, 0.2f}};
+    const ack::Kinematics anchor{{2, 1.2f, 1, 0.2f}};
     const ack::ForwardInput measured{0.5317240673f, 0.4101273405f, 6.5625f, 8.4375f};
-    const auto observed = anchor.forward(measured);
+    const auto observed = anchor.forward_kinematics(measured);
     near(observed.twist_.vx_, 1.5);
     near(observed.twist_.vy_, 0);
     near(observed.twist_.wz_, 0.375);
     CHECK(observed.steer_fl_ == measured.steer_fl_ && observed.steer_fr_ == measured.steer_fr_);
     for (float left : {-3.0f, 0.0f, 2.0f}) {
         for (float right : {-3.0f, 0.0f, 2.0f}) {
-            const auto result = ack::Kinematic{{1, 0.5f, 0.75f, 0.125f}}.forward({0.2f, 0.1f, left, right});
+            const auto result = ack::Kinematics{{1, 0.5f, 0.75f, 0.125f}}.forward_kinematics({0.2f, 0.1f, left, right});
             // Independent linear system solution for measured rear velocities.
             near(result.twist_.vx_, 0.0625 * (double(left) + right));
             near(result.twist_.wz_, (double(right) - left) / 6);
             CHECK(result.steer_fl_ == 0.2f && result.steer_fr_ == 0.1f);
         }
     }
-    const auto stopped = anchor.forward({0.5f, 0.4f, 0, 0});
+    const auto stopped = anchor.forward_kinematics({0.5f, 0.4f, 0, 0});
     CHECK(stopped.twist_.vx_ == 0 && stopped.twist_.wz_ == 0);
     CHECK(stopped.steer_fl_ == 0.5f && stopped.steer_fr_ == 0.4f);
 }

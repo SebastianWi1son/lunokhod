@@ -3,7 +3,7 @@
 #include <families/fixed_wheel/shared/feedback.hpp>
 #include <families/fixed_wheel/models/mecanum/contracts/result/forward.hpp>
 #include <families/fixed_wheel/models/mecanum/contracts/geometry.hpp>
-#include <families/fixed_wheel/models/mecanum/kinematic.hpp>
+#include <families/fixed_wheel/models/mecanum/kinematics.hpp>
 #include <families/fixed_wheel/shared/wheel_speeds.hpp>
 
 #include <families/fixed_wheel/models/mecanum/check/feedback.hpp>
@@ -12,12 +12,12 @@
 
 namespace lunokhod::fixed_wheel::mecanum::solve {
 
-// Geometry, cached status, and kinematic object must describe the same configuration.
+// Geometry, cached status, and kinematics object must describe the same configuration.
 inline ForwardResult solve_forward(
     const FixedWheelFeedback<4>& feedback,
     const Geometry& geometry,
     GeometryStatus geometry_status,
-    const fixed_wheel::mecanum::Kinematic& kinematic) {
+    const fixed_wheel::mecanum::Kinematics& kinematics) {
     ForwardResult result;
     const FeedbackReport report = check::check_feedback(feedback);
     result.feedback_report_ = report;
@@ -37,7 +37,7 @@ inline ForwardResult solve_forward(
 
     const WheelSpeeds measured = fixed_wheel::feedback::copy_wheel_speeds(feedback);
 
-    const Twist observed = kinematic.forward_kinematics(measured);
+    const Twist observed = kinematics.forward_kinematics(measured);
     result.output_status_ = check::check_forward_output(observed);
     if (*result.output_status_ != ForwardOutputStatus::valid) { return result; }
 

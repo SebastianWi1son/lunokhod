@@ -1,7 +1,9 @@
 // L3 仿真验证：三底盘 2D 位姿积分（走一圈回原点，验证内核互逆一致性）
 // 链路: Twist 指令 → inverse → 轮速 → forward(测量) → 欧拉积分 → (x,y,θ)
 // 判据: 终点位置/角度误差 < 5e-3（理想轮下应精确为 0，误差=积分近似）
-#include <families/fixed_wheel/kinematics.hpp>
+#include <families/fixed_wheel/models/diff/kinematics.hpp>
+#include <families/fixed_wheel/models/mecanum/kinematics.hpp>
+#include <families/fixed_wheel/models/omni/kinematics.hpp>
 #include <cstdio>
 #include <cmath>
 
@@ -59,8 +61,8 @@ bool simulate(const char* name, Chassis& ch, const Leg* legs, int n, float dt) {
 int main() {
     const float dt = 0.01f;
 
-    // ---- lunokhod::fixed_wheel::diff::Kinematic: 正方形（前进 0.3m + 原地转 90°）× 4 ----
-    lunokhod::fixed_wheel::diff::Kinematic diff(0.16f, 0.03f);
+    // ---- lunokhod::fixed_wheel::diff::Kinematics: 正方形（前进 0.3m + 原地转 90°）× 4 ----
+    lunokhod::fixed_wheel::diff::Kinematics diff(0.16f, 0.03f);
     const Leg diff_legs[] = {
         {{0.3f, 0.0f, 0.0f}, 1.0f}, {{0.0f, 0.0f, 1.5707963f}, 1.0f},
         {{0.3f, 0.0f, 0.0f}, 1.0f}, {{0.0f, 0.0f, 1.5707963f}, 1.0f},
@@ -68,16 +70,16 @@ int main() {
         {{0.3f, 0.0f, 0.0f}, 1.0f}, {{0.0f, 0.0f, 1.5707963f}, 1.0f},
     };
 
-    // ---- fixed_wheel::mecanum::Kinematic: 回字形（前进→横移→后退→横移回）+ 转 360° ----
-    fixed_wheel::mecanum::Kinematic mec(0.1f, 0.1f, 0.03f);
+    // ---- fixed_wheel::mecanum::Kinematics: 回字形（前进→横移→后退→横移回）+ 转 360° ----
+    fixed_wheel::mecanum::Kinematics mec(0.1f, 0.1f, 0.03f);
     const Leg mec_legs[] = {
         {{0.3f, 0.0f, 0.0f}, 1.0f}, {{0.0f, 0.3f, 0.0f}, 1.0f},
         {{-0.3f, 0.0f, 0.0f}, 1.0f}, {{0.0f, -0.3f, 0.0f}, 1.0f},
         {{0.0f, 0.0f, 3.1415926f}, 2.0f},
     };
 
-    // ---- fixed_wheel::omni::Kinematic: 菱形斜线（(0.3,0.3) × 4 边）+ 转 360° ----
-    fixed_wheel::omni::Kinematic<3> omni(0.15f, 0.0f, 0.03f);
+    // ---- fixed_wheel::omni::Kinematics: 菱形斜线（(0.3,0.3) × 4 边）+ 转 360° ----
+    fixed_wheel::omni::Kinematics<3> omni(0.15f, 0.0f, 0.03f);
     const Leg omni_legs[] = {
         {{0.3f, 0.3f, 0.0f}, 1.0f}, {{0.0f, 0.0f, 1.5707963f}, 1.0f},
         {{0.3f, 0.3f, 0.0f}, 1.0f}, {{0.0f, 0.0f, 1.5707963f}, 1.0f},
@@ -86,9 +88,9 @@ int main() {
     };
 
     bool ok = true;
-    ok &= simulate("lunokhod::fixed_wheel::diff::Kinematic 正方形", diff, diff_legs, 8, dt);
-    ok &= simulate("fixed_wheel::mecanum::Kinematic 回字形+旋转", mec, mec_legs, 5, dt);
-    ok &= simulate("fixed_wheel::omni::Kinematic 菱形", omni, omni_legs, 8, dt);
+    ok &= simulate("lunokhod::fixed_wheel::diff::Kinematics 正方形", diff, diff_legs, 8, dt);
+    ok &= simulate("fixed_wheel::mecanum::Kinematics 回字形+旋转", mec, mec_legs, 5, dt);
+    ok &= simulate("fixed_wheel::omni::Kinematics 菱形", omni, omni_legs, 8, dt);
     printf("L3 仿真总判据: %s\n", ok ? "ALL PASS ✅" : "FAIL ❌");
     return ok ? 0 : 1;
 }

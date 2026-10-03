@@ -19,7 +19,7 @@ using lunokhod::axle_steered::RequestFiniteStatus;
 using namespace ackermann_test;
 
 static ack::InverseResult inverse(CurvatureRequest request, ack::Geometry g = {2, 1.2f, 1, 0.2f}) {
-    return ack::solve::solve_inverse(request, g, ack::check::check_geometry(g), ack::Kinematic{g});
+    return ack::solve::solve_inverse(request, g, ack::check::check_geometry(g), ack::Kinematics{g});
 }
 
 static void test_inverse_stages() {
@@ -196,7 +196,7 @@ static ack::ForwardResult forward(const ack::AckermannFeedback& measured,
                                  ack::Geometry g = {2, 1.2f, 1, 0.2f},
                                  ack::ConsistencyTolerance tolerance = {1e-5f, 1e-5f, 1e-5f, 1e-5f}) {
     return ack::solve::solve_forward(measured, g, ack::check::check_geometry(g),
-        tolerance, ack::check::check_tolerance(tolerance), ack::Kinematic{g});
+        tolerance, ack::check::check_tolerance(tolerance), ack::Kinematics{g});
 }
 
 static void test_forward_stages() {

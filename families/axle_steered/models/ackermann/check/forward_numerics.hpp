@@ -8,7 +8,7 @@
 namespace lunokhod::axle_steered::ackermann::check {
 
 // Requires finite measurements and valid geometry.
-// Matches the float intermediates used by Kinematic::forward().
+// Matches the float intermediates used by Kinematics::forward_kinematics().
 inline ForwardNumericsStatus check_forward_numerics(const ForwardInput& measured,
                                                    const Geometry& geometry) {
     const float left = geometry.wheel_radius_ * measured.drive_rl_;

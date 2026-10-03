@@ -8,7 +8,7 @@
 namespace lunokhod::axle_steered::ackermann::check {
 
 // Requires finite input, valid geometry and the ordinary steering domain.
-// Matches the float intermediates used by Kinematic::inverse().
+// Matches the float intermediates used by Kinematics::inverse_kinematics().
 inline InverseNumericsStatus check_inverse_numerics(
     const CurvatureRequest& request, const Geometry& geometry) {
     const float half_front = geometry.front_track_width_ * 0.5f;

@@ -1,12 +1,12 @@
 #pragma once
 
-#include <families/fixed_wheel/shared/kinematics/base.hpp>
+#include <families/fixed_wheel/shared/kinematics_base.hpp>
 namespace lunokhod::fixed_wheel::mecanum {
 
 
-class Kinematic : public kinematics::Base<Kinematic> {
+class Kinematics : public kinematics::Base<Kinematics> {
 public:
-    Kinematic(float lx, float ly, float r)
+    Kinematics(float lx, float ly, float r)
         :lx_(lx), ly_(ly), r_(r) {}
 
     WheelSpeeds inverse_impl(const Twist& t_cmd) const {

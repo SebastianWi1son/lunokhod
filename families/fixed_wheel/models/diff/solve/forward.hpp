@@ -2,7 +2,7 @@
 
 #include <families/fixed_wheel/shared/feedback.hpp>
 #include <families/fixed_wheel/models/diff/contracts/result/forward.hpp>
-#include <families/fixed_wheel/models/diff/kinematic.hpp>
+#include <families/fixed_wheel/models/diff/kinematics.hpp>
 #include <families/fixed_wheel/shared/wheel_speeds.hpp>
 
 #include <families/fixed_wheel/models/diff/check/feedback.hpp>
@@ -10,10 +10,10 @@
 
 namespace lunokhod::fixed_wheel::diff::solve {
 
-// Geometry, cached status, and kinematic object must describe the same configuration.
+// Geometry, cached status, and kinematics object must describe the same configuration.
 inline ForwardResult solve_forward(const FixedWheelFeedback<2>& feedback,
                                    GeometryStatus geometry_status,
-                                   const Kinematic& kinematic) {
+                                   const Kinematics& kinematics) {
     ForwardResult result;
     const FeedbackReport report = check::check_feedback(feedback);
     result.feedback_report_ = report;
@@ -28,7 +28,7 @@ inline ForwardResult solve_forward(const FixedWheelFeedback<2>& feedback,
 
     const WheelSpeeds measured = fixed_wheel::feedback::copy_wheel_speeds(feedback);
 
-    const Twist observed = kinematic.forward_kinematics(measured);
+    const Twist observed = kinematics.forward_kinematics(measured);
     result.output_status_ = check::check_forward_output(observed);
     if (*result.output_status_ != ForwardOutputStatus::valid) { return result; }
 

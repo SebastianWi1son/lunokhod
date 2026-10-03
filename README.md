@@ -28,7 +28,7 @@ target_link_libraries(your_target PRIVATE lunokhod::core)
 ```
 
 ```cpp
-#include <families/fixed_wheel/models/diff/kinematic.hpp>
+#include <families/fixed_wheel/models/diff/kinematics.hpp>
 ```
 
 `core` 提供头文件路径和 C++17 要求，不自动包含或实例化全部模型。可选目标的启用方式及 2.x 路径、namespace 迁移见[集成指南](docs/public/INTEGRATION.md)。

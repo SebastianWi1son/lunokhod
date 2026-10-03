@@ -18,15 +18,13 @@ lunokhod 是面向单刚体、平面轮式底盘的一个 C++17 库，工具按�
 ├── families/
 │   ├── fixed_wheel/
 │   │   ├── shared/             固定轮反馈、轮速打包与共享数学设施
-│   │   │   └── kinematics/base.hpp
-│   │   ├── kinematics.hpp      可选数学聚合入口
+│   │   │   └── kinematics_base.hpp
 │   │   └── models/
 │   │       ├── diff/
 │   │       ├── mecanum/
 │   │       └── omni/
 │   ├── axle_steered/
 │   │   ├── shared/             曲率请求与有限性检查
-│   │   ├── kinematics.hpp      可选数学聚合入口
 │   │   └── models/ackermann/   契约、纯数学、检查与 Solver
 │   └── swerve/
 │       ├── shared/             舵驱反馈
@@ -44,15 +42,15 @@ lunokhod 是面向单刚体、平面轮式底盘的一个 C++17 库，工具按�
 
 namespace 表达家族和模型，不复制纯组织目录 `families/models`：
 
-- `lunokhod::fixed_wheel::diff`、`mecanum`、`omni` 提供各自的 `Kinematic`；Diff/Mecanum 各自提供 `Solver`。
+- `lunokhod::fixed_wheel::diff`、`mecanum`、`omni` 提供各自的 `Kinematics`；Diff/Mecanum 各自提供 `Solver`。
 - `lunokhod::fixed_wheel::kinematics` 保存当前固定轮共享 Base 与数学设施。
 - `lunokhod::check` 保存全库共享检查；`fixed_wheel::feedback` 保存家族打包函数。
-- `lunokhod::axle_steered::ackermann` 提供 Ackermann 契约、Kinematic 与 Solver；`ackermann::check` 提供模型检查；`lunokhod::swerve::independent_modules` 保存当前舵驱 Solver 声明。
+- `lunokhod::axle_steered::ackermann` 提供 Ackermann 契约、Kinematics 与 Solver；`ackermann::check` 提供模型检查；`lunokhod::swerve::independent_modules` 保存当前舵驱 Solver 声明。
 - `lunokhod::axle_steered::check` 提供曲率请求有限性检查；该事实与模型机械可达性分开报告，不包含请求限幅。
 
-`common/` 与 `shared/` 也只是目录归属，不增设对应 namespace；本次整理保留类型名、namespace、函数接口、公式和报告行为，只更新文件位置、名称及 include 路径。
+`common/` 与 `shared/` 只是目录归属，不增设对应 namespace。模型纯数学类型统一为 `Kinematics`，正逆解方法统一为 `inverse_kinematics()` 与 `forward_kinematics()`；不同模型保留自己的输入输出契约。命名整理不改变 namespace、公式、报告或检查编排，不增加跨家族基类。
 
-聚合头仅包含数学模型，不包含 Solver，也不建立一个万能算法对象。可见的内部 `check/`、`solve/` 不因此成为稳定公共接口。
+`kinematics.hpp` 只表示具体模型的纯数学入口，不再提供家族聚合头；调用方直接包含所需模型。可见的内部 `check/`、`solve/` 不因此成为稳定公共接口。
 
 ## 单向依赖与构建目标
 
