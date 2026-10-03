@@ -1,8 +1,11 @@
+#include <array>
 #include <cstdio>
+#include <cstring>
 #include <cstdlib>
 #include <limits>
 #include <type_traits>
 
+#include <families/axle_steered/shared/check_request_finite.hpp>
 #include <families/fixed_wheel/models/diff/check/forward_output.hpp>
 #include <families/fixed_wheel/models/mecanum/check/forward_output.hpp>
 #include <families/fixed_wheel/models/diff/check/request.hpp>
@@ -58,5 +61,23 @@ int main() {
             }
         }
     }
-    std::printf("PASS: shared Twist finite check and request integration, %d checks\n", checks);
+    for (int speed = 0; speed < 9; ++speed) {
+        for (int curvature = 0; curvature < 9; ++curvature) {
+            using RequestStatus = axle_steered::RequestFiniteStatus;
+            // Expected categories come from fixtures, not the tested check.
+            const auto expected = speed >= 6 ? RequestStatus::speed_non_finite
+                : curvature >= 6 ? RequestStatus::curvature_non_finite
+                : RequestStatus::finite;
+            const axle_steered::CurvatureRequest request{
+                values[speed], values[curvature]};
+            const std::array<float, 2> before{request.speed_, request.curvature_};
+
+            require(axle_steered::check::check_request_finite(request) == expected);
+
+            const std::array<float, 2> after{request.speed_, request.curvature_};
+            require(std::memcmp(before.data(), after.data(),
+                                before.size() * sizeof(float)) == 0);
+        }
+    }
+    std::printf("PASS: Twist and curvature request finite checks, %d checks\n", checks);
 }

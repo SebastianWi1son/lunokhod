@@ -75,9 +75,11 @@ Mecanum 的 `Solver` 持有由其几何配置构造的一份 `mecanum::Kinematic
 
 `common/check_positive_lengths.hpp` 提供 `lunokhod::check::check_positive_lengths(const std::array<float, N>&)`，要求 `N > 0`，返回全库共享契约 `PositiveLengthsStatus`。全部长度有限且严格为正时返回 `valid`；任何非有限项优先于非正项报告，不修改输入，不检查公式中间量或机械范围。
 
-来源是 Diff 与 Mecanum 的重复几何检查规则；实际消费者为两个模型的 `check_geometry()`，分别选择轮距/半间距与轮半径字段，Solver 继续在构造时保存检查状态。实现是跨家族正长度职责，不是统一的车辆几何验证器；不同 Geometry 和模型公式保持独立。
+来源是 Diff 与 Mecanum 的重复几何检查规则；实际消费者现为 Diff、Mecanum 和 Ackermann 的 `check_geometry()`，分别选择各自尺寸字段。Diff/Mecanum Solver 继续在构造时保存检查状态；Ackermann 尚未实现 Solver。实现是跨家族正长度职责，不是统一的车辆几何验证器；不同 Geometry 和模型公式保持独立。
 
 `diff::GeometryStatus` 与 `mecanum::GeometryStatus` 保留为共享状态别名，依赖原来不同枚举类型区分重载或特化的代码须调整。检查优先级、阶段报告与结果交付条件不变。
+
+`axle_steered::ackermann::GeometryStatus` 同样是 `PositiveLengthsStatus` 的别名；其尺寸检查要求完整轴距、前后完整轮距及共同后轮半径均有限且严格为正。不检查请求曲率、转角限制或公式中间量；家族当前范围见[车轴转向家族](../../../families/axle_steered/README.md)。
 
 ## 跨家族共享 Twist 有限性检查
 

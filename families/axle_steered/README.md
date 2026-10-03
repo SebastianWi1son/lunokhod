@@ -2,11 +2,17 @@
 
 axle_steered 是项目内组织 Bicycle、Ackermann 等车轴转向几何模型的家族名称，不是全部可转向轮的集合，也不自动覆盖所有多轴转向结构。
 
-目前只有：
+目前已有：
 
 - `shared/request.hpp`：`lunokhod::axle_steered::CurvatureRequest`，后轴中点的 speed + curvature 请求；零速仍保留曲率意图。
+- `shared/request_finite_status.hpp` 与 `shared/check_request_finite.hpp`：家族请求的有限性状态与检查，先报告速度非有限，再报告曲率非有限；允许倒车和零速携带非零曲率，不表示请求可达。
 - `models/ackermann/contracts/feedback.hpp`：`lunokhod::axle_steered::ackermann::AckermannFeedback`，左右前轮独立转向位置、左右后轮独立驱动速度。
+- `models/ackermann/contracts/geometry.hpp`：后轴中点参考系下的完整轴距、前后完整轮距与共同后轮半径；假设理想平面无滑移、对称轮位和无转向轴接地点偏置。
+- `models/ackermann/check/geometry.hpp`：四个尺寸的有限且严格正值检查，复用全库正长度规则；`contracts/report/geometry_status.hpp` 提供状态别名，不表示请求可达或公式数值有效。
 
 没有运动学、Solver 或执行器约束实现，也没有 Bicycle 占位模型。现有反馈不代表所有 Ackermann 机械结构。
+
+尺寸检查已接入现有 `test_positive_lengths`，覆盖四尺寸的 6,561 组边界组合、非有限优先级和输入不变性；测试期望来自预先分类的输入，不由被测检查生成。
+请求检查已接入现有 `test_twist_finite`，覆盖两字段的 81 组边界组合、报告优先级和输入不变性。请求规则归属 axle_steered 家族，不合并到全库 Twist 检查。
 
 这些头文件可通过 `lunokhod::core` 使用。家族平级只表达组织，不构成支持承诺；见[架构](../../docs/public/ARCHITECTURE.md)。
