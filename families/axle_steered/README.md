@@ -24,4 +24,6 @@ axle_steered 是项目内组织 Bicycle、Ackermann 等车轴转向几何模型�
 请求检查已接入现有 `test_twist_finite`，覆盖两字段的 81 组边界组合、报告优先级和输入不变性。请求规则归属 axle_steered 家族，不合并到全库 Twist 检查。
 逆解输出检查同样接入 `test_twist_finite`，覆盖四字段的 6,561 组边界组合、首项报告优先级和输入不变性。输出契约与检查已验证，不表示逆解算法或实车执行器接入已实现。
 
+`models/ackermann/check/feedback.hpp` 分别检查两个转向位置和两个驱动速度，`contracts/report/feedback.hpp` 保留全部四轴状态。位置与速度的单轴检查都是全库职责；任意一轴缺失或非有限时，完整反馈不成立。这不判断传感器可信度，也不意味着转向构型或运动彼此一致。
+
 这些头文件可通过 `lunokhod::core` 使用。家族平级只表达组织，不构成支持承诺；见[架构](../../docs/public/ARCHITECTURE.md)。

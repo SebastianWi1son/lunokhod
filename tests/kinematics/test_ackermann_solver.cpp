@@ -2,6 +2,7 @@
 
 #include <families/axle_steered/models/ackermann/check/geometry.hpp>
 #include <families/axle_steered/models/ackermann/solve/inverse.hpp>
+#include <families/axle_steered/models/ackermann/check/feedback.hpp>
 
 namespace ack = lunokhod::axle_steered::ackermann;
 using lunokhod::axle_steered::CurvatureRequest;
@@ -74,7 +75,33 @@ static void test_inverse_stages() {
     CHECK(inverse({0, 0.25f}).output_->steer_fl_ != 0);
 }
 
+static void test_feedback_classification() {
+    using Pos = lunokhod::PosAxisFeedbackStatus;
+    using Vel = lunokhod::VelAxisFeedbackStatus;
+    const Pos pos_states[] = {Pos::missing_measurement, Pos::non_finite, Pos::finite_measurement};
+    const Vel vel_states[] = {Vel::missing_measurement, Vel::non_finite, Vel::finite_measurement};
+    const ack::FeedbackReport empty{};
+    CHECK(empty.steer_fl_ == Pos::not_checked && empty.steer_fr_ == Pos::not_checked);
+    CHECK(empty.drive_rl_ == Vel::not_checked && empty.drive_rr_ == Vel::not_checked);
+    CHECK(!empty.complete());
+    for (int sample = 0; sample < 81; ++sample) {
+        const int states[] = {sample / 27, (sample / 9) % 3, (sample / 3) % 3, sample % 3};
+        const auto value = [](int state) { return state == 2 ? -1.0f : quiet_nan; };
+        const ack::AckermannFeedback feedback{
+            {value(states[0]), states[0] != 0}, {value(states[1]), states[1] != 0},
+            {value(states[2]), states[2] != 0}, {value(states[3]), states[3] != 0},
+        };
+        const auto report = ack::check::check_feedback(feedback);
+        CHECK(report.steer_fl_ == pos_states[states[0]]);
+        CHECK(report.steer_fr_ == pos_states[states[1]]);
+        CHECK(report.drive_rl_ == vel_states[states[2]]);
+        CHECK(report.drive_rr_ == vel_states[states[3]]);
+        CHECK(report.complete() == (sample == 80));
+    }
+}
+
 int main() {
     test_inverse_stages();
+    test_feedback_classification();
     std::printf("PASS: Ackermann checked solving, %d checks\n", checks);
 }
