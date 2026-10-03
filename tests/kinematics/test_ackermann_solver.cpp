@@ -73,6 +73,14 @@ static void test_inverse_stages() {
             {0, -std::nextafter(std::nextafter(1.0f, 0.0f), 0.0f)}, ack::InverseNumericsStatus::steer_fr_denominator_non_positive},
         {{1, 1, 2, 1}, {max, -0.5f}, ack::InverseNumericsStatus::drive_rl_numerator_non_finite},
         {{1, 1, 2, 1}, {max, 0.5f}, ack::InverseNumericsStatus::drive_rr_numerator_non_finite},
+        {{1, 0.25f, 1.5f, 1}, {tiny, 1}, ack::InverseNumericsStatus::drive_rl_numerator_underflow},
+        {{1, 0.25f, 1.5f, 1}, {tiny, -1}, ack::InverseNumericsStatus::drive_rr_numerator_underflow},
+        {{1, 0.25f, 1, 2}, {2 * tiny, 1}, ack::InverseNumericsStatus::drive_rl_target_underflow},
+        {{1, 0.25f, 1, 2}, {2 * tiny, -1}, ack::InverseNumericsStatus::drive_rr_target_underflow},
+        {{1, 1, std::nextafter(2.0f, inf), 1},
+            {1, std::nextafter(std::nextafter(1.0f, 0.0f), 0.0f)}, ack::InverseNumericsStatus::drive_rl_factor_not_representable},
+        {{1, 1, std::nextafter(2.0f, inf), 1},
+            {1, -std::nextafter(std::nextafter(1.0f, 0.0f), 0.0f)}, ack::InverseNumericsStatus::drive_rr_factor_not_representable},
     };
     for (const auto& c : cases) {
         result = inverse(c.request, c.g);
@@ -87,6 +95,14 @@ static void test_inverse_stages() {
     CHECK(result.output_);
     near(result.output_->drive_rl_, -1);
     near(result.output_->drive_rr_, 3);
+    // Curvature placing the turn center exactly on a rear wheel legitimately stops it.
+    result = inverse({1, 1}, {1, 0.25f, 2, 1});
+    CHECK(result.output_ && result.output_->drive_rl_ == 0);
+    near(result.output_->drive_rr_, 2);
+    result = inverse({1, -1}, {1, 0.25f, 2, 1});
+    CHECK(result.output_ && result.output_->drive_rr_ == 0);
+    near(result.output_->drive_rl_, 2);
+    CHECK(inverse({0, 1}, {1, 1, std::nextafter(2.0f, inf), 1}).output_);
     CHECK(inverse({0, 0.25f}).output_->steer_fl_ != 0);
 }
 

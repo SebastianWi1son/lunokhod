@@ -16,6 +16,12 @@ enum class InverseNumericsStatus {
     steer_fr_not_representable,
     drive_rl_numerator_non_finite,
     drive_rr_numerator_non_finite,
+    drive_rl_factor_not_representable,
+    drive_rr_factor_not_representable,
+    drive_rl_numerator_underflow,
+    drive_rr_numerator_underflow,
+    drive_rl_target_underflow,
+    drive_rr_target_underflow,
 };
 
 } // namespace lunokhod::axle_steered::ackermann
