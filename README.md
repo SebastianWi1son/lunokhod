@@ -12,7 +12,7 @@ lunokhod 是面向单刚体、平面轮式底盘的 C++17 库，内部提供可�
 
 - [全库共享内容](common/README.md)：Twist、Pose、轴反馈、共享状态与检查。
 - [固定轮家族](families/fixed_wheel/README.md)：Diff、Mecanum、Omni 纯运动学；Diff/Mecanum 已有检查求解。
-- [车轴转向家族](families/axle_steered/README.md)：目前已有请求、Ackermann 反馈与几何契约、请求有限性与尺寸检查，没有运动学或 Solver。
+- [车轴转向家族](families/axle_steered/README.md)：目前已有请求、Ackermann 反馈、几何与逆解输出契约，提供请求/输出有限性及尺寸检查，没有运动学或 Solver。
 - [舵驱家族](families/swerve/README.md)：目前仅反馈契约与 Solver 声明，没有算法。
 - [轻量编排](control/README.md)、[里程计](odometry/README.md)：头文件工具。
 - [单轮控制](actuator/wheel/README.md)、[加速度限制器](command/twist_acc_limiter/README.md)：可选编译工具。

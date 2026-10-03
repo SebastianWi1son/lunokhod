@@ -6,6 +6,7 @@
 #include <type_traits>
 
 #include <families/axle_steered/shared/check_request_finite.hpp>
+#include <families/axle_steered/models/ackermann/check/inverse_output.hpp>
 #include <families/fixed_wheel/models/diff/check/forward_output.hpp>
 #include <families/fixed_wheel/models/mecanum/check/forward_output.hpp>
 #include <families/fixed_wheel/models/diff/check/request.hpp>
@@ -79,5 +80,34 @@ int main() {
                                 before.size() * sizeof(float)) == 0);
         }
     }
-    std::printf("PASS: Twist and curvature request finite checks, %d checks\n", checks);
+    namespace ackermann = lunokhod::axle_steered::ackermann;
+    using OutputStatus = ackermann::InverseOutputStatus;
+    for (int sample = 0; sample < 6561; ++sample) {
+        const int fl = sample / 729;
+        const int fr = (sample / 81) % 9;
+        const int rl = (sample / 9) % 9;
+        const int rr = sample % 9;
+
+        // Fixture indices 0..5 are finite; 6..8 are NaN or infinity.
+        const auto expected = fl >= 6 ? OutputStatus::steer_fl_non_finite
+            : fr >= 6 ? OutputStatus::steer_fr_non_finite
+            : rl >= 6 ? OutputStatus::drive_rl_non_finite
+            : rr >= 6 ? OutputStatus::drive_rr_non_finite
+            : OutputStatus::finite;
+
+        const ackermann::InverseOutput output{
+            values[fl], values[fr], values[rl], values[rr]};
+        const std::array<float, 4> before{
+            output.steer_fl_, output.steer_fr_,
+            output.drive_rl_, output.drive_rr_};
+
+        require(ackermann::check::check_inverse_output(output) == expected);
+
+        const std::array<float, 4> after{
+            output.steer_fl_, output.steer_fr_,
+            output.drive_rl_, output.drive_rr_};
+        require(std::memcmp(before.data(), after.data(),
+                            before.size() * sizeof(float)) == 0);
+    }
+    std::printf("PASS: Twist, curvature request and Ackermann output finite checks, %d checks\n", checks);
 }

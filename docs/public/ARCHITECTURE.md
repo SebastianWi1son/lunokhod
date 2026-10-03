@@ -26,7 +26,7 @@ lunokhod 是面向单刚体、平面轮式底盘的一个 C++17 库，工具按�
 │   │       └── omni/
 │   ├── axle_steered/
 │   │   ├── shared/             曲率请求与有限性检查
-│   │   └── models/ackermann/   当前契约与尺寸检查
+│   │   └── models/ackermann/   当前契约、尺寸与逆解输出检查
 │   └── swerve/
 │       ├── shared/             舵驱反馈
 │       └── models/independent_modules/ 现有 Solver 声明
@@ -46,7 +46,7 @@ namespace 表达家族和模型，不复制纯组织目录 `families/models`：
 - `lunokhod::fixed_wheel::diff`、`mecanum`、`omni` 提供各自的 `Kinematic`；Diff/Mecanum 各自提供 `Solver`。
 - `lunokhod::fixed_wheel::kinematics` 保存当前固定轮共享 Base 与数学设施。
 - `lunokhod::check` 保存全库共享检查；`fixed_wheel::feedback` 保存家族打包函数。
-- `lunokhod::axle_steered::ackermann` 保存当前 Ackermann 契约，`ackermann::check` 提供尺寸检查；`lunokhod::swerve::independent_modules` 保存当前舵驱 Solver 声明。
+- `lunokhod::axle_steered::ackermann` 保存当前 Ackermann 契约，`ackermann::check` 提供尺寸与逆解输出有限性检查；`lunokhod::swerve::independent_modules` 保存当前舵驱 Solver 声明。
 - `lunokhod::axle_steered::check` 提供曲率请求有限性检查；该事实与模型机械可达性分开报告，不包含请求限幅。
 
 `common/` 与 `shared/` 也只是目录归属，不增设对应 namespace；本次整理保留类型名、namespace、函数接口、公式和报告行为，只更新文件位置、名称及 include 路径。
@@ -78,4 +78,4 @@ Diff/Mecanum Solver 接收调用方已取得的请求与反馈，独立求解请
 
 现有 `chassis_loop` 保留限幅、逆解、apply、measure、正解、里程计的顺序及行为，不降级为 legacy。未来可作为可选宿主编排工具演进为先取反馈、再求解并下发；该新顺序尚未实现，不在本次目录整理中改变。
 
-Swerve 当前只有契约和声明，Ackermann 当前只有契约、尺寸检查与家族请求有限性检查；家族结构不表示算法、约束、更多车型或宿主已验收。具体固定轮行为见[模型契约](components/kinematics.md)，其余 V2 设计输入见[共享草案](../shared/V2_WORK.md)。目录与 namespace 迁移不改变冻结的 v1.0.0。
+Swerve 当前只有契约和声明，Ackermann 当前只有契约、尺寸检查、请求与逆解输出有限性检查；家族结构不表示算法、约束、更多车型或宿主已验收。具体固定轮行为见[模型契约](components/kinematics.md)，其余 V2 设计输入见[共享草案](../shared/V2_WORK.md)。目录与 namespace 迁移不改变冻结的 v1.0.0。
