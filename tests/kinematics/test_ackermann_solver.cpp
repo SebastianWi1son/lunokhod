@@ -6,6 +6,7 @@
 #include <families/axle_steered/models/ackermann/check/tolerance.hpp>
 #include <families/axle_steered/models/ackermann/check/steering_feedback_domain.hpp>
 #include <families/axle_steered/models/ackermann/check/consistency.hpp>
+#include <families/axle_steered/models/ackermann/solve/forward.hpp>
 
 namespace ack = lunokhod::axle_steered::ackermann;
 using lunokhod::axle_steered::CurvatureRequest;
@@ -159,9 +160,107 @@ static void test_consistency_checks() {
     CHECK(ack::check::check_consistency(zero_steer, turning, {2, 1, 1, 1}, {0, 0, 0, 1}).within_tolerance());
 }
 
+static ack::AckermannFeedback measured_feedback(ack::ForwardInput input = {0.5317240673f, 0.4101273405f, 6.5625f, 8.4375f}) {
+    return {{input.steer_fl_, true}, {input.steer_fr_, true},
+            {input.drive_rl_, true}, {input.drive_rr_, true}};
+}
+
+static ack::ForwardResult forward(const ack::AckermannFeedback& measured,
+                                 ack::Geometry g = {2, 1.2f, 1, 0.2f},
+                                 ack::ConsistencyTolerance tolerance = {1e-5f, 1e-5f, 1e-5f, 1e-5f}) {
+    return ack::solve::solve_forward(measured, g, ack::check::check_geometry(g),
+        tolerance, ack::check::check_tolerance(tolerance), ack::Kinematic{g});
+}
+
+static void test_forward_stages() {
+    auto result = forward(measured_feedback());
+    CHECK(result.feedback_report_->complete());
+    CHECK(result.geometry_status_ == ack::GeometryStatus::valid);
+    CHECK(result.tolerance_status_ == ack::ToleranceStatus::valid);
+    CHECK(result.steering_report_->within_domain());
+    CHECK(result.numerics_status_ == ack::ForwardNumericsStatus::valid);
+    CHECK(result.output_status_ == ack::ForwardOutputStatus::finite);
+    CHECK(result.consistency_report_->within_tolerance());
+    CHECK(result.output_);
+    near(result.output_->twist_.vx_, 1.5);
+    near(result.output_->twist_.wz_, 0.375);
+    near(result.output_->steer_fl_, 0.5317240672588056);
+    for (int field = 0; field < 4; ++field) {
+        for (float dirty : {quiet_nan, inf, -inf}) {
+            auto feedback = measured_feedback();
+            if (field == 0) feedback.steer_fl_.position_ = dirty;
+            if (field == 1) feedback.steer_fr_.position_ = dirty;
+            if (field == 2) feedback.drive_rl_.velocity_ = dirty;
+            if (field == 3) feedback.drive_rr_.velocity_ = dirty;
+            result = forward(feedback);
+            CHECK(!result.feedback_report_->complete());
+            CHECK(!result.geometry_status_ && !result.tolerance_status_ && !result.steering_report_);
+            CHECK(!result.numerics_status_ && !result.output_status_ && !result.consistency_report_ && !result.output_);
+        }
+    }
+    result = forward({});
+    CHECK(!result.geometry_status_ && !result.output_);
+    result = forward(measured_feedback(), {0, 1, 1, 1}, {quiet_nan, 0, 0, 0});
+    CHECK(result.geometry_status_ == ack::GeometryStatus::non_positive);
+    CHECK(!result.tolerance_status_ && !result.output_);
+    result = forward(measured_feedback(), {2, 1.2f, 1, 0.2f}, {-1, 0, 0, 0});
+    CHECK(result.tolerance_status_ == ack::ToleranceStatus::negative);
+    CHECK(!result.steering_report_ && !result.output_);
+    result = forward(measured_feedback({2, -2, 0, 0}));
+    CHECK(result.steering_report_->steer_fl_ == ack::SteeringFeedbackDomainStatus::angle_outside_domain);
+    CHECK(result.steering_report_->steer_fr_ == ack::SteeringFeedbackDomainStatus::angle_outside_domain);
+    CHECK(!result.numerics_status_ && !result.output_status_ && !result.consistency_report_ && !result.output_);
+    struct Case { ack::Geometry g; float left; float right; ack::ForwardNumericsStatus status; };
+    const Case cases[] = {
+        {{1, 1, 1, max}, 2, 0, ack::ForwardNumericsStatus::drive_rl_velocity_non_finite},
+        {{1, 1, 1, max}, 0, 2, ack::ForwardNumericsStatus::drive_rr_velocity_non_finite},
+        {{1, 1, 1, 0.5f}, tiny, 0, ack::ForwardNumericsStatus::drive_rl_velocity_underflow},
+        {{1, 1, 1, 0.5f}, 0, tiny, ack::ForwardNumericsStatus::drive_rr_velocity_underflow},
+        {{1, 1, 1, 1}, max, max, ack::ForwardNumericsStatus::velocity_sum_non_finite},
+        {{1, 1, 1, 1}, tiny, 0, ack::ForwardNumericsStatus::speed_underflow},
+        {{1, 1, 1, 1}, -max, max, ack::ForwardNumericsStatus::velocity_difference_non_finite},
+        {{1, 1, max, 1}, -tiny, tiny, ack::ForwardNumericsStatus::yaw_rate_underflow},
+    };
+    for (const auto& c : cases) {
+        result = forward(measured_feedback({0, 0, c.left, c.right}), c.g);
+        CHECK(result.numerics_status_ == c.status);
+        CHECK(!result.output_status_ && !result.consistency_report_ && !result.output_);
+    }
+    result = forward(measured_feedback({0, 0, -1, 1}), {1, 1, tiny, 1});
+    CHECK(result.output_status_ == ack::ForwardOutputStatus::wz_non_finite);
+    CHECK(!result.consistency_report_ && !result.output_);
+    result = forward(measured_feedback({0.5317240673f, 0.5317240673f, 0, 0}));
+    CHECK(result.output_status_ == ack::ForwardOutputStatus::finite);
+    CHECK(!result.consistency_report_->steering_within_tolerance_ && !result.output_);
+    CHECK(result.consistency_report_->rolling_fl_within_tolerance_ && result.consistency_report_->rolling_fr_within_tolerance_);
+    result = forward(measured_feedback({0.5317240673f, 0.4101273405f, 7.5f, 7.5f}));
+    CHECK(result.consistency_report_->steering_within_tolerance_);
+    CHECK(!result.consistency_report_->rolling_fl_within_tolerance_ && !result.consistency_report_->rolling_fr_within_tolerance_);
+    CHECK(!result.output_);
+    result = forward(measured_feedback({0.5317240673f, 0.4101273405f, 0, 0}));
+    CHECK(result.output_);
+    CHECK(result.output_->steer_fl_ != 0 && result.output_->steer_fr_ != 0);
+    CHECK(result.output_->twist_.vx_ == 0 && result.output_->twist_.wz_ == 0);
+    const ack::ForwardOutputStatus expected[] = {ack::ForwardOutputStatus::vx_non_finite,
+        ack::ForwardOutputStatus::vy_non_finite, ack::ForwardOutputStatus::wz_non_finite,
+        ack::ForwardOutputStatus::steer_fl_non_finite, ack::ForwardOutputStatus::steer_fr_non_finite};
+    for (int field = 0; field < 5; ++field) {
+        for (float dirty : {quiet_nan, inf, -inf}) {
+            ack::ForwardOutput output{{0, 0, 0}, 0, 0};
+            if (field == 0) output.twist_.vx_ = dirty;
+            if (field == 1) output.twist_.vy_ = dirty;
+            if (field == 2) output.twist_.wz_ = dirty;
+            if (field == 3) output.steer_fl_ = dirty;
+            if (field == 4) output.steer_fr_ = dirty;
+            CHECK(ack::check::check_forward_output(output) == expected[field]);
+        }
+    }
+}
+
 int main() {
     test_inverse_stages();
     test_feedback_classification();
     test_consistency_checks();
+    test_forward_stages();
     std::printf("PASS: Ackermann checked solving, %d checks\n", checks);
 }
