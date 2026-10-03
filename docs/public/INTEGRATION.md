@@ -19,6 +19,8 @@ target_link_libraries(fw PRIVATE lunokhod::core)
 
 源码职责目录直接位于仓库根，include 不带 `lunokhod/` 前缀；C++ namespace 和 CMake target 仍带 `lunokhod`。纯头文件消费也可自行添加仓库根 include 路径并启用 C++17。不要将每个子目录都添加为裸头文件搜索路径。
 
+Ackermann 也只需 core：纯数学包含 `families/axle_steered/models/ackermann/kinematic.hpp` 或家族 `kinematics.hpp`，检查入口包含 `families/axle_steered/models/ackermann/solver.hpp`。其 Solver 使用 CurvatureRequest 与 AckermannFeedback，并显式接收 ConsistencyTolerance，可直接由 ControllerCore 持有；不依赖 fixed_wheel 或可选编译工具。详见[Ackermann 契约](components/ackermann.md)。
+
 ## 可选编译工具
 
 在 add_subdirectory 前显式启用所需工具：

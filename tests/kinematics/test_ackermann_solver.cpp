@@ -7,6 +7,11 @@
 #include <families/axle_steered/models/ackermann/check/steering_feedback_domain.hpp>
 #include <families/axle_steered/models/ackermann/check/consistency.hpp>
 #include <families/axle_steered/models/ackermann/solve/forward.hpp>
+#include <families/axle_steered/models/ackermann/solver.hpp>
+#include <control/controller_core.hpp>
+#include <array>
+#include <cstring>
+#include <type_traits>
 
 namespace ack = lunokhod::axle_steered::ackermann;
 using lunokhod::axle_steered::CurvatureRequest;
@@ -60,6 +65,12 @@ static void test_inverse_stages() {
         {{max, 0.5f, 1, 1}, {0, 2}, ack::InverseNumericsStatus::steering_numerator_non_finite},
         {{tiny, 1, 1, 1}, {0, 0.5f}, ack::InverseNumericsStatus::steering_numerator_underflow},
         {{max, 1, 1, 1}, {0, 0.5f}, ack::InverseNumericsStatus::steer_fl_not_representable},
+        {{8e7f, 2, 1, 1}, {0, -0.5f}, ack::InverseNumericsStatus::steer_fr_not_representable},
+        {{tiny, 2, 1, 1}, {0, std::nextafter(1.0f, 0.0f)}, ack::InverseNumericsStatus::steer_fr_not_representable},
+        {{1, std::nextafter(2.0f, inf), 1, 1},
+            {0, std::nextafter(std::nextafter(1.0f, 0.0f), 0.0f)}, ack::InverseNumericsStatus::steer_fl_denominator_non_positive},
+        {{1, std::nextafter(2.0f, inf), 1, 1},
+            {0, -std::nextafter(std::nextafter(1.0f, 0.0f), 0.0f)}, ack::InverseNumericsStatus::steer_fr_denominator_non_positive},
         {{1, 1, 2, 1}, {max, -0.5f}, ack::InverseNumericsStatus::drive_rl_numerator_non_finite},
         {{1, 1, 2, 1}, {max, 0.5f}, ack::InverseNumericsStatus::drive_rr_numerator_non_finite},
     };
@@ -257,10 +268,155 @@ static void test_forward_stages() {
     }
 }
 
+static ack::AckermannFeedback independent_fixture(const ack::Geometry& g, float speed, float curvature) {
+    // Independently construct wheel-point velocities at unit signed forward speed.
+    // No production inverse/forward implementation is called here.
+    const double angular = double(speed) * curvature;
+    const double y_fl = double(g.front_track_width_) / 2;
+    const double qy = double(g.wheelbase_) * curvature;
+    return {
+        {float(std::atan2(qy, 1 - double(curvature) * y_fl)), true},
+        {float(std::atan2(qy, 1 + double(curvature) * y_fl)), true},
+        {float((double(speed) - angular * double(g.rear_track_width_) / 2) / g.wheel_radius_), true},
+        {float((double(speed) + angular * double(g.rear_track_width_) / 2) / g.wheel_radius_), true},
+    };
+}
+
+static void test_solver_grid() {
+    const ack::ConsistencyTolerance tolerance{1e-5f, 1e-5f, 1e-5f, 1e-5f};
+    for (const ack::Geometry g : {ack::Geometry{2, 1.2f, 1, 0.2f},
+                                ack::Geometry{0.3f, 0.2f, 0.25f, 0.04f},
+                                ack::Geometry{1, 0.25f, 4, 0.1f}}) {
+        const ack::Solver solver{g, tolerance};
+        for (int i = -12; i <= 12; ++i) {
+            for (int j = -12; j <= 12; ++j) {
+                const float speed = i * 0.2f;
+                const float curvature = j * 0.05f;
+                const auto feedback = independent_fixture(g, speed, curvature);
+                const CurvatureRequest request{1.5f, 0.25f}; // Deliberately independent of feedback.
+                const std::array<float, 6> before{request.speed_, request.curvature_,
+                    feedback.steer_fl_.position_, feedback.steer_fr_.position_,
+                    feedback.drive_rl_.velocity_, feedback.drive_rr_.velocity_};
+                const auto result = solver.solve(request, feedback, 0.01f);
+                CHECK(result.inverse_.output_ && result.forward_.output_);
+                CHECK(result.forward_.consistency_report_->within_tolerance());
+                near(result.forward_.output_->twist_.vx_, speed);
+                near(result.forward_.output_->twist_.vy_, 0);
+                near(result.forward_.output_->twist_.wz_, double(speed) * curvature);
+                CHECK(result.forward_.output_->steer_fl_ == feedback.steer_fl_.position_);
+                CHECK(result.forward_.output_->steer_fr_ == feedback.steer_fr_.position_);
+                // Inverse rear target verified independently of the observation path.
+                near(double(result.inverse_.output_->drive_rl_) * g.wheel_radius_,
+                     1.5 - 0.375 * double(g.rear_track_width_) / 2);
+                near(double(result.inverse_.output_->drive_rr_) * g.wheel_radius_,
+                     1.5 + 0.375 * double(g.rear_track_width_) / 2);
+                const std::array<float, 6> after{request.speed_, request.curvature_,
+                    feedback.steer_fl_.position_, feedback.steer_fr_.position_,
+                    feedback.drive_rl_.velocity_, feedback.drive_rr_.velocity_};
+                CHECK(std::memcmp(before.data(), after.data(), sizeof(float) * before.size()) == 0);
+                CHECK(feedback.steer_fl_.has_meas_ && feedback.steer_fr_.has_meas_
+                      && feedback.drive_rl_.has_meas_ && feedback.drive_rr_.has_meas_);
+            }
+        }
+    }
+}
+
+static void test_independent_branches() {
+    const ack::Solver solver{{2, 1.2f, 1, 0.2f}, {1e-5f, 1e-5f, 1e-5f, 1e-5f}};
+    for (int sample = 0; sample < 81; ++sample) {
+        const int states[] = {sample / 27, (sample / 9) % 3, (sample / 3) % 3, sample % 3};
+        auto feedback = measured_feedback();
+        feedback.steer_fl_.has_meas_ = states[0] != 0;
+        feedback.steer_fr_.has_meas_ = states[1] != 0;
+        feedback.drive_rl_.has_meas_ = states[2] != 0;
+        feedback.drive_rr_.has_meas_ = states[3] != 0;
+        if (states[0] != 2) feedback.steer_fl_.position_ = quiet_nan;
+        if (states[1] != 2) feedback.steer_fr_.position_ = quiet_nan;
+        if (states[2] != 2) feedback.drive_rl_.velocity_ = quiet_nan;
+        if (states[3] != 2) feedback.drive_rr_.velocity_ = quiet_nan;
+        const auto result = solver.solve({1.5f, 0.25f}, feedback, 0);
+        CHECK(result.inverse_.output_);
+        CHECK(result.forward_.output_.has_value() == (sample == 80));
+        CHECK(result.forward_.geometry_status_.has_value() == (sample == 80));
+        CHECK(result.forward_.consistency_report_.has_value() == (sample == 80));
+    }
+    for (CurvatureRequest invalid : {CurvatureRequest{quiet_nan, 0}, CurvatureRequest{0, 2}, CurvatureRequest{max, 0}}) {
+        const auto result = solver.solve(invalid, measured_feedback(), 0);
+        CHECK(!result.inverse_.output_ && result.forward_.output_);
+    }
+    auto result = solver.solve({1.5f, 0.25f}, measured_feedback({0.5f, 0.5f, 0, 0}), 0);
+    CHECK(result.inverse_.output_ && !result.forward_.output_);
+    CHECK(result.forward_.consistency_report_);
+    const ack::Solver invalid_tolerance{{2, 1.2f, 1, 0.2f}, {-1, 0, 0, 0}};
+    result = invalid_tolerance.solve({1.5f, 0.25f}, measured_feedback(), 0);
+    CHECK(result.inverse_.output_ && !result.forward_.output_);
+    CHECK(result.forward_.tolerance_status_ == ack::ToleranceStatus::negative);
+    // A failed preceding step must not leave stale payloads or reports.
+    result = solver.solve({0, 2}, {}, 0);
+    CHECK(!result.inverse_.output_ && !result.forward_.output_);
+    CHECK(!result.forward_.geometry_status_ && !result.forward_.consistency_report_);
+    result = solver.solve({1.5f, 0.25f}, measured_feedback(), 0);
+    CHECK(result.inverse_.output_ && result.forward_.output_);
+}
+
+static void test_configuration_ownership_and_core() {
+    static_assert(std::is_same_v<ack::Solver::Request, CurvatureRequest>);
+    static_assert(std::is_same_v<ack::Solver::Feedback, ack::AckermannFeedback>);
+    static_assert(std::is_same_v<ack::Solver::Result, ack::SolveResult>);
+    for (float length : {2.0f, 0.0f, quiet_nan}) {
+        ack::Geometry g{length, 1.2f, 1, 0.2f};
+        ack::ConsistencyTolerance t{1e-5f, 1e-5f, 1e-5f, 1e-5f};
+        const ack::Solver source{g, t};
+        const ack::Solver copied{source};
+        ack::Solver assigned{{1, 1, 1, 1}, {0, 0, 0, 0}};
+        assigned = source;
+        g = {1, 2, 3, 4};
+        t = {quiet_nan, -1, -1, -1};
+        const ack::GeometryStatus expected = length == 2 ? ack::GeometryStatus::valid
+            : length == 0 ? ack::GeometryStatus::non_positive : ack::GeometryStatus::non_finite;
+        for (const ack::Solver* solver : {&source, &copied, static_cast<const ack::Solver*>(&assigned)}) {
+            for (int repeat = 0; repeat < 3; ++repeat) {
+                const auto result = solver->solve({1.5f, 0.25f}, measured_feedback(), 0);
+                CHECK(result.inverse_.geometry_status_ == expected);
+                CHECK(result.forward_.geometry_status_ == expected);
+                CHECK(result.inverse_.output_.has_value() == (length == 2));
+                CHECK(result.forward_.output_.has_value() == (length == 2));
+                if (length == 2) {
+                    near(result.forward_.output_->twist_.vx_, 1.5);
+                    near(result.forward_.output_->twist_.wz_, 0.375);
+                    CHECK(result.forward_.tolerance_status_ == ack::ToleranceStatus::valid);
+                }
+                const auto skipped = solver->solve({quiet_nan, 0}, {}, 0);
+                CHECK(!skipped.inverse_.geometry_status_ && !skipped.forward_.geometry_status_);
+            }
+        }
+    }
+    lunokhod::ControllerCore<ack::Solver> core{ack::Solver{{2, 1.2f, 1, 0.2f}, {1e-5f, 1e-5f, 1e-5f, 1e-5f}}};
+    for (float dt : {0.01f, 0.0f, -1.0f, quiet_nan, inf}) {
+        const auto result = core.step({1.5f, 0.25f}, measured_feedback(), dt);
+        CHECK(result.inverse_.output_ && result.forward_.output_);
+        near(result.inverse_.output_->drive_rr_, 135.0 / 16.0);
+        near(result.forward_.output_->twist_.wz_, 0.375);
+    }
+    // Cached invalid tolerance also survives copy and assignment.
+    const ack::Solver invalid{{2, 1.2f, 1, 0.2f}, {0, quiet_nan, 0, 0}};
+    const ack::Solver copied{invalid};
+    ack::Solver assigned{{1, 1, 1, 1}, {0, 0, 0, 0}};
+    assigned = invalid;
+    for (const ack::Solver* solver : {&invalid, &copied, static_cast<const ack::Solver*>(&assigned)}) {
+        const auto result = solver->solve({1.5f, 0.25f}, measured_feedback(), 0);
+        CHECK(result.inverse_.output_ && !result.forward_.output_);
+        CHECK(result.forward_.tolerance_status_ == ack::ToleranceStatus::non_finite);
+    }
+}
+
 int main() {
     test_inverse_stages();
     test_feedback_classification();
     test_consistency_checks();
     test_forward_stages();
+    test_solver_grid();
+    test_independent_branches();
+    test_configuration_ownership_and_core();
     std::printf("PASS: Ackermann checked solving, %d checks\n", checks);
 }

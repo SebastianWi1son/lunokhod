@@ -19,6 +19,7 @@
 详细行为契约：
 
 - [固定轮数学与 Solver](components/kinematics.md)
+- [Ackermann 数学与 Solver](components/ackermann.md)
 - [里程计](components/odometry.md)
 - [现有控制循环](components/chassis_loop.md)
 

@@ -4,7 +4,7 @@
 
 lunokhod 是面向单刚体、平面轮式底盘的一个 C++17 库，工具按需组合，统一维护、版本、文档和构建入口。多个构建目标不意味着多个独立发布产品，也不要求接入完整控制框架。
 
-调用方可以直接使用纯运动学、使用带检查和事实报告的 Solver，或选择控制编排、执行器控制和里程计工具。使用深度可选，不是必须逐层接入的流水线。当前 Solver 输出理想轮速；完整执行器约束、更多车型和宿主适配仍须逐项实现与验收。
+调用方可以直接使用纯运动学、使用带检查和事实报告的 Solver，或选择控制编排、执行器控制和里程计工具。使用深度可选，不是必须逐层接入的流水线。当前 Solver 输出理想轮端目标；完整执行器约束、更多车型和宿主适配仍须逐项实现与验收。
 
 核心不要求硬件访问、操作系统、ROS、动态分配、异常或 RTTI。库只交事实，不替调用方决定数据可信度、故障响应或安全策略。单轮控制使用 vendored ctlkit，不能把整个库称为没有第三方实现的“零依赖库”。
 
@@ -26,7 +26,8 @@ lunokhod 是面向单刚体、平面轮式底盘的一个 C++17 库，工具按�
 │   │       └── omni/
 │   ├── axle_steered/
 │   │   ├── shared/             曲率请求与有限性检查
-│   │   └── models/ackermann/   当前契约、尺寸与逆解输出检查
+│   │   ├── kinematics.hpp      可选数学聚合入口
+│   │   └── models/ackermann/   契约、纯数学、检查与 Solver
 │   └── swerve/
 │       ├── shared/             舵驱反馈
 │       └── models/independent_modules/ 现有 Solver 声明
@@ -46,7 +47,7 @@ namespace 表达家族和模型，不复制纯组织目录 `families/models`：
 - `lunokhod::fixed_wheel::diff`、`mecanum`、`omni` 提供各自的 `Kinematic`；Diff/Mecanum 各自提供 `Solver`。
 - `lunokhod::fixed_wheel::kinematics` 保存当前固定轮共享 Base 与数学设施。
 - `lunokhod::check` 保存全库共享检查；`fixed_wheel::feedback` 保存家族打包函数。
-- `lunokhod::axle_steered::ackermann` 保存当前 Ackermann 契约，`ackermann::check` 提供尺寸与逆解输出有限性检查；`lunokhod::swerve::independent_modules` 保存当前舵驱 Solver 声明。
+- `lunokhod::axle_steered::ackermann` 提供 Ackermann 契约、Kinematic 与 Solver；`ackermann::check` 提供模型检查；`lunokhod::swerve::independent_modules` 保存当前舵驱 Solver 声明。
 - `lunokhod::axle_steered::check` 提供曲率请求有限性检查；该事实与模型机械可达性分开报告，不包含请求限幅。
 
 `common/` 与 `shared/` 也只是目录归属，不增设对应 namespace；本次整理保留类型名、namespace、函数接口、公式和报告行为，只更新文件位置、名称及 include 路径。
@@ -72,10 +73,10 @@ namespace 表达家族和模型，不复制纯组织目录 `families/models`：
 
 ## 当前链路与未实现范围
 
-Diff/Mecanum Solver 接收调用方已取得的请求与反馈，独立求解请求逆解与反馈正解。几何构造时检查一次；逐拍检查请求、反馈、公式数值条件和输出，失败报告不以合法零值代替。一条分支失败不阻止另一条执行。
+Diff/Mecanum/Ackermann Solver 接收调用方已取得的请求与反馈，独立求解请求逆解与反馈正解。几何构造时检查一次；逐拍检查请求、反馈、公式数值条件和输出，失败报告不以合法零值代替。一条分支失败不阻止另一条执行。Ackermann 使用家族曲率请求，完整正解输出还保留两前角，并按显式容差报告转向与滚动一致性；容差配置也在构造时检查，不隐含可信度或故障策略。
 
 `ControllerCore<Solver>` 持有 Solver，转发 `step()`；当前只是纯计算入口，不是已实现的完整 V2 控制内核，也没有硬件副作用。它的头文件不引入具体模型、轮控或里程计。
 
 现有 `chassis_loop` 保留限幅、逆解、apply、measure、正解、里程计的顺序及行为，不降级为 legacy。未来可作为可选宿主编排工具演进为先取反馈、再求解并下发；该新顺序尚未实现，不在本次目录整理中改变。
 
-Swerve 当前只有契约和声明，Ackermann 当前只有契约、尺寸检查、请求与逆解输出有限性检查；家族结构不表示算法、约束、更多车型或宿主已验收。具体固定轮行为见[模型契约](components/kinematics.md)，其余 V2 设计输入见[共享草案](../shared/V2_WORK.md)。目录与 namespace 迁移不改变冻结的 v1.0.0。
+Swerve 当前只有契约和声明；Ackermann 已有理想模型的纯数学与检查 Solver，不含执行器约束、单舵机联动适配或实车验收。家族结构不表示更多车型或宿主已验收。具体行为见[固定轮契约](components/kinematics.md)与[Ackermann 契约](components/ackermann.md)，其余 V2 设计输入见[共享草案](../shared/V2_WORK.md)。目录与 namespace 迁移不改变冻结的 v1.0.0。

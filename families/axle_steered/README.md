@@ -20,15 +20,17 @@ axle_steered 是项目内组织 Bicycle、Ackermann 等车轴转向几何模型�
 
 `models/ackermann/solve/inverse.hpp` 编排请求有限性、尺寸、转向域、当前 float 公式数值条件和输出有限性检查。`contracts/result/inverse.hpp` 逐阶段报告，未到达阶段为空，失败不交付轮端目标。数值检查避免非有限中间量被 atan2 隐藏为有限角度，以及非零曲率的转角下溢为零或舍入至域外；不保证任意极小量的相对精度，也不限制后轮速度正负。
 
-转向域与纯逆解由 `test_ackermann_kinematics` 验证，覆盖精确边界及相邻浮点数、尺寸极值、有理数锚点、独立刚体轮点速度复算、倒车与左右镜像性质。逆解检查链路由 `test_ackermann_solver` 验证阶段顺序、异常与可选载荷。尚无完整 Solver 或执行器约束实现，也没有 Bicycle 占位模型。现有反馈不代表所有 Ackermann 机械结构。
+转向域与纯正逆解由 `test_ackermann_kinematics` 验证，覆盖精确边界及相邻浮点数、尺寸极值、有理数锚点、独立刚体轮点速度复算、倒车与左右镜像性质。`test_ackermann_solver` 验证阶段顺序、数值异常、冲突诊断、分支独立性、配置持有和通用控制入口。没有执行器约束或 Bicycle 占位模型，现有反馈不代表所有 Ackermann 机械结构。
 
 尺寸检查已接入现有 `test_positive_lengths`，覆盖四尺寸的 6,561 组边界组合、非有限优先级和输入不变性；测试期望来自预先分类的输入，不由被测检查生成。
 请求检查已接入现有 `test_twist_finite`，覆盖两字段的 81 组边界组合、报告优先级和输入不变性。请求规则归属 axle_steered 家族，不合并到全库 Twist 检查。
-逆解输出检查同样接入 `test_twist_finite`，覆盖四字段的 6,561 组边界组合、首项报告优先级和输入不变性。输出契约与检查已验证，不表示逆解算法或实车执行器接入已实现。
+逆解输出检查同样接入 `test_twist_finite`，覆盖四字段的 6,561 组边界组合、首项报告优先级和输入不变性；库层验证不代替实车执行器接入。
 
 `models/ackermann/check/feedback.hpp` 分别检查两个转向位置和两个驱动速度，`contracts/report/feedback.hpp` 保留全部四轴状态。位置与速度的单轴检查都是全库职责；任意一轴缺失或非有限时，完整反馈不成立。这不判断传感器可信度，也不意味着转向构型或运动彼此一致。
 
-这些头文件可通过 `lunokhod::core` 使用。家族平级只表达组织，不构成支持承诺；见[架构](../../docs/public/ARCHITECTURE.md)。
+`models/ackermann/solver.hpp` 提供 `Solver(Geometry, ConsistencyTolerance)`，持有一份算法与配置，构造时检查几何和容差；`solve(CurvatureRequest, AckermannFeedback, dt)` 独立执行两条分支，结果分支的 output 仅在该分支通过全部检查时存在。dt 当前不使用或校验。可直接由既有 ControllerCore 持有，不依赖 fixed_wheel；家族 `kinematics.hpp` 为可选纯数学聚合入口，不包含 Solver。
+
+这些头文件可通过 `lunokhod::core` 使用。完整接口、报告顺序、示例与未实现范围见[Ackermann 契约](../../docs/public/components/ackermann.md)。家族平级只表达组织，不构成支持承诺；见[架构](../../docs/public/ARCHITECTURE.md)。
 
 ## 反馈转向域与一致性
 
