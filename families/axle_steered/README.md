@@ -29,3 +29,11 @@ axle_steered 是项目内组织 Bicycle、Ackermann 等车轴转向几何模型�
 `models/ackermann/check/feedback.hpp` 分别检查两个转向位置和两个驱动速度，`contracts/report/feedback.hpp` 保留全部四轴状态。位置与速度的单轴检查都是全库职责；任意一轴缺失或非有限时，完整反馈不成立。这不判断传感器可信度，也不意味着转向构型或运动彼此一致。
 
 这些头文件可通过 `lunokhod::core` 使用。家族平级只表达组织，不构成支持承诺；见[架构](../../docs/public/ARCHITECTURE.md)。
+
+## 反馈转向域与一致性
+
+`check/steering_feedback_domain.hpp`（相对 Ackermann 模型目录）逐前轮报告转角是否严格位于 ±90° 内，以及单轮推得的曲率是否属于普通转向分支。它不做角度包裹、限幅或舵机范围检查。
+
+`check/consistency.hpp` 在有限输入/输出、合法尺寸与转向域的前提下，独立推得两前轮曲率，并计算各前轮点的带符号侧向速度残差。报告保留两个曲率、两个残差及三个比较结果：前轮曲率一致性、前左/前右滚动一致性。停车时残差为零，但仍比较前轮曲率，不把不一致角度平均掉。
+
+`ConsistencyTolerance` 由调用方显式提供四个有限非负值，无默认可信度选择：曲率绝对容差（1/m）、相对容差，以及侧向残差绝对容差（m/s）、相对容差。曲率差门槛为 `absolute + relative * max(abs(k_fl), abs(k_fr))`；各侧向残差门槛为 `absolute + relative * hypot(qx, qy)`，边界包含等号。零容差表示精确比较，不保证浮点运算后仍能通过。宽容差只改变比较结果，不修正测量或隐藏原始残差，也不证明无打滑或传感器可信。

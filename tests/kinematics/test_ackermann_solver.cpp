@@ -3,6 +3,9 @@
 #include <families/axle_steered/models/ackermann/check/geometry.hpp>
 #include <families/axle_steered/models/ackermann/solve/inverse.hpp>
 #include <families/axle_steered/models/ackermann/check/feedback.hpp>
+#include <families/axle_steered/models/ackermann/check/tolerance.hpp>
+#include <families/axle_steered/models/ackermann/check/steering_feedback_domain.hpp>
+#include <families/axle_steered/models/ackermann/check/consistency.hpp>
 
 namespace ack = lunokhod::axle_steered::ackermann;
 using lunokhod::axle_steered::CurvatureRequest;
@@ -100,8 +103,65 @@ static void test_feedback_classification() {
     }
 }
 
+static void test_consistency_checks() {
+    CHECK(!ack::SteeringFeedbackDomainReport{}.within_domain());
+    const ack::Geometry g{2, 1.2f, 1, 0.2f};
+    const ack::ConsistencyTolerance tolerance{1e-5f, 1e-5f, 1e-5f, 1e-5f};
+    CHECK(ack::check::check_tolerance(tolerance) == ack::ToleranceStatus::valid);
+    CHECK(ack::check::check_tolerance({0, -0.0f, 0, 0}) == ack::ToleranceStatus::valid);
+    for (int field = 0; field < 4; ++field) {
+        for (float dirty : {-1.0f, quiet_nan, inf, -inf}) {
+            auto t = tolerance;
+            if (field == 0) t.curvature_absolute_ = dirty;
+            if (field == 1) t.curvature_relative_ = dirty;
+            if (field == 2) t.lateral_velocity_absolute_ = dirty;
+            if (field == 3) t.lateral_velocity_relative_ = dirty;
+            CHECK(ack::check::check_tolerance(t) == (std::isfinite(dirty) ? ack::ToleranceStatus::negative : ack::ToleranceStatus::non_finite));
+        }
+    }
+    CHECK(ack::check::check_tolerance({-1, quiet_nan, 0, 0}) == ack::ToleranceStatus::non_finite);
+    const ack::ForwardInput measured{0.5317240673f, 0.4101273405f, 6.5625f, 8.4375f};
+    const ack::ForwardOutput candidate{{1.5f, 0, 0.375f}, measured.steer_fl_, measured.steer_fr_};
+    CHECK(ack::check::check_steering_feedback_domain(measured, g).within_domain());
+    const auto report = ack::check::check_consistency(measured, candidate, g, tolerance);
+    CHECK(report.within_tolerance());
+    near(report.curvature_fl_, 0.25);
+    near(report.curvature_fr_, 0.25);
+    near(report.lateral_velocity_fl_, 0);
+    near(report.lateral_velocity_fr_, 0);
+    // Same front angle on a finite-track axle is generally not Ackermann steering.
+    auto inconsistent = measured;
+    inconsistent.steer_fr_ = inconsistent.steer_fl_;
+    const auto moving = ack::check::check_consistency(inconsistent, candidate, g, tolerance);
+    CHECK(!moving.steering_within_tolerance_ && !moving.rolling_fr_within_tolerance_);
+    const auto stopped = ack::check::check_consistency(inconsistent, {{0, 0, 0}, 0, 0}, g, tolerance);
+    CHECK(!stopped.steering_within_tolerance_);
+    CHECK(stopped.rolling_fl_within_tolerance_ && stopped.rolling_fr_within_tolerance_);
+    // Consistent steering does not make conflicting drive motion consistent.
+    const auto wrong_drive = ack::check::check_consistency(measured, {{1.5f, 0, 0}, 0, 0}, g, tolerance);
+    CHECK(wrong_drive.steering_within_tolerance_);
+    CHECK(!wrong_drive.rolling_fl_within_tolerance_ && !wrong_drive.rolling_fr_within_tolerance_);
+    using Domain = ack::SteeringFeedbackDomainStatus;
+    const float half_pi = float(std::acos(-1.0) * 0.5);
+    for (float angle : {half_pi, -half_pi, 3.0f, -3.0f, max}) {
+        const auto domain = ack::check::check_steering_feedback_domain({angle, angle, 0, 0}, g);
+        CHECK(domain.steer_fl_ == Domain::angle_outside_domain);
+        CHECK(domain.steer_fr_ == Domain::angle_outside_domain);
+    }
+    const auto sharp = ack::check::check_steering_feedback_domain({-1.4f, 1.4f, 0, 0}, {0.1f, 1, 1, 1});
+    CHECK(sharp.steer_fl_ == Domain::curvature_outside_domain);
+    CHECK(sharp.steer_fr_ == Domain::curvature_outside_domain);
+    // Explicit absolute and relative tolerances have inclusive boundaries.
+    const ack::ForwardInput zero_steer{0, 0, 0, 0};
+    const ack::ForwardOutput turning{{0, 0, 1}, 0, 0};
+    CHECK(ack::check::check_consistency(zero_steer, turning, {2, 1, 1, 1}, {0, 0, 2, 0}).within_tolerance());
+    CHECK(!ack::check::check_consistency(zero_steer, turning, {2, 1, 1, 1}, {0, 0, std::nextafter(2.0f, 0.0f), 0}).within_tolerance());
+    CHECK(ack::check::check_consistency(zero_steer, turning, {2, 1, 1, 1}, {0, 0, 0, 1}).within_tolerance());
+}
+
 int main() {
     test_inverse_stages();
     test_feedback_classification();
+    test_consistency_checks();
     std::printf("PASS: Ackermann checked solving, %d checks\n", checks);
 }
