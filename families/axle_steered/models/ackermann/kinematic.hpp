@@ -5,6 +5,8 @@
 #include <families/axle_steered/shared/request.hpp>
 #include <families/axle_steered/models/ackermann/contracts/geometry.hpp>
 #include <families/axle_steered/models/ackermann/contracts/inverse_output.hpp>
+#include <families/axle_steered/models/ackermann/contracts/forward_input.hpp>
+#include <families/axle_steered/models/ackermann/contracts/forward_output.hpp>
 
 namespace lunokhod::axle_steered::ackermann {
 
@@ -28,6 +30,18 @@ public:
             std::atan2(steering_numerator, 1.0f + front_offset),
             speed * (1.0f - rear_offset) / geometry_.wheel_radius_,
             speed * (1.0f + rear_offset) / geometry_.wheel_radius_,
+        };
+    }
+
+    // Rear rolling constraints uniquely determine the candidate body motion.
+    // Front positions are retained; consistency is checked separately.
+    ForwardOutput forward(const ForwardInput& measured) const {
+        const float left = geometry_.wheel_radius_ * measured.drive_rl_;
+        const float right = geometry_.wheel_radius_ * measured.drive_rr_;
+        return {
+            {(left + right) * 0.5f, 0.0f,
+             (right - left) / geometry_.rear_track_width_},
+            measured.steer_fl_, measured.steer_fr_,
         };
     }
 

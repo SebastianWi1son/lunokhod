@@ -106,8 +106,31 @@ static void test_inverse() {
     CHECK(stopped.drive_rl_ == 0 && stopped.drive_rr_ == 0);
 }
 
+static void test_forward() {
+    const ack::Kinematic anchor{{2, 1.2f, 1, 0.2f}};
+    const ack::ForwardInput measured{0.5317240673f, 0.4101273405f, 6.5625f, 8.4375f};
+    const auto observed = anchor.forward(measured);
+    near(observed.twist_.vx_, 1.5);
+    near(observed.twist_.vy_, 0);
+    near(observed.twist_.wz_, 0.375);
+    CHECK(observed.steer_fl_ == measured.steer_fl_ && observed.steer_fr_ == measured.steer_fr_);
+    for (float left : {-3.0f, 0.0f, 2.0f}) {
+        for (float right : {-3.0f, 0.0f, 2.0f}) {
+            const auto result = ack::Kinematic{{1, 0.5f, 0.75f, 0.125f}}.forward({0.2f, 0.1f, left, right});
+            // Independent linear system solution for measured rear velocities.
+            near(result.twist_.vx_, 0.0625 * (double(left) + right));
+            near(result.twist_.wz_, (double(right) - left) / 6);
+            CHECK(result.steer_fl_ == 0.2f && result.steer_fr_ == 0.1f);
+        }
+    }
+    const auto stopped = anchor.forward({0.5f, 0.4f, 0, 0});
+    CHECK(stopped.twist_.vx_ == 0 && stopped.twist_.wz_ == 0);
+    CHECK(stopped.steer_fl_ == 0.5f && stopped.steer_fr_ == 0.4f);
+}
+
 int main() {
     test_domain();
     test_inverse();
+    test_forward();
     std::printf("PASS: Ackermann kinematics/domain, %d checks\n", checks);
 }

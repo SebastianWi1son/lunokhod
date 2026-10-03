@@ -16,6 +16,8 @@ axle_steered 是项目内组织 Bicycle、Ackermann 等车轴转向几何模型�
 
 `models/ackermann/kinematic.hpp` 提供保存尺寸的 `Kinematic`，其 `inverse(CurvatureRequest)` 返回两前轮转角和两后轮角速度。它是不检查输入、公式中间量或执行器范围的纯数学入口；转向只依赖曲率，倒车不翻转轮向，停车仍保留转向意图。
 
+`Kinematic::forward(ForwardInput)` 从两后轮的无滑移约束计算后轴中点候选 Twist，同时原样保留两前轮测量角度，返回 `ForwardOutput`。固定后轮使该参考点的 `vy` 为零，这是模型约束而非清洗横移输入；前轮构型与后轮运动是否一致须另行检查。停车时不丢掉转向构型，也不通过 `wz/vx` 恢复曲率。
+
 `models/ackermann/solve/inverse.hpp` 编排请求有限性、尺寸、转向域、当前 float 公式数值条件和输出有限性检查。`contracts/result/inverse.hpp` 逐阶段报告，未到达阶段为空，失败不交付轮端目标。数值检查避免非有限中间量被 atan2 隐藏为有限角度，以及非零曲率的转角下溢为零或舍入至域外；不保证任意极小量的相对精度，也不限制后轮速度正负。
 
 转向域与纯逆解由 `test_ackermann_kinematics` 验证，覆盖精确边界及相邻浮点数、尺寸极值、有理数锚点、独立刚体轮点速度复算、倒车与左右镜像性质。逆解检查链路由 `test_ackermann_solver` 验证阶段顺序、异常与可选载荷。尚无完整 Solver 或执行器约束实现，也没有 Bicycle 占位模型。现有反馈不代表所有 Ackermann 机械结构。
