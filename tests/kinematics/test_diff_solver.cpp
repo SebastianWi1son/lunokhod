@@ -4,8 +4,8 @@
 #include <limits>
 #include <type_traits>
 
-#include <families/fixed_wheel/models/diff/kinematics_solver.hpp>
-#include <control/controller_core.hpp>
+#include <families/fixed_wheel/models/diff/solver/kinematics_solver.hpp>
+#include <interfaces/controller_core.hpp>
 
 using namespace lunokhod;
 using namespace lunokhod::fixed_wheel;

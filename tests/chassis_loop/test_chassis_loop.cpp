@@ -14,9 +14,9 @@
 //
 // 三条硬约束都守着：期望值不由被测对象算、输入不由被测对象生成、容差有推导。
 #include <chassis_loop/wheel_set.hpp>   // 执行器组（它自带 chassis_loop.hpp）
-#include <families/fixed_wheel/models/diff/kinematics.hpp>
-#include <families/fixed_wheel/models/mecanum/kinematics.hpp>
-#include <families/fixed_wheel/models/omni/kinematics.hpp>
+#include <families/fixed_wheel/models/diff/kinematics/kinematics.hpp>
+#include <families/fixed_wheel/models/mecanum/kinematics/kinematics.hpp>
+#include <families/fixed_wheel/models/omni/kinematics/kinematics.hpp>
 
 #include <cmath>
 #include <cstdio>

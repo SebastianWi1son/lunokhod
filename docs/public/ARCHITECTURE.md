@@ -6,6 +6,8 @@ lunokhod 是面向单刚体、平面轮式底盘的一个 C++17 库，工具按�
 
 调用方可以直接使用纯运动学、使用带检查和事实报告的 KinematicsSolver，或选择控制编排、执行器控制和里程计工具。使用深度可选，不是必须逐层接入的流水线。当前 KinematicsSolver 输出理想轮端目标；完整执行器约束、更多车型和宿主适配仍须逐项实现与验收。
 
+消费分为纯数学、检查求解、宿主循环三种能力深度；每种深度既可使用具体模型，也可通过泛型接口编写可替换模型的代码。外层依赖必要的内层，内层不反依赖外层，不要求包含内层所有车型。默认获取整库、按需编译；极小消费可以按集成指南摘取完整头文件依赖集合，不重新拆成多个独立发布库。
+
 核心不要求硬件访问、操作系统、ROS、动态分配、异常或 RTTI。库只交事实，不替调用方决定数据可信度、故障响应或安全策略。单轮控制使用 vendored ctlkit，不能把整个库称为没有第三方实现的“零依赖库”。
 
 ## 源码归属
@@ -18,7 +20,7 @@ lunokhod 是面向单刚体、平面轮式底盘的一个 C++17 库，工具按�
 ├── families/
 │   ├── fixed_wheel/
 │   │   ├── shared/             固定轮反馈、轮速打包与共享数学设施
-│   │   │   └── kinematics_base.hpp
+│   │   │   └── jacobian.hpp
 │   │   └── models/
 │   │       ├── diff/
 │   │       ├── mecanum/
@@ -29,28 +31,30 @@ lunokhod 是面向单刚体、平面轮式底盘的一个 C++17 库，工具按�
 │   └── swerve/
 │       ├── shared/             舵驱反馈
 │       └── models/independent_modules/ 现有 KinematicsSolver 声明
-├── control/                    轻量纯计算编排
+├── interfaces/                 泛型数学接口与轻量计算编排
+│   ├── kinematics_base.hpp
+│   └── controller_core.hpp
 ├── chassis_loop/               保留现有固定轮循环
 ├── command/
 ├── actuator/
 └── odometry/
 ```
 
-模型专属 Geometry、Report、Result、算法、检查和 KinematicsSolver 放在同一模型目录，保留 `contracts/`、`check/`、`solve/` 的职责组织；Omni 当前只有数学实现。家族共享内容进入家族 `shared/`，全库共享内容进入根 `common/`，不在这两层再复制 contracts/check/report 目录。共享类型、状态与检查分别由文件名表达，例如 `axis_feedback.hpp`、`positive_lengths_status.hpp`、`check_positive_lengths.hpp`。家族可以仅有一个模型，不提前建立虚构模型、空目录或通用算法基类。
+每个模型集中维护，不按全库三层拆散。模型内部 `kinematics/` 保存纯数学与必要的 Geometry、数学输入输出契约；`solver/` 保存测量契约、检查报告、结果、check、solve 和 KinematicsSolver，单向依赖前者。两处 contracts 都只保存数据，不包含算法。Omni 当前只有前者，Swerve 当前只有后者的求解器声明，不新增虚构实现。家族共享内容进入家族 `shared/`，全库共享内容进入根 `common/`，不在这两层再复制 contracts/check/report 目录。
 
 `axle_steered` 是本项目的车轴转向家族组织名称，不是所有转向轮的全集；Swerve 同样具有转向轮。家族依据机械组织、运动约束与求解原理，而不是只凭请求相同。术语见[领域词表](../../GLOSSARY.md)。
 
 namespace 表达家族和模型，不复制纯组织目录 `families/models`：
 
 - `lunokhod::fixed_wheel::diff`、`mecanum`、`omni` 提供各自的 `Kinematics`；Diff/Mecanum 各自提供 `KinematicsSolver`。
-- `lunokhod::fixed_wheel::kinematics` 保存当前固定轮共享 Base 与数学设施。
+- `lunokhod::KinematicsBase` 保存全库静态数学转发接口；`lunokhod::fixed_wheel::kinematics` 只保存固定轮共享 Jacobian 等数学设施。
 - `lunokhod::check` 保存全库共享检查；`fixed_wheel::feedback` 保存家族打包函数。
 - `lunokhod::axle_steered::ackermann` 提供 Ackermann 契约、Kinematics 与 KinematicsSolver；`ackermann::check` 提供模型检查；`lunokhod::swerve::independent_modules` 保存当前舵驱 KinematicsSolver 声明。
 - `lunokhod::axle_steered::check` 提供曲率请求有限性检查；该事实与模型机械可达性分开报告，不包含请求限幅。
 
-`common/` 与 `shared/` 只是目录归属，不增设对应 namespace。模型纯数学入口为 `kinematics.hpp` / `Kinematics`，正逆解方法统一为 `inverse_kinematics()` 与 `forward_kinematics()`；检查求解入口为 `kinematics_solver.hpp` / `KinematicsSolver`。不同模型保留自己的输入输出契约。命名整理不改变 namespace、公式、报告或检查编排，不增加跨家族基类。
+`common/`、`shared/`、`interfaces/` 只是目录归属，不增设对应 namespace。模型纯数学入口为 `kinematics/kinematics.hpp` / `Kinematics`，正逆解方法统一为 `inverse_kinematics()` 与 `forward_kinematics()`；检查求解入口为 `solver/kinematics_solver.hpp` / `KinematicsSolver`。现有数学模型接入通用 CRTP 转发器，四种输入输出关联类型仍由模型定义，不共享不同物理模型的公式，也不保证互逆；原公式、报告、检查顺序与模型 namespace 保持不变。
 
-`kinematics.hpp` 只表示具体模型的纯数学入口，不再提供家族聚合头；调用方直接包含所需模型。可见的内部 `check/`、`solve/` 不因此成为稳定公共接口。
+泛型接口集中在 interfaces，不自动包含具体模型。用户直接包含所选模型；可见的内部 `solver/check/`、`solver/solve/` 不因此成为稳定公共接口。现有 chassis_loop 仍在原目录，不通过空壳入口宣称新循环已适配。
 
 ## 单向依赖与构建目标
 

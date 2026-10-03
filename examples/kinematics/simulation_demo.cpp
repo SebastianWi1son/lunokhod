@@ -1,9 +1,9 @@
 // L3 仿真验证：三底盘 2D 位姿积分（走一圈回原点，验证内核互逆一致性）
 // 链路: Twist 指令 → inverse → 轮速 → forward(测量) → 欧拉积分 → (x,y,θ)
 // 判据: 终点位置/角度误差 < 5e-3（理想轮下应精确为 0，误差=积分近似）
-#include <families/fixed_wheel/models/diff/kinematics.hpp>
-#include <families/fixed_wheel/models/mecanum/kinematics.hpp>
-#include <families/fixed_wheel/models/omni/kinematics.hpp>
+#include <families/fixed_wheel/models/diff/kinematics/kinematics.hpp>
+#include <families/fixed_wheel/models/mecanum/kinematics/kinematics.hpp>
+#include <families/fixed_wheel/models/omni/kinematics/kinematics.hpp>
 #include <cstdio>
 #include <cmath>
 

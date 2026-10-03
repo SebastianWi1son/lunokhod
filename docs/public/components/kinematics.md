@@ -12,7 +12,7 @@
 
 ## V2 两轮差速求解入口
 
-`diff/kinematics_solver.hpp` 提供 `lunokhod::fixed_wheel::diff::KinematicsSolver(diff::Geometry)`：
+`diff/solver/kinematics_solver.hpp` 提供 `lunokhod::fixed_wheel::diff::KinematicsSolver(diff::Geometry)`：
 
 - `solve(TwistRequest, fixed_wheel::FixedWheelFeedback<2>, dt)` 独立运行请求逆解与反馈正解，返回 `diff::SolveResult`。
 - 请求和观测的参考点均为轮轴中点，反馈轮序为左、右。
@@ -22,13 +22,13 @@
 - 当前 solver 无动态控制状态，`dt` 不使用也不校验；反馈推算的运动不保证等于真实运动。
 - 理想轮速尚未处理执行器约束。几何在构造时检查一次并保存状态，两条分支到达几何阶段时复用。
 
-契约定义位于 `diff/contracts/`，不依赖 solver。检查状态和分支结果分别位于 `diff/contracts/report/`、`diff/contracts/result/`。内部检查位于 `diff/check/`，正逆解编排位于 `diff/solve/`，不属于稳定公共入口。
+纯数学 Geometry 位于 `diff/kinematics/contracts/`；检查契约位于 `diff/solver/contracts/`，不包含算法。检查状态和分支结果分别位于其中的 report/、result/。内部检查位于 `diff/solver/check/`，正逆解编排位于 `diff/solver/solve/`，不属于稳定公共入口。
 
 Diff 的正、逆解不再各自构造算法对象：`KinematicsSolver` 持有由其几何配置构造的一份 `Kinematics`，两条链路通过只读引用借用，分别检查并计算。该收敛归属 Diff 模型内部，不是固定轮家族或全库共享算法；Mecanum 采用同样的组织方式，但不共用算法类型或实例。纯数学对象构造只保存参数；KinematicsSolver 另外检查并保存几何状态，错误配置不会被洗成合法值。公开求解接口、分支报告的阶段优先级、分支独立性和结果交付条件不变；内部正逆解函数需传入同一配置的几何状态和 `const Kinematics&`，逆解还接收 Geometry，正解不再接收它。
 
 ## V2 四轮麦轮求解入口
 
-`mecanum/kinematics_solver.hpp` 提供 `lunokhod::fixed_wheel::mecanum::KinematicsSolver(mecanum::Geometry)`，通过 `solve(TwistRequest, fixed_wheel::FixedWheelFeedback<4>, dt)` 独立运行请求逆解与反馈正解，返回 `mecanum::SolveResult`。
+`mecanum/solver/kinematics_solver.hpp` 提供 `lunokhod::fixed_wheel::mecanum::KinematicsSolver(mecanum::Geometry)`，通过 `solve(TwistRequest, fixed_wheel::FixedWheelFeedback<4>, dt)` 独立运行请求逆解与反馈正解，返回 `mecanum::SolveResult`。
 
 模型与输入约定：
 
@@ -49,9 +49,9 @@ Mecanum 的 `KinematicsSolver` 持有由其几何配置构造的一份 `mecanum:
 
 几何检查复用的来源是各模型两条编排中的重复 `check_geometry()`，分别归属 Diff、Mecanum 模型内部，不统一 Geometry。构造时已经检查配置，但若请求或反馈先失败，分支几何报告仍为空；其含义是未到达几何阶段，而不是配置从未检查。请求、反馈、公式数值条件和输出仍逐拍检查；当前不缓存公式数值条件，也不提供重新配置接口。
 
-契约定义位于 `mecanum/contracts/`，不依赖 solver；检查状态和分支结果分别位于 `mecanum/contracts/report/`、`mecanum/contracts/result/`。内部检查位于 `mecanum/check/`，正逆解编排位于 `mecanum/solve/`，不属于稳定公共入口。当前测试覆盖库层行为，不代替实车验收。
+纯数学 Geometry 位于 `mecanum/kinematics/contracts/`；检查契约位于 `mecanum/solver/contracts/`，不包含算法，报告与分支结果分别位于其中的 report/、result/。内部检查位于 `mecanum/solver/check/`，正逆解编排位于 `mecanum/solver/solve/`，不属于稳定公共入口。当前测试覆盖库层行为，不代替实车验收。
 
-项目重组与命名整理改变头文件路径、模型类型名及构建入口；公式和求解行为不变，不保留旧路径或旧名称转发。每个模型的契约和算法放在一起，数学入口为各模型的 `kinematics.hpp`，直接包含所需模型，不提供家族聚合头。迁移对照见[集成指南](../INTEGRATION.md)。
+项目重组与命名整理改变头文件路径、模型类型名及构建入口；公式和求解行为不变，不保留旧路径或旧名称转发。每个模型的契约和算法放在一起，数学入口为各模型的 `kinematics/kinematics.hpp`，直接包含所需模型，不提供家族聚合头。迁移对照见[集成指南](../INTEGRATION.md)。
 
 ## 共享速度轴反馈检查
 

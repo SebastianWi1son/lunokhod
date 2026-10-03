@@ -10,7 +10,7 @@
 - [固定轮家族](../../families/fixed_wheel/README.md)
 - [车轴转向家族](../../families/axle_steered/README.md)
 - [舵驱家族](../../families/swerve/README.md)
-- [轻量编排](../../control/README.md)
+- [轻量编排](../../interfaces/README.md)
 - [里程计](../../odometry/README.md)
 - [单轮控制](../../actuator/wheel/README.md)
 - [加速度限制器](../../command/twist_acc_limiter/README.md)

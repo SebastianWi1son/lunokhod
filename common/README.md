@@ -14,7 +14,7 @@
 
 WheelSpeeds 仍是最多六轮的旧固定轮数值载荷，暂时保留在此处供现有数学与记录接口使用，不把它扩展为万能执行器状态。
 
-模型专属 Geometry、Report、Result 位于各模型自己的 contracts/；固定轮反馈、舵驱反馈、曲率请求分别位于其家族 shared/。common/shared 只表达目录归属，不增加 C++ namespace 层级，也不将所有车型类型合并。
+模型 Geometry 位于各模型的 kinematics/contracts/，Report、Result 位于 solver/contracts/；固定轮反馈、舵驱反馈、曲率请求分别位于其家族 shared/。common/shared 只表达目录归属，不增加 C++ namespace 层级，也不将所有车型类型合并。
 
 Diff/Mecanum 的 WheelFeedbackStatus、ForwardOutputStatus、GeometryStatus 是对应共享状态的别名，不是不同 C++ 类型；两种模型的请求兼容性状态与逐轮报告仍不同。阶段 optional 为空表示本分支未到达该阶段，载荷只在该分支成功时交付。
 

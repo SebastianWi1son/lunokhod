@@ -89,6 +89,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 scripts/check_headers.py
+      - run: python3 scripts/check_minimal_consumption.py
 
   golden-reproducible:
     name: Independent odometry golden reproduction

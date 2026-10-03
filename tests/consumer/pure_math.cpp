@@ -1,5 +1,5 @@
-#include <families/fixed_wheel/models/diff/kinematics.hpp>
-#include <families/axle_steered/models/ackermann/kinematics.hpp>
+#include <families/fixed_wheel/models/diff/kinematics/kinematics.hpp>
+#include <families/axle_steered/models/ackermann/kinematics/kinematics.hpp>
 
 int main() {
     const lunokhod::fixed_wheel::diff::Kinematics model{0.5f, 0.125f};

@@ -1,6 +1,6 @@
-#include <control/controller_core.hpp>
-#include <families/fixed_wheel/models/diff/kinematics_solver.hpp>
-#include <families/axle_steered/models/ackermann/kinematics_solver.hpp>
+#include <interfaces/controller_core.hpp>
+#include <families/fixed_wheel/models/diff/solver/kinematics_solver.hpp>
+#include <families/axle_steered/models/ackermann/solver/kinematics_solver.hpp>
 
 int main() {
     namespace diff = lunokhod::fixed_wheel::diff;
