@@ -1,6 +1,6 @@
 #pragma once
 
-#include <contracts/contracts.hpp>
+#include <common/types.hpp>
 #include <cmath>
 #include <cstdint>
 namespace lunokhod::odometry {

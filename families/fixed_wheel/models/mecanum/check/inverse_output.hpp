@@ -2,7 +2,7 @@
 
 #include <cmath>
 
-#include <contracts/contracts.hpp>
+#include <common/types.hpp>
 #include <families/fixed_wheel/models/mecanum/contracts/report/inverse_output_status.hpp>
 
 namespace lunokhod::fixed_wheel::mecanum::check {

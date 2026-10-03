@@ -6,7 +6,7 @@
 - [架构与依赖](ARCHITECTURE.md)
 - [接入与 2.x 迁移](INTEGRATION.md)
 - [领域术语](../../GLOSSARY.md)
-- [全库契约](../../contracts/README.md)
+- [全库共享内容](../../common/README.md)
 - [固定轮家族](../../families/fixed_wheel/README.md)
 - [车轴转向家族](../../families/axle_steered/README.md)
 - [舵驱家族](../../families/swerve/README.md)
@@ -19,6 +19,7 @@
 详细行为契约：
 
 - [固定轮数学与 Solver](components/kinematics.md)
+- [Ackermann 数学与 Solver](components/ackermann.md)
 - [里程计](components/odometry.md)
 - [现有控制循环](components/chassis_loop.md)
 

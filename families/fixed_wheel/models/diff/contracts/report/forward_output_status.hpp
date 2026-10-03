@@ -1,6 +1,6 @@
 #pragma once
 
-#include <contracts/report/twist_finite_status.hpp>
+#include <common/twist_finite_status.hpp>
 
 namespace lunokhod::fixed_wheel::diff {
 

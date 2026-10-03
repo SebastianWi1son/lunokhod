@@ -1,9 +1,9 @@
 #pragma once
 
-#include <contracts/request.hpp>
+#include <common/twist_request.hpp>
 
 #include <families/fixed_wheel/models/mecanum/contracts/report/request_status.hpp>
-#include <check/twist_finite.hpp>
+#include <common/check_twist_finite.hpp>
 
 namespace lunokhod::fixed_wheel::mecanum::check {
 

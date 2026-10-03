@@ -1,6 +1,6 @@
 #pragma once
 
-#include <families/fixed_wheel/kinematics/base.hpp>
+#include <families/fixed_wheel/shared/kinematics/base.hpp>
 namespace lunokhod::fixed_wheel::diff {
 
 

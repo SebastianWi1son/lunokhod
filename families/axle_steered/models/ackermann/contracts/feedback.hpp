@@ -1,6 +1,6 @@
 #pragma once
 
-#include <contracts/feedback/axis_feedback.hpp>
+#include <common/axis_feedback.hpp>
 
 namespace lunokhod::axle_steered::ackermann {
 

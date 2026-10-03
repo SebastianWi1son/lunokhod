@@ -19,6 +19,8 @@ target_link_libraries(fw PRIVATE lunokhod::core)
 
 源码职责目录直接位于仓库根，include 不带 `lunokhod/` 前缀；C++ namespace 和 CMake target 仍带 `lunokhod`。纯头文件消费也可自行添加仓库根 include 路径并启用 C++17。不要将每个子目录都添加为裸头文件搜索路径。
 
+Ackermann 也只需 core：纯数学包含 `families/axle_steered/models/ackermann/kinematic.hpp` 或家族 `kinematics.hpp`，检查入口包含 `families/axle_steered/models/ackermann/solver.hpp`。其 Solver 使用 CurvatureRequest 与 AckermannFeedback，并显式接收 ConsistencyTolerance，可直接由 ControllerCore 持有；不依赖 fixed_wheel 或可选编译工具。详见[Ackermann 契约](components/ackermann.md)。
+
 ## 可选编译工具
 
 在 add_subdirectory 前显式启用所需工具：
@@ -61,5 +63,24 @@ target_link_libraries(fw PRIVATE lunokhod::wheel)
 | 原模块 CMake target | core 或所需的 `lunokhod::*` 可选目标 |
 
 模型的契约均位于模型目录自己的 contracts/。内部状态、检查与编排的直接包含路径也需更新；报告字段、阶段优先级、公式、默认测量状态与当前循环顺序不变。
+
+共享目录现按归属整理为全库 `common/` 与各家族的 `shared/`，仅模型内部继续使用 contracts/check/solve。这一步不改变 namespace、类型名、CMake target 或行为；旧共享路径不提供转发头。
+
+| 原共享头文件 | 当前头文件 |
+|---|---|
+| `contracts/contracts.hpp` | `common/types.hpp` |
+| `contracts/request.hpp` | `common/twist_request.hpp` |
+| `contracts/feedback/axis_feedback.hpp` | `common/axis_feedback.hpp` |
+| `contracts/report/positive_lengths_status.hpp` | `common/positive_lengths_status.hpp` |
+| `contracts/report/twist_finite_status.hpp` | `common/twist_finite_status.hpp` |
+| `contracts/report/vel_axis_feedback_status.hpp` | `common/vel_axis_feedback_status.hpp` |
+| `check/positive_lengths.hpp` | `common/check_positive_lengths.hpp` |
+| `check/twist_finite.hpp` | `common/check_twist_finite.hpp` |
+| `check/vel_axis_feedback.hpp` | `common/check_vel_axis_feedback.hpp` |
+| `families/fixed_wheel/contracts/feedback.hpp` | `families/fixed_wheel/shared/feedback.hpp` |
+| `families/fixed_wheel/feedback/wheel_speeds.hpp` | `families/fixed_wheel/shared/wheel_speeds.hpp` |
+| `families/fixed_wheel/kinematics/base.hpp` | `families/fixed_wheel/shared/kinematics/base.hpp` |
+| `families/axle_steered/contracts/request.hpp` | `families/axle_steered/shared/request.hpp` |
+| `families/swerve/contracts/feedback.hpp` | `families/swerve/shared/feedback.hpp` |
 
 消费模式测试覆盖纯数学入口、Solver + ControllerCore、单轮控制、限制器和完整旧循环，并检查无关目标与开发产物未泄漏。它不代替真实固件或硬件验收。

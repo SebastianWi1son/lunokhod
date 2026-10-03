@@ -1,6 +1,6 @@
 #pragma once
 
-#include <contracts/contracts.hpp>
+#include <common/types.hpp>
 #include <odometry/odometry.hpp>
 #include <command/twist_acc_limiter/twist_acc_limiter.hpp>
 #include <cstdint>

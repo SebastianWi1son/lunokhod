@@ -55,7 +55,7 @@ Mecanum 的 `Solver` 持有由其几何配置构造的一份 `mecanum::Kinematic
 
 ## 共享速度轴反馈检查
 
-`check/vel_axis_feedback.hpp` 提供 `lunokhod::check::check_vel_axis_feedback(const VelAxisFeedback&)`：
+`common/check_vel_axis_feedback.hpp` 提供 `lunokhod::check::check_vel_axis_feedback(const VelAxisFeedback&)`：
 
 - 未提供测量时返回 `missing_measurement`，不解释保存的速度值。
 - 已提供 NaN 或 Inf 时返回 `non_finite`；已提供有限值时返回 `finite_measurement`。
@@ -63,30 +63,32 @@ Mecanum 的 `Solver` 持有由其几何配置构造的一份 `mecanum::Kinematic
 
 实现来自 Diff 与 Mecanum 原先重复的单轮反馈检查；两种模型仍分别组装左右轮或四轮报告，并保留正解是否继续的原有条件。检查不依赖车型，未来的驱动轴也可复用，但不覆盖位置轴的检查。
 
-状态定义来自 `contracts/report/vel_axis_feedback_status.hpp` 中的 `lunokhod::VelAxisFeedbackStatus`。`diff::WheelFeedbackStatus` 和 `mecanum::WheelFeedbackStatus` 是该类型的别名，不再是两个不同的枚举；使用两者区分重载或特化的消费方需要迁移。
+状态定义来自 `common/vel_axis_feedback_status.hpp` 中的 `lunokhod::VelAxisFeedbackStatus`。`diff::WheelFeedbackStatus` 和 `mecanum::WheelFeedbackStatus` 是该类型的别名，不再是两个不同的枚举；使用两者区分重载或特化的消费方需要迁移。
 
 ## 固定轮家族反馈打包
 
-`families/fixed_wheel/feedback/wheel_speeds.hpp` 的 `lunokhod::fixed_wheel::feedback::copy_wheel_speeds()` 按 `fixed_wheel::FixedWheelFeedback<N>` 的数组顺序生成 `WheelSpeeds`，轮数为 N，未使用容量位置为零；N 必须为正且不超过输出容量。它仅复制速度，不检查测量是否提供或有限，不修改输入，不将 NaN/Inf 清成零。
+`families/fixed_wheel/shared/wheel_speeds.hpp` 的 `lunokhod::fixed_wheel::feedback::copy_wheel_speeds()` 按 `fixed_wheel::FixedWheelFeedback<N>` 的数组顺序生成 `WheelSpeeds`，轮数为 N，未使用容量位置为零；N 必须为正且不超过输出容量。它仅复制速度，不检查测量是否提供或有限，不修改输入，不将 NaN/Inf 清成零。
 
 来源是 Diff/Mecanum 正解中的重复打包，归属固定轮家族，实际消费者仅为两种模型的正解。它们只有通过原有前置检查才调用此函数，之后仍调用各自算法与输出检查；报告、轮序及分支独立性不变。直接调用者必须先检查反馈，才能将打包数值解释为测量。该函数不是全库反馈检查或完整车体状态转换器。
 
 ## 跨家族共享正长度检查
 
-`check/positive_lengths.hpp` 提供 `lunokhod::check::check_positive_lengths(const std::array<float, N>&)`，要求 `N > 0`，返回全库共享契约 `PositiveLengthsStatus`。全部长度有限且严格为正时返回 `valid`；任何非有限项优先于非正项报告，不修改输入，不检查公式中间量或机械范围。
+`common/check_positive_lengths.hpp` 提供 `lunokhod::check::check_positive_lengths(const std::array<float, N>&)`，要求 `N > 0`，返回全库共享契约 `PositiveLengthsStatus`。全部长度有限且严格为正时返回 `valid`；任何非有限项优先于非正项报告，不修改输入，不检查公式中间量或机械范围。
 
-来源是 Diff 与 Mecanum 的重复几何检查规则；实际消费者为两个模型的 `check_geometry()`，分别选择轮距/半间距与轮半径字段，Solver 继续在构造时保存检查状态。实现是跨家族正长度职责，不是统一的车辆几何验证器；不同 Geometry 和模型公式保持独立。
+来源是 Diff 与 Mecanum 的重复几何检查规则；实际消费者现为 Diff、Mecanum 和 Ackermann 的 `check_geometry()`，分别选择各自尺寸字段。三种 Solver 均在构造时保存几何检查状态。实现是跨家族正长度职责，不是统一的车辆几何验证器；不同 Geometry 和模型公式保持独立。
 
 `diff::GeometryStatus` 与 `mecanum::GeometryStatus` 保留为共享状态别名，依赖原来不同枚举类型区分重载或特化的代码须调整。检查优先级、阶段报告与结果交付条件不变。
 
+`axle_steered::ackermann::GeometryStatus` 同样是 `PositiveLengthsStatus` 的别名；其尺寸检查要求完整轴距、前后完整轮距及共同后轮半径均有限且严格为正。不检查请求曲率、转角限制或公式中间量；家族当前范围见[车轴转向家族](../../../families/axle_steered/README.md)。
+
 ## 跨家族共享 Twist 有限性检查
 
-`check/twist_finite.hpp` 提供 `lunokhod::check::check_twist_finite(const Twist&)`，返回 `contracts/report/twist_finite_status.hpp` 定义的 `lunokhod::TwistFiniteStatus`：
+`common/check_twist_finite.hpp` 提供 `lunokhod::check::check_twist_finite(const Twist&)`，返回 `common/twist_finite_status.hpp` 定义的 `lunokhod::TwistFiniteStatus`：
 
 - 按 `vx_`、`vy_`、`wz_` 顺序返回首个非有限分量对应的状态；NaN 与正负 Inf 均不通过。
 - 三个分量均有限时返回 `valid`，不修改输入，也不判断车型兼容、机械可达或观测可信。
 
-状态是全库共享契约，实现是全库跨家族共享职责；来源是 Diff 与 Mecanum 原先重复的正解输出状态与检查。目前两种模型的 `check_forward_output()` 已委托给共享函数，正解公式、编排与结果交付条件不变。其他家族尚未接入，不能将可复用性视为已完成实现或验收。
+状态是全库共享契约，实现是全库跨家族共享职责；来源是 Diff 与 Mecanum 原先重复的正解输出状态与检查。两种固定轮模型的 `check_forward_output()` 已委托给共享函数，正解公式、编排与结果交付条件不变。Ackermann 的完整输出检查也实际复用该 Twist 检查，但另外检查两前角，不合并不同形状的输出契约；行为见[Ackermann 契约](ackermann.md)。Swerve 尚未接入，不能将可复用性视为已完成实现或验收。
 
 请求端也复用该检查，替代两份 `check/request.hpp` 重复的有限性判断。检查失败仍映射为各模型原有的 `RequestStatus::non_finite`，不新增具体分量报告；全部有限后，Diff 仍拒绝非零横移，Mecanum 仍接受有限横移。非有限检查先于模型兼容性检查，`RequestStatus` 仍为两个独立类型，请求检查行为与接口不变。
 

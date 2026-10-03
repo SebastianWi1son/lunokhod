@@ -1,6 +1,6 @@
 #pragma once
 
-#include <contracts/contracts.hpp>  // Twist
+#include <common/types.hpp>  // Twist
 namespace lunokhod::twist_acc_limiter {
 
 

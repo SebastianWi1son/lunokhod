@@ -2,7 +2,7 @@
 
 #include <families/fixed_wheel/models/mecanum/contracts/geometry.hpp>
 #include <families/fixed_wheel/models/mecanum/contracts/report/geometry_status.hpp>
-#include <check/positive_lengths.hpp>
+#include <common/check_positive_lengths.hpp>
 
 namespace lunokhod::fixed_wheel::mecanum::check {
 

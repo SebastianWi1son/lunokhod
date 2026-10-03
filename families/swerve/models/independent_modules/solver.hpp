@@ -1,8 +1,8 @@
 #pragma once
 #include <cstddef>
 
-#include <families/swerve/contracts/feedback.hpp>
-#include <contracts/request.hpp>
+#include <families/swerve/shared/feedback.hpp>
+#include <common/twist_request.hpp>
 
 namespace lunokhod::swerve::independent_modules {
 

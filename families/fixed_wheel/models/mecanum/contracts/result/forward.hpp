@@ -2,7 +2,7 @@
 
 #include <optional>
 
-#include <contracts/contracts.hpp>
+#include <common/types.hpp>
 #include <families/fixed_wheel/models/mecanum/contracts/report/feedback.hpp>
 #include <families/fixed_wheel/models/mecanum/contracts/report/geometry_status.hpp>
 #include <families/fixed_wheel/models/mecanum/contracts/report/forward_numerics_status.hpp>

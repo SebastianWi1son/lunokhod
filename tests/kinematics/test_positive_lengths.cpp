@@ -5,9 +5,12 @@
 #include <limits>
 #include <type_traits>
 
-#include <check/positive_lengths.hpp>
+#include <common/check_positive_lengths.hpp>
+#include <families/axle_steered/models/ackermann/check/geometry.hpp>
 #include <families/fixed_wheel/models/diff/check/geometry.hpp>
 #include <families/fixed_wheel/models/mecanum/check/geometry.hpp>
+
+namespace ackermann = lunokhod::axle_steered::ackermann;
 
 using namespace lunokhod;
 using namespace lunokhod::fixed_wheel;
@@ -42,6 +45,7 @@ static void test_lengths(const std::array<float, 9>& fixtures) {
 int main() {
     static_assert(std::is_same_v<diff::GeometryStatus, Status>);
     static_assert(std::is_same_v<mecanum::GeometryStatus, Status>);
+    static_assert(std::is_same_v<ackermann::GeometryStatus, Status>);
     const std::array<float, 9> fixtures{
         -std::numeric_limits<float>::max(), -1.0f, -0.0f, 0.0f,
         std::numeric_limits<float>::denorm_min(), std::numeric_limits<float>::max(),
@@ -64,6 +68,33 @@ int main() {
                     ? Status::non_positive : Status::valid;
                 require(mecanum::check::check_geometry(
                     {fixtures[x], fixtures[y], fixtures[z]}) == triple_expected);
+            }
+        }
+    }
+    for (int a = 0; a < 9; ++a) {
+        for (int b = 0; b < 9; ++b) {
+            for (int c = 0; c < 9; ++c) {
+                for (int d = 0; d < 9; ++d) {
+                    // Expected categories come from fixtures, not the tested check.
+                    const Status expected = a >= 6 || b >= 6 || c >= 6 || d >= 6
+                        ? Status::non_finite
+                        : a <= 3 || b <= 3 || c <= 3 || d <= 3
+                        ? Status::non_positive : Status::valid;
+                    const ackermann::Geometry geometry{
+                        fixtures[a], fixtures[b], fixtures[c], fixtures[d]};
+                    const std::array<float, 4> before{
+                        geometry.wheelbase_, geometry.front_track_width_,
+                        geometry.rear_track_width_, geometry.wheel_radius_};
+
+                    require(ackermann::check::check_geometry(geometry) == expected);
+
+                    const std::array<float, 4> after{
+                        geometry.wheelbase_, geometry.front_track_width_,
+                        geometry.rear_track_width_, geometry.wheel_radius_};
+                    // Compare field representations, without struct padding.
+                    require(std::memcmp(before.data(), after.data(),
+                                        before.size() * sizeof(float)) == 0);
+                }
             }
         }
     }

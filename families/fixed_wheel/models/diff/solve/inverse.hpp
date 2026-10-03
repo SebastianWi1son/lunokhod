@@ -1,6 +1,6 @@
 #pragma once
 
-#include <contracts/request.hpp>
+#include <common/twist_request.hpp>
 #include <families/fixed_wheel/models/diff/contracts/result/inverse.hpp>
 #include <families/fixed_wheel/models/diff/contracts/geometry.hpp>
 #include <families/fixed_wheel/models/diff/kinematic.hpp>
