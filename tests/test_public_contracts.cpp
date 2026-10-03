@@ -4,11 +4,11 @@
 #include <families/axle_steered/models/ackermann/contracts/feedback.hpp>
 #include <families/axle_steered/models/ackermann/contracts/result.hpp>
 #include <families/swerve/shared/feedback.hpp>
-#include <families/swerve/models/independent_modules/solver.hpp>
+#include <families/swerve/models/independent_modules/kinematics_solver.hpp>
 
 #include <type_traits>
 
-using Swerve = lunokhod::swerve::independent_modules::Solver<4>;
+using Swerve = lunokhod::swerve::independent_modules::KinematicsSolver<4>;
 static_assert(std::is_same_v<Swerve::Request, lunokhod::TwistRequest>);
 static_assert(std::is_same_v<Swerve::Feedback, lunokhod::swerve::SwerveFeedback<4>>);
 static_assert(std::is_same_v<Swerve::Result,

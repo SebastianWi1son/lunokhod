@@ -13,14 +13,14 @@
 
 namespace lunokhod::axle_steered::ackermann {
 
-class Solver {
+class KinematicsSolver {
 public:
     using Request = CurvatureRequest;
     using Feedback = AckermannFeedback;
     using Result = SolveResult;
 
     // Comparison tolerances are explicitly selected by the caller.
-    Solver(Geometry geometry, ConsistencyTolerance tolerance)
+    KinematicsSolver(Geometry geometry, ConsistencyTolerance tolerance)
         : geometry_(geometry), tolerance_(tolerance),
           geometry_status_(check::check_geometry(geometry)),
           tolerance_status_(check::check_tolerance(tolerance)),

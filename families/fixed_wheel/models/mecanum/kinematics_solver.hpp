@@ -12,13 +12,13 @@
 
 namespace lunokhod::fixed_wheel::mecanum {
 
-class Solver {
+class KinematicsSolver {
 public:
     using Request = TwistRequest;
     using Feedback = FixedWheelFeedback<4>;
     using Result = SolveResult;
 
-    explicit Solver(Geometry geometry)
+    explicit KinematicsSolver(Geometry geometry)
         : geometry_(geometry),
           geometry_status_(check::check_geometry(geometry)),
           kinematics_(geometry.half_wheelbase_,

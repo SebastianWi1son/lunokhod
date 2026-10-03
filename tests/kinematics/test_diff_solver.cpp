@@ -4,7 +4,7 @@
 #include <limits>
 #include <type_traits>
 
-#include <families/fixed_wheel/models/diff/solver.hpp>
+#include <families/fixed_wheel/models/diff/kinematics_solver.hpp>
 #include <control/controller_core.hpp>
 
 using namespace lunokhod;
@@ -38,7 +38,7 @@ static FixedWheelFeedback<2> measured(float left, float right) {
 static void test_nominal() {
     for (const diff::Geometry geometry :
          {diff::Geometry{0.5f, 0.125f}, {0.16f, 0.03f}, {1.2f, 0.21f}}) {
-        const diff::Solver solver{geometry};
+        const diff::KinematicsSolver solver{geometry};
         for (int i = -15; i <= 15; ++i) {
             for (int j = -10; j <= 10; ++j) {
                 const float vx = i * 0.07f;
@@ -79,7 +79,7 @@ static void test_nominal() {
 }
 
 static void test_request() {
-    const diff::Solver solver{{0.5f, 0.125f}};
+    const diff::KinematicsSolver solver{{0.5f, 0.125f}};
     const float nan = std::numeric_limits<float>::quiet_NaN();
     const float inf = std::numeric_limits<float>::infinity();
 
@@ -109,7 +109,7 @@ static void test_request() {
 }
 
 static void test_feedback() {
-    const diff::Solver solver{{0.5f, 0.125f}};
+    const diff::KinematicsSolver solver{{0.5f, 0.125f}};
     const float nan = std::numeric_limits<float>::quiet_NaN();
     const diff::WheelFeedbackStatus states[] = {
         diff::WheelFeedbackStatus::missing_measurement,
@@ -162,7 +162,7 @@ static void test_geometry_and_coefficients() {
             else geometry.wheel_radius_ = dirty;
             const auto expected = std::isfinite(dirty)
                 ? diff::GeometryStatus::non_positive : diff::GeometryStatus::non_finite;
-            const auto result = diff::Solver{geometry}.solve({{1, 0, 2}}, measured(4, 12), 0);
+            const auto result = diff::KinematicsSolver{geometry}.solve({{1, 0, 2}}, measured(4, 12), 0);
             CHECK(result.inverse_.geometry_status_ == expected);
             CHECK(result.forward_.geometry_status_ == expected);
             CHECK(!result.inverse_.numerics_status_);
@@ -181,7 +181,7 @@ static void test_geometry_and_coefficients() {
         {{tiny, max / 4}, diff::InverseNumericsStatus::angular_coefficient_non_positive},
     };
     for (const auto& test : cases) {
-        const auto result = diff::Solver{test.geometry}.solve({{0, 0, 1}}, measured(0, 0), 0);
+        const auto result = diff::KinematicsSolver{test.geometry}.solve({{0, 0, 1}}, measured(0, 0), 0);
         CHECK(result.inverse_.geometry_status_ == diff::GeometryStatus::valid);
         CHECK(result.inverse_.numerics_status_ == test.expected);
         CHECK(!result.inverse_.output_status_);
@@ -228,13 +228,13 @@ static void test_outputs() {
     }
     CHECK(diff::check::check_forward_output({nan, nan, nan}) == diff::ForwardOutputStatus::vx_non_finite);
 
-    const diff::Solver solver{{2, 1}};
+    const diff::KinematicsSolver solver{{2, 1}};
     auto result = solver.solve({{max, 0, max}}, measured(0, 0), 0);
     CHECK(result.inverse_.output_status_ == diff::InverseOutputStatus::right_non_finite);
     CHECK(!result.inverse_.wheel_speeds_);
     result = solver.solve({{-max, 0, max}}, measured(0, 0), 0);
     CHECK(result.inverse_.output_status_ == diff::InverseOutputStatus::left_non_finite);
-    result = diff::Solver{{0.5f, 0.125f}}.solve({{max, 0, 0}}, measured(0, 0), 0);
+    result = diff::KinematicsSolver{{0.5f, 0.125f}}.solve({{max, 0, 0}}, measured(0, 0), 0);
     CHECK(result.inverse_.output_status_ == diff::InverseOutputStatus::both_non_finite);
 
     result = solver.solve({{0, 0, 0}}, measured(max, max), 0);
@@ -248,15 +248,15 @@ static void test_outputs() {
 
 static void test_solver_copy_and_assignment() {
     diff::Geometry geometry{0.5f, 0.125f};
-    const diff::Solver source{geometry};
-    const diff::Solver copied{source};
-    diff::Solver assigned{{1.0f, 0.25f}};
+    const diff::KinematicsSolver source{geometry};
+    const diff::KinematicsSolver copied{source};
+    diff::KinematicsSolver assigned{{1.0f, 0.25f}};
     assigned = source;
     geometry = {std::numeric_limits<float>::quiet_NaN(), -1.0f};
 
     // Geometry and the owned kinematics object must remain consistent.
-    const diff::Solver* solvers[] = {&source, &copied, &assigned};
-    for (const diff::Solver* solver : solvers) {
+    const diff::KinematicsSolver* solvers[] = {&source, &copied, &assigned};
+    for (const diff::KinematicsSolver* solver : solvers) {
         const auto result = solver->solve({{1, 0, 2}}, measured(4, 12), 0);
         CHECK(result.inverse_.geometry_status_ == diff::GeometryStatus::valid);
         CHECK(result.forward_.geometry_status_ == diff::GeometryStatus::valid);
@@ -278,14 +278,14 @@ static void test_owned_geometry_status() {
         diff::Geometry geometry{width, 0.125f};
         const auto expected = !std::isfinite(width) ? diff::GeometryStatus::non_finite
             : width <= 0 ? diff::GeometryStatus::non_positive : diff::GeometryStatus::valid;
-        const diff::Solver source{geometry};
-        const diff::Solver copied{source};
-        diff::Solver assigned{{1.0f, 0.25f}};
+        const diff::KinematicsSolver source{geometry};
+        const diff::KinematicsSolver copied{source};
+        diff::KinematicsSolver assigned{{1.0f, 0.25f}};
         assigned = source;
         geometry = {2.0f, 1.0f};
 
-        const diff::Solver* solvers[] = {&source, &copied, &assigned};
-        for (const diff::Solver* solver : solvers) {
+        const diff::KinematicsSolver* solvers[] = {&source, &copied, &assigned};
+        for (const diff::KinematicsSolver* solver : solvers) {
             for (int repeat = 0; repeat < 3; ++repeat) {
                 const auto result = solver->solve({{1, 0, 2}}, measured(4, 12), 0);
                 CHECK(result.inverse_.geometry_status_ == expected);
@@ -312,23 +312,23 @@ static void test_owned_geometry_status() {
             }
         }
     }
-    diff::Solver valid{{0.5f, 0.125f}};
-    diff::Solver invalid{{0, 0.125f}};
+    diff::KinematicsSolver valid{{0.5f, 0.125f}};
+    diff::KinematicsSolver invalid{{0, 0.125f}};
     valid = invalid;
     CHECK(valid.solve({{}}, measured(0, 0), 0).inverse_.geometry_status_
           == diff::GeometryStatus::non_positive);
-    invalid = diff::Solver{{0.5f, 0.125f}};
+    invalid = diff::KinematicsSolver{{0.5f, 0.125f}};
     CHECK(invalid.solve({{}}, measured(0, 0), 0).inverse_.wheel_speeds_);
     CHECK(invalid.solve({{}}, measured(0, 0), 0).forward_.twist_);
 }
 
 static void test_core() {
-    static_assert(std::is_same_v<diff::Solver::Request, TwistRequest>);
-    static_assert(std::is_same_v<diff::Solver::Feedback, FixedWheelFeedback<2>>);
-    static_assert(std::is_same_v<diff::Solver::Result, diff::SolveResult>);
+    static_assert(std::is_same_v<diff::KinematicsSolver::Request, TwistRequest>);
+    static_assert(std::is_same_v<diff::KinematicsSolver::Feedback, FixedWheelFeedback<2>>);
+    static_assert(std::is_same_v<diff::KinematicsSolver::Result, diff::SolveResult>);
 
     diff::Geometry geometry{0.5f, 0.125f};
-    ControllerCore<diff::Solver> core{diff::Solver{geometry}};
+    ControllerCore<diff::KinematicsSolver> core{diff::KinematicsSolver{geometry}};
     geometry.wheel_radius_ = 1; // The core's solver owns a geometry copy.
     for (float dt : {0.01f, 0.0f, -1.0f,
                      std::numeric_limits<float>::quiet_NaN(),

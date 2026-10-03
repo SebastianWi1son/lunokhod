@@ -12,13 +12,13 @@
 
 namespace lunokhod::fixed_wheel::diff {
 
-class Solver {
+class KinematicsSolver {
 public:
     using Request = TwistRequest;
     using Feedback = FixedWheelFeedback<2>;
     using Result = SolveResult;
 
-    explicit Solver(Geometry geometry)
+    explicit KinematicsSolver(Geometry geometry)
         : geometry_(geometry),
           geometry_status_(check::check_geometry(geometry)),
           kinematics_(geometry.track_width_, geometry.wheel_radius_) {}

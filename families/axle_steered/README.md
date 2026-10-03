@@ -28,7 +28,7 @@ axle_steered 是项目内组织 Bicycle、Ackermann 等车轴转向几何模型�
 
 `models/ackermann/check/feedback.hpp` 分别检查两个转向位置和两个驱动速度，`contracts/report/feedback.hpp` 保留全部四轴状态。位置与速度的单轴检查都是全库职责；任意一轴缺失或非有限时，完整反馈不成立。这不判断传感器可信度，也不意味着转向构型或运动彼此一致。
 
-`models/ackermann/solver.hpp` 提供 `Solver(Geometry, ConsistencyTolerance)`，持有一份算法与配置，构造时检查几何和容差；`solve(CurvatureRequest, AckermannFeedback, dt)` 独立执行两条分支，结果分支的 output 仅在该分支通过全部检查时存在。dt 当前不使用或校验。可直接由既有 ControllerCore 持有，不依赖 fixed_wheel；纯数学直接包含本模型的 `kinematics.hpp`，不提供家族聚合头。
+`models/ackermann/kinematics_solver.hpp` 提供 `KinematicsSolver(Geometry, ConsistencyTolerance)`，持有一份算法与配置，构造时检查几何和容差；`solve(CurvatureRequest, AckermannFeedback, dt)` 独立执行两条分支，结果分支的 output 仅在该分支通过全部检查时存在。dt 当前不使用或校验。可直接由既有 ControllerCore 持有，不依赖 fixed_wheel；纯数学直接包含本模型的 `kinematics.hpp`，不提供家族聚合头。
 
 这些头文件可通过 `lunokhod::core` 使用。完整接口、报告顺序、示例与未实现范围见[Ackermann 契约](../../docs/public/components/ackermann.md)。家族平级只表达组织，不构成支持承诺；见[架构](../../docs/public/ARCHITECTURE.md)。
 

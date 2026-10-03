@@ -1,8 +1,8 @@
 # lunokhod
 
-lunokhod 是面向单刚体、平面轮式底盘的 C++17 库，内部提供可按需组合的运动学、Solver、执行器控制和里程计工具。统一维护、版本、文档与构建入口，不要求使用者接入完整控制框架。
+lunokhod 是面向单刚体、平面轮式底盘的 C++17 库，内部提供可按需组合的运动学、KinematicsSolver、执行器控制和里程计工具。统一维护、版本、文档与构建入口，不要求使用者接入完整控制框架。
 
-可以只调用纯运动学，选择带检查和事实报告的 Solver，或自行组合控制工具。必要依赖保持单向，不连带引入无关算法、执行器或宿主；核心不要求操作系统、ROS、动态分配、异常或 RTTI。单轮控制使用仓内 vendored 的 ctlkit。固件、硬件驱动与上层故障响应不属于本仓库。
+可以只调用纯运动学，选择带检查和事实报告的 KinematicsSolver，或自行组合控制工具。必要依赖保持单向，不连带引入无关算法、执行器或宿主；核心不要求操作系统、ROS、动态分配、异常或 RTTI。单轮控制使用仓内 vendored 的 ctlkit。固件、硬件驱动与上层故障响应不属于本仓库。
 
 1.0 源码冻结基线为 `4433775595113233bda16d892a03eecc0c0eef33`，冻结快照为 `v1.0.0`。2.x 在 `develop/2.x` 与对应 topic 开发，验收后晋级 `main`；标签及远端状态以 Git refs 为准，见[贡献指南](CONTRIBUTING.md)。
 
@@ -12,8 +12,8 @@ lunokhod 是面向单刚体、平面轮式底盘的 C++17 库，内部提供可�
 
 - [全库共享内容](common/README.md)：Twist、Pose、轴反馈、共享状态与检查。
 - [固定轮家族](families/fixed_wheel/README.md)：Diff、Mecanum、Omni 纯运动学；Diff/Mecanum 已有检查求解。
-- [车轴转向家族](families/axle_steered/README.md)：Ackermann 纯正逆解与检查 Solver，报告转向域及反馈一致性；不含执行器约束或实车联动适配。
-- [舵驱家族](families/swerve/README.md)：目前仅反馈契约与 Solver 声明，没有算法。
+- [车轴转向家族](families/axle_steered/README.md)：Ackermann 纯正逆解与检查 KinematicsSolver，报告转向域及反馈一致性；不含执行器约束或实车联动适配。
+- [舵驱家族](families/swerve/README.md)：目前仅反馈契约与 KinematicsSolver 声明，没有算法。
 - [轻量编排](control/README.md)、[里程计](odometry/README.md)：头文件工具。
 - [单轮控制](actuator/wheel/README.md)、[加速度限制器](command/twist_acc_limiter/README.md)：可选编译工具。
 - [现有控制循环](chassis_loop/README.md)：保留固定轮装配流程，不归为 legacy，不是 V2 通用宿主的已实现版本。

@@ -1,4 +1,4 @@
-# Ackermann 数学与 Solver 契约
+# Ackermann 数学与 KinematicsSolver 契约
 
 本页记录理想模型的库层行为，不代替实车验收。namespace 为 `lunokhod::axle_steered::ackermann`；模型路径为 `families/axle_steered/models/ackermann/`，以下路径除非另说均相对此目录。
 
@@ -40,18 +40,18 @@ vy = 0
 wz = (u_r - u_l)/Tr
 ```
 
-正解的 vy=0 来自固定后轮的无侧滑约束，不是静默投影横移请求。候选 Twist 由后轮约束确定，不表示后轮传感器比前轮更可信；额外前轮约束由 Solver 检查。完整状态还保留两前角，停车不丢掉构型。
+正解的 vy=0 来自固定后轮的无侧滑约束，不是静默投影横移请求。候选 Twist 由后轮约束确定，不表示后轮传感器比前轮更可信；额外前轮约束由 KinematicsSolver 检查。完整状态还保留两前角，停车不丢掉构型。
 
-纯数学调用不执行任何检查；调用方必须保证支持域、尺寸与浮点中间量/结果满足自身需求。当前实现使用 float 运算，不承诺任意极端输入的精度。直接包含本模型的 `kinematics.hpp`，不提供家族聚合头，不引入 Solver、检查或其他家族。
+纯数学调用不执行任何检查；调用方必须保证支持域、尺寸与浮点中间量/结果满足自身需求。当前实现使用 float 运算，不承诺任意极端输入的精度。直接包含本模型的 `kinematics.hpp`，不提供家族聚合头，不引入 KinematicsSolver、检查或其他家族。
 
-## Solver 与报告
+## KinematicsSolver 与报告
 
-`solver.hpp` 提供 `Solver(Geometry, ConsistencyTolerance)`；比较容差必须显式传入，不替调用方选择可信度或安全参数。
+`kinematics_solver.hpp` 提供 `KinematicsSolver(Geometry, ConsistencyTolerance)`；比较容差必须显式传入，不替调用方选择可信度或安全参数。
 
 ```cpp
 namespace ack = lunokhod::axle_steered::ackermann;
 // Illustrative numerical-test tolerances, not hardware safety recommendations.
-ack::Solver solver{{2.0f, 1.2f, 1.0f, 0.2f},
+ack::KinematicsSolver solver{{2.0f, 1.2f, 1.0f, 0.2f},
                    {1e-5f, 1e-5f, 1e-5f, 1e-5f}};
 ack::AckermannFeedback measured{
     {0.5317240673f, true}, {0.4101273405f, true},
@@ -61,7 +61,7 @@ auto result = solver.solve({1.5f, 0.25f}, measured, 0.01f);
 // Inspect each branch's reports and optional output independently.
 ```
 
-`Request = CurvatureRequest`、`Feedback = AckermannFeedback`、`Result = SolveResult`，可由现有 `ControllerCore<ack::Solver>` 持有；不需要修改通用控制入口或引入 fixed_wheel。Solver 持有自己的配置与一份 Kinematics，几何和容差构造时检查一次，按分支到达阶段公开缓存状态；复制、赋值和外部配置修改不会使内部配置失配。当前无重新配置接口。
+`Request = CurvatureRequest`、`Feedback = AckermannFeedback`、`Result = SolveResult`，可由现有 `ControllerCore<ack::KinematicsSolver>` 持有；不需要修改通用控制入口或引入 fixed_wheel。KinematicsSolver 持有自己的配置与一份 Kinematics，几何和容差构造时检查一次，按分支到达阶段公开缓存状态；复制、赋值和外部配置修改不会使内部配置失配。当前无重新配置接口。
 
 `solve()` 分别执行逆解和正解，不以任一分支失败阻止另一条。请求不替代反馈，也不要求本拍反馈等于本拍新请求。当前无时间相关状态，dt 保留但不使用或校验，调用方仍负责定时与本拍归属。
 

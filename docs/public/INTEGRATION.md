@@ -14,12 +14,12 @@ target_link_libraries(fw PRIVATE lunokhod::core)
 ```cpp
 #include <families/fixed_wheel/models/diff/kinematics.hpp>
 // Or select the checked solving interface:
-// #include <families/fixed_wheel/models/diff/solver.hpp>
+// #include <families/fixed_wheel/models/diff/kinematics_solver.hpp>
 ```
 
 源码职责目录直接位于仓库根，include 不带 `lunokhod/` 前缀；C++ namespace 和 CMake target 仍带 `lunokhod`。纯头文件消费也可自行添加仓库根 include 路径并启用 C++17。不要将每个子目录都添加为裸头文件搜索路径。
 
-Ackermann 也只需 core：纯数学包含 `families/axle_steered/models/ackermann/kinematics.hpp`，检查入口包含 `families/axle_steered/models/ackermann/solver.hpp`。其 Solver 使用 CurvatureRequest 与 AckermannFeedback，并显式接收 ConsistencyTolerance，可直接由 ControllerCore 持有；不依赖 fixed_wheel 或可选编译工具。详见[Ackermann 契约](components/ackermann.md)。
+Ackermann 也只需 core：纯数学包含 `families/axle_steered/models/ackermann/kinematics.hpp`，检查入口包含 `families/axle_steered/models/ackermann/kinematics_solver.hpp`。其 KinematicsSolver 使用 CurvatureRequest 与 AckermannFeedback，并显式接收 ConsistencyTolerance，可直接由 ControllerCore 持有；不依赖 fixed_wheel 或可选编译工具。详见[Ackermann 契约](components/ackermann.md)。
 
 ## 可选编译工具
 
@@ -37,7 +37,7 @@ target_link_libraries(fw PRIVATE lunokhod::wheel)
 - `LUNOKHOD_BUILD_TWIST_ACC_LIMITER` → `lunokhod::twist_acc_limiter`。
 - `LUNOKHOD_BUILD_CHASSIS_LOOP` → `lunokhod::chassis_loop`，会启用前两项必要依赖。
 
-可选编译工具在消费模式默认 OFF，在顶层开发模式默认 ON；显式设置会覆盖默认值。只使用 ControllerCore 和模型 Solver 时链接 core，不需要打开完整 chassis_loop。
+可选编译工具在消费模式默认 OFF，在顶层开发模式默认 ON；显式设置会覆盖默认值。只使用 ControllerCore 和模型 KinematicsSolver 时链接 core，不需要打开完整 chassis_loop。
 
 本次提供 add_subdirectory 消费入口，不提供已完成的安装包或 find_package 接口。嵌入式与其他宿主仍须使用自身工具链验证。
 
@@ -48,25 +48,27 @@ target_link_libraries(fw PRIVATE lunokhod::wheel)
 | 原入口或类型 | 新入口或类型 |
 |---|---|
 | `chassis.hpp` | 直接包含所需模型的 `families/fixed_wheel/models/<model>/kinematics.hpp` |
-| `diff/solver.hpp` | `families/fixed_wheel/models/diff/solver.hpp` |
-| `mecanum/solver.hpp` | `families/fixed_wheel/models/mecanum/solver.hpp` |
-| `lunokhod::diff::Kinematic` / `Solver` | `lunokhod::fixed_wheel::diff::Kinematics` / `Solver` |
+| `diff/solver.hpp` | `families/fixed_wheel/models/diff/kinematics_solver.hpp` |
+| `mecanum/solver.hpp` | `families/fixed_wheel/models/mecanum/kinematics_solver.hpp` |
+| `lunokhod::diff::Kinematic` / `Solver` | `lunokhod::fixed_wheel::diff::Kinematics` / `KinematicsSolver` |
 | `lunokhod::kinematics::MecanumKinematic` | `lunokhod::fixed_wheel::mecanum::Kinematics` |
 | `lunokhod::kinematics::OmniKinematic<N>` | `lunokhod::fixed_wheel::omni::Kinematics<N>` |
-| `lunokhod::mecanum::Solver` | `lunokhod::fixed_wheel::mecanum::Solver` |
+| `lunokhod::mecanum::Solver` | `lunokhod::fixed_wheel::mecanum::KinematicsSolver` |
 | `lunokhod::FixedWheelFeedback<N>` | `lunokhod::fixed_wheel::FixedWheelFeedback<N>` |
 | `lunokhod::CurvatureRequest` | `lunokhod::axle_steered::CurvatureRequest` |
 | `lunokhod::AckermannFeedback` | `lunokhod::axle_steered::ackermann::AckermannFeedback` |
 | `lunokhod::SwerveFeedback<N>` / `SwerveModuleFeedback` | 相同类型名移入 `lunokhod::swerve` |
-| `lunokhod::SwerveSolver<N>` | `lunokhod::swerve::independent_modules::Solver<N>` |
+| `lunokhod::SwerveSolver<N>` | `lunokhod::swerve::independent_modules::KinematicsSolver<N>` |
 | `controller_core.hpp` | `control/controller_core.hpp` |
 | 原模块 CMake target | core 或所需的 `lunokhod::*` 可选目标 |
 
 模型的契约均位于模型目录自己的 contracts/。内部状态、检查与编排的直接包含路径也需更新；报告字段、阶段优先级、公式、默认测量状态与当前循环顺序不变。
 
-### 模型数学命名迁移
+### 模型数学与求解器命名迁移
 
 模型目录中的 `kinematic.hpp` 改为 `kinematics.hpp`，`Kinematic` 改为 `Kinematics`（Omni 保留模板参数）。Ackermann 的 `inverse()` / `forward()` 改为 `inverse_kinematics()` / `forward_kinematics()`；Fixed wheel 已有同名方法，数学公式不变。
+
+Diff、Mecanum、Ackermann 与 Swerve independent_modules 的 `solver.hpp` 改为 `kinematics_solver.hpp`，`Solver` 改为 `KinematicsSolver`。配置、Request/Feedback/Result 别名及 `solve(request, feedback, dt)` 不变；ControllerCore 的泛型 Solver 参数也不变。Swerve 仍只有声明，Omni 仍只有纯数学，不为对称性新增未实现入口。
 
 原 `families/fixed_wheel/kinematics.hpp` 与 `families/axle_steered/kinematics.hpp` 聚合头已移除。单模型消费者直接包含对应模型，多模型测试或工具分别包含所用模型。`families/fixed_wheel/shared/kinematics/base.hpp` 移至 `shared/kinematics_base.hpp`，namespace 和 CRTP 行为不变。不提供旧名字兼容别名或转发头。
 
@@ -89,4 +91,4 @@ target_link_libraries(fw PRIVATE lunokhod::wheel)
 | `families/axle_steered/contracts/request.hpp` | `families/axle_steered/shared/request.hpp` |
 | `families/swerve/contracts/feedback.hpp` | `families/swerve/shared/feedback.hpp` |
 
-消费模式测试覆盖纯数学入口、Solver + ControllerCore、单轮控制、限制器和完整旧循环，并检查无关目标与开发产物未泄漏。它不代替真实固件或硬件验收。
+消费模式测试覆盖纯数学入口、KinematicsSolver + ControllerCore、单轮控制、限制器和完整旧循环，并检查无关目标与开发产物未泄漏。它不代替真实固件或硬件验收。

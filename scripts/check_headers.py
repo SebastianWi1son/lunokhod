@@ -33,7 +33,7 @@ for path in headers:
     pure_math = path.name in {'kinematics.hpp', 'kinematics_base.hpp'}
     if pure_math or path == ROOT / 'control/controller_core.hpp' or contract_header:
         deps = subprocess.check_output(compiler + flags + ['-MM', '-'], input=source, text=True)
-        forbidden = ['/check/', '/check_', '/solve/', '/solver.hpp', '/kinematics_solver.hpp',
+        forbidden = ['/check/', '/check_', '/solve/', '/kinematics_solver.hpp',
                      '/actuator/', '/chassis_loop/']
         if contract_header:
             forbidden += ['/kinematics.hpp', '/kinematics_base.hpp']
