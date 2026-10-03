@@ -32,8 +32,8 @@ lunokhod 是面向单刚体、平面轮式底盘的一个 C++17 库，工具按�
 │       ├── shared/             舵驱反馈
 │       └── models/independent_modules/ 现有 KinematicsSolver 声明
 ├── interfaces/                 泛型数学接口与轻量计算编排
-│   ├── kinematics_base.hpp
-│   └── controller_core.hpp
+│   ├── kinematics_interface.hpp
+│   └── kinematics_solver_interface.hpp
 ├── chassis_loop/               保留现有固定轮循环
 ├── command/
 ├── actuator/
@@ -41,6 +41,8 @@ lunokhod 是面向单刚体、平面轮式底盘的一个 C++17 库，工具按�
 ```
 
 每个模型集中维护，不按全库三层拆散。模型内部 `kinematics/` 保存纯数学与必要的 Geometry、数学输入输出契约；`solver/` 保存测量契约、检查报告、结果、check、solve 和 KinematicsSolver，单向依赖前者。两处 contracts 都只保存数据，不包含算法。Omni 当前只有前者，Swerve 当前只有后者的求解器声明，不新增虚构实现。家族共享内容进入家族 `shared/`，全库共享内容进入根 `common/`，不在这两层再复制 contracts/check/report 目录。
+
+已实现求解器的 `solver/contracts/report/` 按 configuration、inverse、forward 三种使用场景合并小状态与报告定义，枚举仍保持原有类型和粒度；`solver/contracts/result.hpp` 保存两条分支及整拍结果。短检查同样按配置、逆解和正解分组，数值检查及 Ackermann 一致性检查仍独立；`solver/solve/` 继续负责阶段编排。文件合并不改变检查顺序、optional 阶段含义、算法或失败行为，不为某模型补不存在的检查以追求对称。
 
 `axle_steered` 是本项目的车轴转向家族组织名称，不是所有转向轮的全集；Swerve 同样具有转向轮。家族依据机械组织、运动约束与求解原理，而不是只凭请求相同。术语见[领域词表](../../GLOSSARY.md)。
 

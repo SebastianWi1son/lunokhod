@@ -4,7 +4,7 @@
 
 ## 纯数学
 
-`<interfaces/kinematics_base.hpp>` 提供 `lunokhod::KinematicsBase<Derived, InverseInputT, InverseOutputT, ForwardInputT, ForwardOutputT>`，公开四种关联类型和 `inverse_kinematics()` / `forward_kinematics()`。只向具体模型的 `inverse_impl()` / `forward_impl()` 静态转发，不检查数据，不选择运行时车型，不保证两条映射互逆。
+`<interfaces/kinematics_interface.hpp>` 提供 `lunokhod::KinematicsBase<Derived, InverseInputT, InverseOutputT, ForwardInputT, ForwardOutputT>`，公开四种关联类型和 `inverse_kinematics()` / `forward_kinematics()`。只向具体模型的 `inverse_impl()` / `forward_impl()` 静态转发，不检查数据，不选择运行时车型，不保证两条映射互逆。
 
 Diff、Mecanum、Omni 和 Ackermann 已接入同一转发器；不同输入输出类型仍由模型决定，固定轮 Jacobian 设施仍属于固定轮家族。Swerve 尚无数学实现，不由通用接口存在推断其已获支持。
 
@@ -12,7 +12,7 @@ Diff、Mecanum、Omni 和 Ackermann 已接入同一转发器；不同输入输�
 
 ## 检查求解
 
-`<interfaces/controller_core.hpp>` 提供 `lunokhod::ControllerCore<KinematicsSolver>`，持有调用方注入的求解器，关联 Request、Feedback、Result，并将 step(request, feedback, dt) 转发给 solve。
+`<interfaces/kinematics_solver_interface.hpp>` 提供 `lunokhod::ControllerCore<KinematicsSolver>`，持有调用方注入的求解器，关联 Request、Feedback、Result，并将 step(request, feedback, dt) 转发给 solve。
 
 KinematicsSolver 是泛型模板参数，不绑定某个具体模型类；Diff、Mecanum 和 Ackermann 的具体类型也统一命名为 `KinematicsSolver`，入口为模型目录的 `solver/kinematics_solver.hpp`。ControllerCore 只依赖标准库；检查与报告来自注入的求解器，不由 Core 自己完成。与所选模型求解器一起链接 `lunokhod::core` 即可。
 

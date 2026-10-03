@@ -1,12 +1,11 @@
 #pragma once
 
 #include <families/fixed_wheel/shared/feedback.hpp>
-#include <families/fixed_wheel/models/diff/solver/contracts/result/forward.hpp>
+#include <families/fixed_wheel/models/diff/solver/contracts/result.hpp>
 #include <families/fixed_wheel/models/diff/kinematics/kinematics.hpp>
 #include <families/fixed_wheel/shared/wheel_speeds.hpp>
 
-#include <families/fixed_wheel/models/diff/solver/check/feedback.hpp>
-#include <families/fixed_wheel/models/diff/solver/check/forward_output.hpp>
+#include <families/fixed_wheel/models/diff/solver/check/forward.hpp>
 
 namespace lunokhod::fixed_wheel::diff::solve {
 

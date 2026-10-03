@@ -1,13 +1,12 @@
 #pragma once
 
 #include <cmath>
-
 #include <families/axle_steered/shared/request.hpp>
 #include <families/axle_steered/models/ackermann/kinematics/contracts/geometry.hpp>
-#include <families/axle_steered/models/ackermann/solver/contracts/report/steering_domain_status.hpp>
+#include <families/axle_steered/models/ackermann/solver/contracts/report/inverse.hpp>
+#include <families/axle_steered/models/ackermann/kinematics/contracts/inverse_output.hpp>
 
 namespace lunokhod::axle_steered::ackermann::check {
-
 
 // Requires a finite request and geometry that passed check_geometry().
 inline SteeringDomainStatus check_steering_domain(
@@ -25,5 +24,18 @@ inline SteeringDomainStatus check_steering_domain(
         : SteeringDomainStatus::outside_domain;
 }
 
+// Reports the first non-finite field in declaration order.
+inline InverseOutputStatus check_inverse_output(
+    const InverseOutput& output) {
+    if (!std::isfinite(output.steer_fl_)) { return InverseOutputStatus::steer_fl_non_finite; }
+    if (!std::isfinite(output.steer_fr_)) { return InverseOutputStatus::steer_fr_non_finite; }
+    if (!std::isfinite(output.drive_rl_)) {
+        return InverseOutputStatus::drive_rl_non_finite;
+    }
+    if (!std::isfinite(output.drive_rr_)) {
+        return InverseOutputStatus::drive_rr_non_finite;
+    }
+    return InverseOutputStatus::finite;
+}
 
 } // namespace lunokhod::axle_steered::ackermann::check

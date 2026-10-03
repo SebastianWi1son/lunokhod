@@ -1,7 +1,7 @@
 #pragma once
 
 #include <families/fixed_wheel/models/mecanum/kinematics/contracts/geometry.hpp>
-#include <families/fixed_wheel/models/mecanum/solver/contracts/report/geometry_status.hpp>
+#include <families/fixed_wheel/models/mecanum/solver/contracts/report/configuration.hpp>
 #include <common/check_positive_lengths.hpp>
 
 namespace lunokhod::fixed_wheel::mecanum::check {

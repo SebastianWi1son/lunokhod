@@ -5,8 +5,7 @@
 #include <families/axle_steered/models/ackermann/kinematics/contracts/geometry.hpp>
 #include <families/axle_steered/models/ackermann/solver/contracts/consistency_tolerance.hpp>
 #include <families/axle_steered/models/ackermann/solver/contracts/result.hpp>
-#include <families/axle_steered/models/ackermann/solver/check/geometry.hpp>
-#include <families/axle_steered/models/ackermann/solver/check/tolerance.hpp>
+#include <families/axle_steered/models/ackermann/solver/check/configuration.hpp>
 #include <families/axle_steered/models/ackermann/kinematics/kinematics.hpp>
 #include <families/axle_steered/models/ackermann/solver/solve/inverse.hpp>
 #include <families/axle_steered/models/ackermann/solver/solve/forward.hpp>

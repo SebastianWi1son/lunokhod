@@ -3,7 +3,7 @@
 #include <cmath>
 
 #include <families/fixed_wheel/models/mecanum/kinematics/contracts/geometry.hpp>
-#include <families/fixed_wheel/models/mecanum/solver/contracts/report/inverse_numerics_status.hpp>
+#include <families/fixed_wheel/models/mecanum/solver/contracts/report/inverse.hpp>
 
 namespace lunokhod::fixed_wheel::mecanum::check {
 

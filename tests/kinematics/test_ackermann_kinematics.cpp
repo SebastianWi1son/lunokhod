@@ -2,7 +2,7 @@
 
 #include <array>
 #include <cstring>
-#include <families/axle_steered/models/ackermann/solver/check/steering_domain.hpp>
+#include <families/axle_steered/models/ackermann/solver/check/inverse.hpp>
 #include <families/axle_steered/models/ackermann/kinematics/kinematics.hpp>
 
 namespace ack = lunokhod::axle_steered::ackermann;

@@ -6,7 +6,7 @@
 #include <families/axle_steered/models/ackermann/kinematics/contracts/forward_input.hpp>
 #include <families/axle_steered/models/ackermann/kinematics/contracts/forward_output.hpp>
 #include <families/axle_steered/models/ackermann/solver/contracts/consistency_tolerance.hpp>
-#include <families/axle_steered/models/ackermann/solver/contracts/report/consistency.hpp>
+#include <families/axle_steered/models/ackermann/solver/contracts/report/forward.hpp>
 
 namespace lunokhod::axle_steered::ackermann::check {
 

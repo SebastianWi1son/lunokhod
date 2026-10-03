@@ -3,7 +3,7 @@
 #include <cmath>
 #include <families/axle_steered/models/ackermann/kinematics/contracts/forward_input.hpp>
 #include <families/axle_steered/models/ackermann/kinematics/contracts/geometry.hpp>
-#include <families/axle_steered/models/ackermann/solver/contracts/report/forward_numerics_status.hpp>
+#include <families/axle_steered/models/ackermann/solver/contracts/report/forward.hpp>
 
 namespace lunokhod::axle_steered::ackermann::check {
 

@@ -1,12 +1,25 @@
 #pragma once
 
+#include <common/twist_request.hpp>
+#include <families/fixed_wheel/models/diff/solver/contracts/report/inverse.hpp>
+#include <common/check_twist_finite.hpp>
 #include <cmath>
-
 #include <common/types.hpp>
-#include <families/fixed_wheel/models/diff/solver/contracts/report/inverse_output_status.hpp>
 
 namespace lunokhod::fixed_wheel::diff::check {
 
+inline RequestStatus check_request(const TwistRequest& request) {
+    const Twist& t = request.twist_;
+    if (lunokhod::check::check_twist_finite(t) != TwistFiniteStatus::valid) {
+        return RequestStatus::non_finite;
+    }
+
+    // Do not silently discard lateral motion.
+    if (t.vy_ != 0.0f) {
+        return RequestStatus::lateral_motion;
+    }
+    return RequestStatus::compatible;
+}
 
 inline InverseOutputStatus check_inverse_output(const WheelSpeeds& ws) {
     if (ws.count_ != 2) { return InverseOutputStatus::unexpected_wheel_count; }
@@ -19,5 +32,4 @@ inline InverseOutputStatus check_inverse_output(const WheelSpeeds& ws) {
     return InverseOutputStatus::valid;
 }
 
-
-}
+} // namespace lunokhod::fixed_wheel::diff::check

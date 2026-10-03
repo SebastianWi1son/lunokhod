@@ -7,7 +7,7 @@
 #include <type_traits>
 
 #include <families/fixed_wheel/models/mecanum/solver/kinematics_solver.hpp>
-#include <interfaces/controller_core.hpp>
+#include <interfaces/kinematics_solver_interface.hpp>
 
 using namespace lunokhod;
 using namespace lunokhod::fixed_wheel;

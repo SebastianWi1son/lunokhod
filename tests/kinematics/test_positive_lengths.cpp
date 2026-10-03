@@ -6,9 +6,9 @@
 #include <type_traits>
 
 #include <common/check_positive_lengths.hpp>
-#include <families/axle_steered/models/ackermann/solver/check/geometry.hpp>
-#include <families/fixed_wheel/models/diff/solver/check/geometry.hpp>
-#include <families/fixed_wheel/models/mecanum/solver/check/geometry.hpp>
+#include <families/axle_steered/models/ackermann/solver/check/configuration.hpp>
+#include <families/fixed_wheel/models/diff/solver/check/configuration.hpp>
+#include <families/fixed_wheel/models/mecanum/solver/check/configuration.hpp>
 
 namespace ackermann = lunokhod::axle_steered::ackermann;
 

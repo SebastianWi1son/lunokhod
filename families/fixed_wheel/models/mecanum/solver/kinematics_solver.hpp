@@ -5,7 +5,7 @@
 #include <families/fixed_wheel/models/mecanum/kinematics/contracts/geometry.hpp>
 #include <families/fixed_wheel/models/mecanum/solver/contracts/result.hpp>
 #include <families/fixed_wheel/models/mecanum/kinematics/kinematics.hpp>
-#include <families/fixed_wheel/models/mecanum/solver/check/geometry.hpp>
+#include <families/fixed_wheel/models/mecanum/solver/check/configuration.hpp>
 
 #include <families/fixed_wheel/models/mecanum/solver/solve/inverse.hpp>
 #include <families/fixed_wheel/models/mecanum/solver/solve/forward.hpp>

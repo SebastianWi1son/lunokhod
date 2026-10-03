@@ -1,6 +1,6 @@
 #pragma once
 
-#include <interfaces/kinematics_base.hpp>
+#include <interfaces/kinematics_interface.hpp>
 #include <families/fixed_wheel/shared/jacobian.hpp>
 
 #include <cmath>

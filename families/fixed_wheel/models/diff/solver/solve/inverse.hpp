@@ -1,13 +1,12 @@
 #pragma once
 
 #include <common/twist_request.hpp>
-#include <families/fixed_wheel/models/diff/solver/contracts/result/inverse.hpp>
+#include <families/fixed_wheel/models/diff/solver/contracts/result.hpp>
 #include <families/fixed_wheel/models/diff/kinematics/contracts/geometry.hpp>
 #include <families/fixed_wheel/models/diff/kinematics/kinematics.hpp>
 
-#include <families/fixed_wheel/models/diff/solver/check/request.hpp>
+#include <families/fixed_wheel/models/diff/solver/check/inverse.hpp>
 #include <families/fixed_wheel/models/diff/solver/check/inverse_numerics.hpp>
-#include <families/fixed_wheel/models/diff/solver/check/inverse_output.hpp>
 
 namespace lunokhod::fixed_wheel::diff::solve {
 

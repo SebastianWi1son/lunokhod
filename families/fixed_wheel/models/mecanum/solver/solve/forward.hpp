@@ -1,14 +1,13 @@
 #pragma once
 
 #include <families/fixed_wheel/shared/feedback.hpp>
-#include <families/fixed_wheel/models/mecanum/solver/contracts/result/forward.hpp>
+#include <families/fixed_wheel/models/mecanum/solver/contracts/result.hpp>
 #include <families/fixed_wheel/models/mecanum/kinematics/contracts/geometry.hpp>
 #include <families/fixed_wheel/models/mecanum/kinematics/kinematics.hpp>
 #include <families/fixed_wheel/shared/wheel_speeds.hpp>
 
-#include <families/fixed_wheel/models/mecanum/solver/check/feedback.hpp>
+#include <families/fixed_wheel/models/mecanum/solver/check/forward.hpp>
 #include <families/fixed_wheel/models/mecanum/solver/check/forward_numerics.hpp>
-#include <families/fixed_wheel/models/mecanum/solver/check/forward_output.hpp>
 
 namespace lunokhod::fixed_wheel::mecanum::solve {
 

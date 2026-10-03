@@ -3,7 +3,7 @@
 #include <cmath>
 
 #include <families/fixed_wheel/models/diff/kinematics/contracts/geometry.hpp>
-#include <families/fixed_wheel/models/diff/solver/contracts/report/inverse_numerics_status.hpp>
+#include <families/fixed_wheel/models/diff/solver/contracts/report/inverse.hpp>
 
 namespace lunokhod::fixed_wheel::diff::check {
 

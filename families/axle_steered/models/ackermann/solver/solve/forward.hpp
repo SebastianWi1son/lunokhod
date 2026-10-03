@@ -1,12 +1,10 @@
 #pragma once
 
 #include <families/axle_steered/models/ackermann/solver/contracts/feedback.hpp>
-#include <families/axle_steered/models/ackermann/solver/contracts/result/forward.hpp>
+#include <families/axle_steered/models/ackermann/solver/contracts/result.hpp>
 #include <families/axle_steered/models/ackermann/kinematics/kinematics.hpp>
-#include <families/axle_steered/models/ackermann/solver/check/feedback.hpp>
-#include <families/axle_steered/models/ackermann/solver/check/steering_feedback_domain.hpp>
+#include <families/axle_steered/models/ackermann/solver/check/forward.hpp>
 #include <families/axle_steered/models/ackermann/solver/check/forward_numerics.hpp>
-#include <families/axle_steered/models/ackermann/solver/check/forward_output.hpp>
 #include <families/axle_steered/models/ackermann/solver/check/consistency.hpp>
 
 namespace lunokhod::axle_steered::ackermann::solve {

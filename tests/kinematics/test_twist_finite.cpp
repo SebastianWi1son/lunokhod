@@ -6,11 +6,11 @@
 #include <type_traits>
 
 #include <families/axle_steered/shared/check_request_finite.hpp>
-#include <families/axle_steered/models/ackermann/solver/check/inverse_output.hpp>
-#include <families/fixed_wheel/models/diff/solver/check/forward_output.hpp>
-#include <families/fixed_wheel/models/mecanum/solver/check/forward_output.hpp>
-#include <families/fixed_wheel/models/diff/solver/check/request.hpp>
-#include <families/fixed_wheel/models/mecanum/solver/check/request.hpp>
+#include <families/axle_steered/models/ackermann/solver/check/inverse.hpp>
+#include <families/fixed_wheel/models/diff/solver/check/forward.hpp>
+#include <families/fixed_wheel/models/mecanum/solver/check/forward.hpp>
+#include <families/fixed_wheel/models/diff/solver/check/inverse.hpp>
+#include <families/fixed_wheel/models/mecanum/solver/check/inverse.hpp>
 
 using namespace lunokhod;
 using namespace lunokhod::fixed_wheel;

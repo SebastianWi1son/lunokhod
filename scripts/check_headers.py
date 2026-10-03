@@ -30,14 +30,16 @@ for path in headers:
             and not path.name.startswith('check_'))
         or shared_contract
     )
-    pure_math = (path.name in {'kinematics.hpp', 'kinematics_base.hpp', 'jacobian.hpp'}
+    pure_math = (path.name in {'kinematics.hpp', 'kinematics_interface.hpp', 'jacobian.hpp'}
                  or 'kinematics' in relative.parts)
-    if pure_math or path == ROOT / 'interfaces/controller_core.hpp' or contract_header:
+    if pure_math or path == ROOT / 'interfaces/kinematics_solver_interface.hpp' or contract_header:
         deps = subprocess.check_output(compiler + flags + ['-MM', '-'], input=source, text=True)
         forbidden = ['/check/', '/check_', '/solve/', '/kinematics_solver.hpp',
                      '/actuator/', '/chassis_loop/']
         if contract_header:
-            forbidden += ['/kinematics.hpp', '/kinematics_base.hpp']
+            forbidden += ['/kinematics.hpp', '/kinematics_interface.hpp']
+        if pure_math or contract_header:
+            forbidden += ['/kinematics_solver_interface.hpp']
         if pure_math:
             forbidden += ['/solver/']
         if relative.parts[0] == 'common':

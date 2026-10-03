@@ -1,11 +1,10 @@
 #pragma once
 
 #include <families/axle_steered/shared/check_request_finite.hpp>
-#include <families/axle_steered/models/ackermann/solver/contracts/result/inverse.hpp>
+#include <families/axle_steered/models/ackermann/solver/contracts/result.hpp>
 #include <families/axle_steered/models/ackermann/kinematics/kinematics.hpp>
-#include <families/axle_steered/models/ackermann/solver/check/steering_domain.hpp>
+#include <families/axle_steered/models/ackermann/solver/check/inverse.hpp>
 #include <families/axle_steered/models/ackermann/solver/check/inverse_numerics.hpp>
-#include <families/axle_steered/models/ackermann/solver/check/inverse_output.hpp>
 
 namespace lunokhod::axle_steered::ackermann::solve {
 

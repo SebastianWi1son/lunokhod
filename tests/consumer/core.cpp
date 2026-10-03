@@ -1,4 +1,4 @@
-#include <interfaces/controller_core.hpp>
+#include <interfaces/kinematics_solver_interface.hpp>
 #include <families/fixed_wheel/models/diff/solver/kinematics_solver.hpp>
 #include <families/axle_steered/models/ackermann/solver/kinematics_solver.hpp>
 

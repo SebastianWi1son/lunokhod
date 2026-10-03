@@ -12,4 +12,4 @@ set_cmd → 加速度限幅 → 逆运动学 → apply → measure → 正运动
 
 `WheelSet<Chassis>` 不包含具体模型；消费者须显式包含所选模型的 `kinematics.hpp`。模型方法为 `inverse_kinematics()` 与 `forward_kinematics()`，不同于 ActuatorSet 的五个装配方法，后者名称和行为保持不变。
 
-入口已迁至 `chassis_loop/`，链接可选目标 `lunokhod::chassis_loop`。当前实现不归为 legacy，但仍保留上述顺序，不代表未来反馈先行的通用宿主已经实现。轻量的 `ControllerCore` 独立位于 `control/`，只转发注入 KinematicsSolver 的调用，使用它不需要启用完整控制循环。
+入口已迁至 `chassis_loop/`，链接可选目标 `lunokhod::chassis_loop`。当前实现不归为 legacy，但仍保留上述顺序，不代表未来反馈先行的通用宿主已经实现。轻量的 `ControllerCore` 独立位于 `interfaces/`，只转发注入 KinematicsSolver 的调用，使用它不需要启用完整控制循环。

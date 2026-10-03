@@ -5,7 +5,7 @@
 #include <families/fixed_wheel/models/diff/kinematics/contracts/geometry.hpp>
 #include <families/fixed_wheel/models/diff/solver/contracts/result.hpp>
 #include <families/fixed_wheel/models/diff/kinematics/kinematics.hpp>
-#include <families/fixed_wheel/models/diff/solver/check/geometry.hpp>
+#include <families/fixed_wheel/models/diff/solver/check/configuration.hpp>
 
 #include <families/fixed_wheel/models/diff/solver/solve/inverse.hpp>
 #include <families/fixed_wheel/models/diff/solver/solve/forward.hpp>

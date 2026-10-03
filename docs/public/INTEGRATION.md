@@ -23,7 +23,7 @@ Ackermann 也只需 core：纯数学包含 `families/axle_steered/models/ackerma
 
 ## 三种使用深度与最小摘取
 
-默认获取整个库，再只包含所选模型的入口。纯数学不引入 solver，检查求解不引入宿主循环；无关文件占用磁盘不等于参与编译。泛型数学接口为 `interfaces/kinematics_base.hpp`，检查求解的泛型消费入口为 `interfaces/controller_core.hpp`；两者不聚合所有模型。具体模型的关联类型不同，替换模型也须提供对应请求与反馈，这不是运行时万能车型对象。
+默认获取整个库，再只包含所选模型的入口。纯数学不引入 solver，检查求解不引入宿主循环；无关文件占用磁盘不等于参与编译。泛型数学接口为 `interfaces/kinematics_interface.hpp`，检查求解的泛型消费入口为 `interfaces/kinematics_solver_interface.hpp`；两者不聚合所有模型。具体模型的关联类型不同，替换模型也须提供对应请求与反馈，这不是运行时万能车型对象。
 
 每个模型内部以 `kinematics/` 与 `solver/` 分开不带检查和带检查能力。Geometry 与原始数学输入输出位于 `kinematics/contracts/`；报告、结果与测量契约位于 `solver/contracts/`，数据头不包含实现。循环仍使用现有 chassis_loop，不宣称新计算接口的宿主适配已完成。
 
@@ -74,7 +74,7 @@ target_link_libraries(fw PRIVATE lunokhod::wheel)
 | `lunokhod::AckermannFeedback` | `lunokhod::axle_steered::ackermann::AckermannFeedback` |
 | `lunokhod::SwerveFeedback<N>` / `SwerveModuleFeedback` | 相同类型名移入 `lunokhod::swerve` |
 | `lunokhod::SwerveSolver<N>` | `lunokhod::swerve::independent_modules::KinematicsSolver<N>` |
-| `controller_core.hpp` | `interfaces/controller_core.hpp` |
+| `controller_core.hpp` | `interfaces/kinematics_solver_interface.hpp` |
 | 原模块 CMake target | core 或所需的 `lunokhod::*` 可选目标 |
 
 模型契约按数学和求解归属分别位于模型的 kinematics/contracts/ 与 solver/contracts/。内部状态、检查与编排的直接包含路径也需更新；报告字段、阶段优先级、公式、默认测量状态与当前循环顺序不变。
@@ -85,9 +85,11 @@ target_link_libraries(fw PRIVATE lunokhod::wheel)
 
 Diff、Mecanum、Ackermann 与 Swerve independent_modules 的 `solver.hpp` 改为 `kinematics_solver.hpp`，`Solver` 改为 `KinematicsSolver`。配置、Request/Feedback/Result 别名及 `solve(request, feedback, dt)` 不变；ControllerCore 的模板参数改名为 KinematicsSolver，泛型调用行为不变。Swerve 仍只有声明，Omni 仍只有纯数学，不为对称性新增未实现入口。
 
-原 `families/fixed_wheel/kinematics.hpp` 与 `families/axle_steered/kinematics.hpp` 聚合头已移除。单模型消费者直接包含对应模型，多模型测试或工具分别包含所用模型。原固定轮 Base 已泛化为 `lunokhod::KinematicsBase`，位于 `interfaces/kinematics_base.hpp`；固定轮 Jacobian 与常量留在 `families/fixed_wheel/shared/jacobian.hpp`。不提供旧名字兼容别名或转发头。
+原 `families/fixed_wheel/kinematics.hpp` 与 `families/axle_steered/kinematics.hpp` 聚合头已移除。单模型消费者直接包含对应模型，多模型测试或工具分别包含所用模型。原固定轮 Base 已泛化为 `lunokhod::KinematicsBase`，位于 `interfaces/kinematics_interface.hpp`；固定轮 Jacobian 与常量留在 `families/fixed_wheel/shared/jacobian.hpp`。不提供旧名字兼容别名或转发头。
 
-消费整理进一步将原模型根 `kinematics.hpp` 移到 `kinematics/kinematics.hpp`，`kinematics_solver.hpp` 移到 `solver/kinematics_solver.hpp`；原模型 check/、solve/ 和检查契约均移入 solver/。`control/controller_core.hpp` 移到 `interfaces/controller_core.hpp`，调用行为不变。Ackermann 原公开数学方法改由 Base 转发到 inverse_impl/forward_impl；数学公式未改。
+消费整理进一步将原模型根 `kinematics.hpp` 移到 `kinematics/kinematics.hpp`，`kinematics_solver.hpp` 移到 `solver/kinematics_solver.hpp`；原模型 check/、solve/ 和检查契约均移入 solver/。`control/controller_core.hpp` 移到 `interfaces/kinematics_solver_interface.hpp`，调用行为不变。Ackermann 原公开数学方法改由 Base 转发到 inverse_impl/forward_impl；数学公式未改。
+
+求解契约的小状态头进一步合为 `solver/contracts/report/configuration.hpp`、`inverse.hpp`、`forward.hpp`，原枚举和报告类型名不变；两条分支结果与整拍结果合在 `solver/contracts/result.hpp`。原短检查并入 `solver/check/configuration.hpp`、`inverse.hpp`、`forward.hpp`，数值检查和 Ackermann consistency.hpp 独立保留；使用公开模型入口的调用方不需逐项包含这些内部检查。直接包含旧内部文件的代码须更新路径；不保留旧头文件壳。
 
 共享目录现按归属整理为全库 `common/` 与各家族的 `shared/`，仅模型内部继续使用 contracts/check/solve。这一步不改变 namespace、类型名、CMake target 或行为；旧共享路径不提供转发头。
 

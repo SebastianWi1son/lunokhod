@@ -36,7 +36,7 @@ int main() {{
         header = f'{root}/solver/kinematics_solver.hpp'
         config = ('{{2.0f, 1.0f, 1.0f, 0.25f}, {0.0f, 0.0f, 0.0f, 0.0f}}'
                   if model == 'ackermann' else '{' + geometry + '}')
-        source = f'''#include <interfaces/controller_core.hpp>
+        source = f'''#include <interfaces/kinematics_solver_interface.hpp>
 #include <{header}>
 int main() {{
     using Solver = {scope}::KinematicsSolver;

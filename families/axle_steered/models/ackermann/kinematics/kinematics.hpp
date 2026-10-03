@@ -1,7 +1,7 @@
 #pragma once
 
 #include <cmath>
-#include <interfaces/kinematics_base.hpp>
+#include <interfaces/kinematics_interface.hpp>
 
 #include <families/axle_steered/shared/request.hpp>
 #include <families/axle_steered/models/ackermann/kinematics/contracts/geometry.hpp>

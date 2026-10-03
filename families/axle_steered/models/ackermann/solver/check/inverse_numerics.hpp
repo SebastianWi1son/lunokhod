@@ -3,7 +3,7 @@
 #include <cmath>
 #include <families/axle_steered/shared/request.hpp>
 #include <families/axle_steered/models/ackermann/kinematics/contracts/geometry.hpp>
-#include <families/axle_steered/models/ackermann/solver/contracts/report/inverse_numerics_status.hpp>
+#include <families/axle_steered/models/ackermann/solver/contracts/report/inverse.hpp>
 
 namespace lunokhod::axle_steered::ackermann::check {
 

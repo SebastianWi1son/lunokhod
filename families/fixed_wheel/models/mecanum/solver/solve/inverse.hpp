@@ -1,13 +1,12 @@
 #pragma once
 
 #include <common/twist_request.hpp>
-#include <families/fixed_wheel/models/mecanum/solver/contracts/result/inverse.hpp>
+#include <families/fixed_wheel/models/mecanum/solver/contracts/result.hpp>
 #include <families/fixed_wheel/models/mecanum/kinematics/contracts/geometry.hpp>
 #include <families/fixed_wheel/models/mecanum/kinematics/kinematics.hpp>
 
-#include <families/fixed_wheel/models/mecanum/solver/check/request.hpp>
+#include <families/fixed_wheel/models/mecanum/solver/check/inverse.hpp>
 #include <families/fixed_wheel/models/mecanum/solver/check/inverse_numerics.hpp>
-#include <families/fixed_wheel/models/mecanum/solver/check/inverse_output.hpp>
 
 namespace lunokhod::fixed_wheel::mecanum::solve {
 
