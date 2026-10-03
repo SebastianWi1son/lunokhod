@@ -29,7 +29,7 @@ jobs:
       - run: cmake --build build -j"$(nproc)"
       - run: |
           got=$(ctest --test-dir build -N | grep -cE '^ *Test +#')
-          test "$got" -eq 16
+          test "$got" -eq 17
           ctest --test-dir build --output-on-failure
 
   standalone:
@@ -57,9 +57,9 @@ jobs:
       - name: Check registration and run tests
         run: |
           case "${{ matrix.profile }}" in
-            core) want=11 ;;
-            wheel|limiter) want=13 ;;
-            chassis_loop) want=16 ;;
+            core) want=12 ;;
+            wheel|limiter) want=14 ;;
+            chassis_loop) want=17 ;;
           esac
           got=$(ctest --test-dir build -N | grep -cE '^ *Test +#')
           test "$got" -eq "$want"

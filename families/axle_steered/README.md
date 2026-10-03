@@ -12,7 +12,9 @@ axle_steered 是项目内组织 Bicycle、Ackermann 等车轴转向几何模型�
 - `models/ackermann/contracts/inverse_output.hpp`：轮级理想逆解输出，包含两前轮转角（rad）和两后轮角速度（rad/s）；不是单个联动舵机的命令接口。
 - `models/ackermann/check/inverse_output.hpp` 与 `contracts/report/inverse_output_status.hpp`（相对模型目录）：仅检查输出有限性，按前左、前右、后左、后右顺序报告首个非有限字段；允许有限负数与零，不检查机械范围或转向一致性。
 
-没有运动学、Solver 或执行器约束实现，也没有 Bicycle 占位模型。现有反馈不代表所有 Ackermann 机械结构。
+另有 `models/ackermann/check/steering_domain.hpp` 与对应状态契约：在有限请求、合法尺寸的前提下，要求 `abs(curvature) * front_track_width / 2 < 1`。这是从直行连续进入、两前轮同向且转角严格位于 ±90° 内的普通转向分支选择，不是所有 Ackermann 车辆的绝对物理极限，也不是舵机可达性检查。零速不跳过该检查。
+
+转向域由 `test_ackermann_kinematics` 验证，覆盖正负曲率、精确边界及相邻浮点数、零速和尺寸极值。尚无已验证的运动学、Solver 或执行器约束实现，也没有 Bicycle 占位模型。现有反馈不代表所有 Ackermann 机械结构。
 
 尺寸检查已接入现有 `test_positive_lengths`，覆盖四尺寸的 6,561 组边界组合、非有限优先级和输入不变性；测试期望来自预先分类的输入，不由被测检查生成。
 请求检查已接入现有 `test_twist_finite`，覆盖两字段的 81 组边界组合、报告优先级和输入不变性。请求规则归属 axle_steered 家族，不合并到全库 Twist 检查。
