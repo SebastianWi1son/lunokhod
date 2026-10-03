@@ -68,7 +68,7 @@ target_link_libraries(fw PRIVATE lunokhod::wheel)
 
 模型目录中的 `kinematic.hpp` 改为 `kinematics.hpp`，`Kinematic` 改为 `Kinematics`（Omni 保留模板参数）。Ackermann 的 `inverse()` / `forward()` 改为 `inverse_kinematics()` / `forward_kinematics()`；Fixed wheel 已有同名方法，数学公式不变。
 
-Diff、Mecanum、Ackermann 与 Swerve independent_modules 的 `solver.hpp` 改为 `kinematics_solver.hpp`，`Solver` 改为 `KinematicsSolver`。配置、Request/Feedback/Result 别名及 `solve(request, feedback, dt)` 不变；ControllerCore 的泛型 Solver 参数也不变。Swerve 仍只有声明，Omni 仍只有纯数学，不为对称性新增未实现入口。
+Diff、Mecanum、Ackermann 与 Swerve independent_modules 的 `solver.hpp` 改为 `kinematics_solver.hpp`，`Solver` 改为 `KinematicsSolver`。配置、Request/Feedback/Result 别名及 `solve(request, feedback, dt)` 不变；ControllerCore 的模板参数改名为 KinematicsSolver，泛型调用行为不变。Swerve 仍只有声明，Omni 仍只有纯数学，不为对称性新增未实现入口。
 
 原 `families/fixed_wheel/kinematics.hpp` 与 `families/axle_steered/kinematics.hpp` 聚合头已移除。单模型消费者直接包含对应模型，多模型测试或工具分别包含所用模型。`families/fixed_wheel/shared/kinematics/base.hpp` 移至 `shared/kinematics_base.hpp`，namespace 和 CRTP 行为不变。不提供旧名字兼容别名或转发头。
 
