@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 compiler = shlex.split(os.environ.get('CXX', 'c++'))
 flags = ['-std=c++17', '-Wall', '-Wextra', '-Werror', '-fno-exceptions', '-fno-rtti',
          '-I', str(ROOT), '-I', str(ROOT / 'third_party/ctlkit/inc'), '-x', 'c++']
-SOURCE_DIRS = ('common', 'families', 'control', 'chassis_loop',
+SOURCE_DIRS = ('common', 'families', 'interfaces', 'chassis_loop',
                'command', 'actuator', 'odometry')
 headers = sorted(path for directory in SOURCE_DIRS
                  for path in (ROOT / directory).rglob('*.hpp'))
@@ -30,18 +30,23 @@ for path in headers:
             and not path.name.startswith('check_'))
         or shared_contract
     )
-    pure_math = path.name in {'kinematics.hpp', 'kinematics_base.hpp'}
-    if pure_math or path == ROOT / 'control/controller_core.hpp' or contract_header:
+    pure_math = (path.name in {'kinematics.hpp', 'kinematics_interface.hpp', 'jacobian.hpp'}
+                 or 'kinematics' in relative.parts)
+    if pure_math or path == ROOT / 'interfaces/kinematics_solver_interface.hpp' or contract_header:
         deps = subprocess.check_output(compiler + flags + ['-MM', '-'], input=source, text=True)
         forbidden = ['/check/', '/check_', '/solve/', '/kinematics_solver.hpp',
                      '/actuator/', '/chassis_loop/']
         if contract_header:
-            forbidden += ['/kinematics.hpp', '/kinematics_base.hpp']
+            forbidden += ['/kinematics.hpp', '/kinematics_interface.hpp']
+        if pure_math or contract_header:
+            forbidden += ['/kinematics_solver_interface.hpp']
+        if pure_math:
+            forbidden += ['/solver/']
         if relative.parts[0] == 'common':
             forbidden += ['/families/']
         if shared_contract:
             forbidden += ['/models/']
-        if 'controller_core.hpp' in str(path):
+        if relative.parts[0] == 'interfaces':
             forbidden += ['/families/', '/odometry/', '/command/']
         if any(name in deps for name in forbidden):
             raise SystemExit(f'Unrelated implementation dependency in {path.relative_to(ROOT)}')

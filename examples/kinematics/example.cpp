@@ -1,6 +1,6 @@
-#include <families/fixed_wheel/models/diff/kinematics.hpp>
-#include <families/fixed_wheel/models/mecanum/kinematics.hpp>
-#include <families/fixed_wheel/models/omni/kinematics.hpp>
+#include <families/fixed_wheel/models/diff/kinematics/kinematics.hpp>
+#include <families/fixed_wheel/models/mecanum/kinematics/kinematics.hpp>
+#include <families/fixed_wheel/models/omni/kinematics/kinematics.hpp>
 #include <cstdio>
 
 // 命名空间（2026-09-17）：全仓类型收进 lunokhod::（规则见 AGENTS.md §3）

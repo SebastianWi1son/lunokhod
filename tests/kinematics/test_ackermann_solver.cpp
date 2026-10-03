@@ -1,14 +1,12 @@
 #include "ackermann_test_support.hpp"
 
-#include <families/axle_steered/models/ackermann/check/geometry.hpp>
-#include <families/axle_steered/models/ackermann/solve/inverse.hpp>
-#include <families/axle_steered/models/ackermann/check/feedback.hpp>
-#include <families/axle_steered/models/ackermann/check/tolerance.hpp>
-#include <families/axle_steered/models/ackermann/check/steering_feedback_domain.hpp>
-#include <families/axle_steered/models/ackermann/check/consistency.hpp>
-#include <families/axle_steered/models/ackermann/solve/forward.hpp>
-#include <families/axle_steered/models/ackermann/kinematics_solver.hpp>
-#include <control/controller_core.hpp>
+#include <families/axle_steered/models/ackermann/solver/check/configuration.hpp>
+#include <families/axle_steered/models/ackermann/solver/solve/inverse.hpp>
+#include <families/axle_steered/models/ackermann/solver/check/forward.hpp>
+#include <families/axle_steered/models/ackermann/solver/check/consistency.hpp>
+#include <families/axle_steered/models/ackermann/solver/solve/forward.hpp>
+#include <families/axle_steered/models/ackermann/solver/kinematics_solver.hpp>
+#include <interfaces/kinematics_solver_interface.hpp>
 #include <array>
 #include <cstring>
 #include <type_traits>

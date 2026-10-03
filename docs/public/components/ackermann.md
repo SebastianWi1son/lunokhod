@@ -20,7 +20,7 @@
 
 ## 纯数学入口
 
-`kinematics.hpp` 提供 `Kinematics(Geometry)`，复制保存几何；构造只保存配置，不检查或修正尺寸。
+`kinematics/kinematics.hpp` 提供 `Kinematics(Geometry)`，复制保存几何；构造只保存配置，不检查或修正尺寸。
 
 - `inverse_kinematics(CurvatureRequest)` → `InverseOutput`：两前轮目标转角与两后轮目标角速度，字段为 steer_fl、steer_fr、drive_rl、drive_rr，单位 rad / rad/s。
 - `forward_kinematics(ForwardInput)` → `ForwardOutput`：从两后轮测量推得候选 Twist，并保留两前轮测量角度。ForwardInput 是已拆包的测量数值，不是目标；完整性由外层检查。
@@ -42,11 +42,11 @@ wz = (u_r - u_l)/Tr
 
 正解的 vy=0 来自固定后轮的无侧滑约束，不是静默投影横移请求。候选 Twist 由后轮约束确定，不表示后轮传感器比前轮更可信；额外前轮约束由 KinematicsSolver 检查。完整状态还保留两前角，停车不丢掉构型。
 
-纯数学调用不执行任何检查；调用方必须保证支持域、尺寸与浮点中间量/结果满足自身需求。当前实现使用 float 运算，不承诺任意极端输入的精度。直接包含本模型的 `kinematics.hpp`，不提供家族聚合头，不引入 KinematicsSolver、检查或其他家族。
+纯数学调用不执行任何检查；调用方必须保证支持域、尺寸与浮点中间量/结果满足自身需求。当前实现使用 float 运算，不承诺任意极端输入的精度。直接包含本模型的 `kinematics/kinematics.hpp`，不提供家族聚合头，不引入 KinematicsSolver、检查或其他家族。
 
 ## KinematicsSolver 与报告
 
-`kinematics_solver.hpp` 提供 `KinematicsSolver(Geometry, ConsistencyTolerance)`；比较容差必须显式传入，不替调用方选择可信度或安全参数。
+`solver/kinematics_solver.hpp` 提供 `KinematicsSolver(Geometry, ConsistencyTolerance)`；比较容差必须显式传入，不替调用方选择可信度或安全参数。
 
 ```cpp
 namespace ack = lunokhod::axle_steered::ackermann;

@@ -16,7 +16,7 @@ COMPONENTS = (
     "families/fixed_wheel",
     "families/axle_steered",
     "families/swerve",
-    "control",
+    "interfaces",
     "odometry",
     "actuator/wheel",
     "command/twist_acc_limiter",

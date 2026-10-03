@@ -6,8 +6,8 @@
 #include <type_traits>
 
 #include <common/check_vel_axis_feedback.hpp>
-#include <families/fixed_wheel/models/diff/check/feedback.hpp>
-#include <families/fixed_wheel/models/mecanum/check/feedback.hpp>
+#include <families/fixed_wheel/models/diff/solver/check/forward.hpp>
+#include <families/fixed_wheel/models/mecanum/solver/check/forward.hpp>
 
 using namespace lunokhod;
 using namespace lunokhod::fixed_wheel;

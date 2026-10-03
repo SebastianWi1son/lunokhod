@@ -14,7 +14,7 @@ generated: false
 
 ## 不可越过的边界
 
-- `common/`、`families/`、`control/`、`chassis_loop/`、`command/`、`actuator/`、`odometry/` 与 `examples/` 是用户源码；`inc/`、`src/` 等历史源码目录也默认只读，除非用户明确授权。
+- `common/`、`families/`、`interfaces/`、`chassis_loop/`、`command/`、`actuator/`、`odometry/` 与 `examples/` 是用户源码；`inc/`、`src/` 等历史源码目录也默认只读，除非用户明确授权。
 - AI 可以写测试、文档、脚本、CMake 和 CI；测试期望值必须来自真值、性质或独立复算，不得由被测对象生成。
 - 库只交事实，不替调用方决定可信度、故障响应或安全策略；依赖保持单向，公共类型分别来自全库 `common/`、家族 `shared/` 或模型 `contracts/`，数据契约不依赖检查或算法实现。
 - NaN、Inf、越界等脏数据不得静默洗成合法值；发现文档与代码不一致，记录为开放缺口或在当前任务修正。
@@ -23,7 +23,7 @@ generated: false
 
 - 以用户能够理解的小模块为单位稳步推进；收敛草稿一次可以同时呈现多个批次，但每批仅覆盖一个清晰职责，分别说明当前代码片段、重复来源、输入、输出、用途、共享归属和保留差异，不一次铺开完整架构。
 - 新代码先在当前会话中按文件展示，明确文件名及新建或修改；是否回填由用户决定，不能把草稿请求视为源码写入授权。
-- 文件路径以仓库相对路径作为展示标签，例如 `families/axle_steered/models/ackermann/contracts/inverse_output.hpp`；可点击文件链接的目标仍使用绝对路径。
+- 文件路径以仓库相对路径作为展示标签，例如 `families/axle_steered/models/ackermann/kinematics/contracts/inverse_output.hpp`；可点击文件链接的目标仍使用绝对路径。
 - 用户按批次消化、讨论和审阅；同时呈现多批次不等于全部获准回填，源码写入只覆盖用户明确确认的批次；代码注释使用英文。
 
 ## 工程与交付

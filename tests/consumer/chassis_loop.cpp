@@ -1,5 +1,5 @@
 #include <chassis_loop/wheel_set.hpp>
-#include <families/fixed_wheel/models/mecanum/kinematics.hpp>
+#include <families/fixed_wheel/models/mecanum/kinematics/kinematics.hpp>
 
 static float measure(std::uint8_t, float) { return 0.0f; }
 static void effort(std::uint8_t, std::int16_t) {}
