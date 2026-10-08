@@ -5,7 +5,7 @@ function(lunokhod_test name source target label)
     target_compile_options(${name} PRIVATE
         -Wall -Wextra -Werror -fno-exceptions -fno-rtti)
     add_test(NAME ${name} COMMAND ${name})
-    set_tests_properties(${name} PROPERTIES LABELS ${label})
+    set_tests_properties(${name} PROPERTIES LABELS "${label}")
 endfunction()
 
 foreach(name IN ITEMS kinematics diff_solver mecanum_solver ackermann_kinematics ackermann_solver vel_axis_feedback pos_axis_feedback
@@ -13,6 +13,8 @@ foreach(name IN ITEMS kinematics diff_solver mecanum_solver ackermann_kinematics
     lunokhod_test(test_${name} kinematics/test_${name}.cpp lunokhod::core core)
 endforeach()
 lunokhod_test(test_public_contracts test_public_contracts.cpp lunokhod::core core)
+lunokhod_test(test_brake_request actuator/wheel/test_brake_request.cpp
+              lunokhod::core "wheel;contracts")
 lunokhod_test(test_odometry odometry/test_odometry.cpp lunokhod::core odometry)
 lunokhod_test(example_diff ../examples/kinematics/example.cpp lunokhod::core core)
 lunokhod_test(simulation_demo ../examples/kinematics/simulation_demo.cpp lunokhod::core core)
