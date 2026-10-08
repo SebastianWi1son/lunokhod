@@ -69,7 +69,7 @@ namespace 表达家族和模型，不复制纯组织目录 `families/models`：
 | target | 内容 | target 依赖 |
 |---|---|---|
 | `lunokhod::core` | 全库头文件的路径与 C++17 要求 | 无仓内编译目标 |
-| `lunokhod::wheel` | 单轮编译实现 | 外部 `ctlkit::ctl` |
+| `lunokhod::wheel` | 单轮编译实现 | 外部 `ctlkit::pid` / `ctlkit::smooth_planner` |
 | `lunokhod::twist_acc_limiter` | 指令限制器编译实现 | core 中的必要契约 |
 | `lunokhod::chassis_loop` | 现有装配工具 | core / wheel / twist_acc_limiter |
 

@@ -1,10 +1,10 @@
 # wheel
 
-单轮控制接收速度目标，经规划与 PID 计算后，通过回调读取实测转速并写出 effort。
+单轮控制接收速度目标，通过回调读取实测转速，经规划与 PID 计算后写出 effort。
 
-公共头文件为 `<actuator/wheel/wheel.hpp>`，namespace 为 `lunokhod::wheel`。启用 `LUNOKHOD_BUILD_WHEEL` 后链接 `lunokhod::wheel`，target 通过外部 `ctlkit::ctl` 传递必要头文件和编译依赖，不引入模型 Solver 或里程计。Wheel 直接使用 `ctl::PID`、`ctl::PIDConfig` 与 `ctl::SmoothPlanner`，不提供 ctlkit 转发头或 `wheel::` 算法别名。
+公共头文件为 `<actuator/wheel/wheel.hpp>`，namespace 为 `lunokhod::wheel`。启用 `LUNOKHOD_BUILD_WHEEL` 后链接 `lunokhod::wheel`，target 通过外部 `ctlkit::pid` 与 `ctlkit::smooth_planner` 传递必要头文件和编译依赖，不引入模型 Solver 或里程计。Wheel 直接使用 `ctl::pid::PID`、`ctl::pid::Config` 与 `ctl::planning::smooth_planner::SmoothPlanner`，不提供 ctlkit 转发头或 `wheel::` 算法别名。
 
-默认通过 CMake FetchContent 获取 [ctlkit](https://github.com/SebastianWi1son/ctlkit) v0.1.1，固定提交 `db2d952763b80f3982c9c1dea6632bc1a957ce7f`；源码作为构建依赖下载，不存入 lunokhod 的产品源码。离线可用 `FETCHCONTENT_SOURCE_DIR_CTLKIT` 指向库外 checkout；宿主也可先提供 `ctlkit::ctl`，Wheel 不再重复拉取。替换上游版本时由调用方确认兼容性。
+默认通过 CMake FetchContent 获取 [ctlkit](https://github.com/SebastianWi1son/ctlkit) 未发布的 1.0.0 开发基线，固定提交 `2b42d6ee45c104a27854c310886c877d9349364d`；源码作为构建依赖下载，不存入 lunokhod 的产品源码。离线可用 `FETCHCONTENT_SOURCE_DIR_CTLKIT` 指向库外 checkout；宿主也可先提供上述两个组件目标，Wheel 不再重复拉取。替换上游版本时由调用方确认兼容性。
 
 平台提供：
 
@@ -13,7 +13,11 @@ float measure_speed(uint8_t motor_id, float dt);
 void set_effort(uint8_t motor_id, int16_t effort);
 ```
 
-Wheel::update(dt) 每拍调用测量与输出回调；effort 量程由 PID 配置定义。构造时传入 `ctl::PIDConfig`，Wheel 自己的规划配置仍是 `lunokhod::wheel::SmoothPlannerConfig`；控制周期与数值行为保持不变。原 `wheel::PIDConfig` 等算法名称须改用 `ctl::`，原 `actuator/wheel/{pid,lpf,ramp,smooth_planner}.hpp` 须改用 `<ctl/*.hpp>`。
+Wheel::update(dt) 每拍按测量、规划、PID、输出回调的顺序执行。构造时传入 `ctl::pid::Config`，Wheel 自己的规划配置仍是 `lunokhod::wheel::SmoothPlannerConfig`。PID 输出区间须由调用方配置到 `int16_t` 可表示范围；当前 Wheel 仍直接收窄，不提供越界检查或静默限幅。
+
+本轮迁移更新上游头路径、实际类型和限幅设置器；正值 `limit_out(m)` / `limit_i(m)` 改为 `out_range(m)` / `i_range(m)`。旧零/负值关闭限幅须显式使用 `ctl::pid::LimitMode::unlimited`，新版数字零表示钳死到零。规划器默认参数、正常输入回归与控制顺序保持；错误输入行为以固定上游契约为准。
+
+Wheel 仍调用规划原语与 PID 的 `calc()`，尚未接入 SmoothPlanner 的受检 Solver 或对外传播 PID 的本拍错误和周期替换标志；不能由此次接口迁移推断已完成受检组合或故障响应。新头路径与类型映射见[集成指南](../../docs/public/INTEGRATION.md)。
 
 ## 制动请求参数
 

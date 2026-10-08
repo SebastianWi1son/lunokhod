@@ -48,7 +48,7 @@ target_link_libraries(fw PRIVATE lunokhod::wheel)
 
 开关与目标分别为：
 
-- `LUNOKHOD_BUILD_WHEEL` → `lunokhod::wheel`，传递外部 `ctlkit::ctl` 的必要依赖。
+- `LUNOKHOD_BUILD_WHEEL` → `lunokhod::wheel`，传递外部 `ctlkit::pid` 与 `ctlkit::smooth_planner` 的必要依赖。
 - `LUNOKHOD_BUILD_TWIST_ACC_LIMITER` → `lunokhod::twist_acc_limiter`。
 - `LUNOKHOD_BUILD_CHASSIS_LOOP` → `lunokhod::chassis_loop`，会启用前两项必要依赖。
 
@@ -56,7 +56,7 @@ target_link_libraries(fw PRIVATE lunokhod::wheel)
 
 ### Wheel 的外部算法依赖
 
-lunokhod 不再包含 ctlkit 的算法副本或 `lunokhod_ctlkit` 编译目标。只有启用 Wheel（含完整 chassis_loop）时才需要外部 [ctlkit](https://github.com/SebastianWi1son/ctlkit)。默认通过 CMake FetchContent 拉取 v0.1.1 的固定提交 `db2d952763b80f3982c9c1dea6632bc1a957ce7f`，而不是跟随 main。首次获取需要网络及 Git；下载位于构建目录的 `_deps/`，不是产品源码，可用 `FETCHCONTENT_BASE_DIR` 指向库外缓存。
+lunokhod 不再包含 ctlkit 的算法副本或 `lunokhod_ctlkit` 编译目标。只有启用 Wheel（含完整 chassis_loop）时才需要外部 [ctlkit](https://github.com/SebastianWi1son/ctlkit)。默认通过 CMake FetchContent 拉取未发布的 1.0.0 开发基线，固定提交 `2b42d6ee45c104a27854c310886c877d9349364d`，而不是跟随分支。首次获取需要网络及 Git；下载位于构建目录的 `_deps/`，不是产品源码，可用 `FETCHCONTENT_BASE_DIR` 指向库外缓存。FetchContent 使用 `EXCLUDE_FROM_ALL`，Wheel 只链接 PID 与 SmoothPlanner；必要的 LPF/Ramp/common 自动传递，默认消费构建不编译无关梯形模块。
 
 已有库外 checkout 时可离线配置：
 
@@ -70,15 +70,27 @@ python3 scripts/check_headers.py --ctlkit-source /absolute/path/to/ctlkit
 宿主已管理上游时，也可先注册 target，再接入 lunokhod：
 
 ```cmake
-add_subdirectory(path/to/ctlkit external/ctlkit)
+add_subdirectory(path/to/ctlkit external/ctlkit EXCLUDE_FROM_ALL)
 set(LUNOKHOD_BUILD_WHEEL ON CACHE BOOL "" FORCE)
 add_subdirectory(path/to/lunokhod external/lunokhod)
 target_link_libraries(fw PRIVATE lunokhod::wheel)
 ```
 
-已有 `ctlkit::ctl` 时不会重复拉取或定义上游 target。纯数学、检查求解和单独的 twist_acc_limiter 不引入 ctlkit；Wheel 直接使用上游类型，不保留转发头或 `lunokhod::wheel` 算法别名。当前库不提供 ctlkit 的安装包，手工编译者须自行提供上游 include 和编译实现。
+已有 `ctlkit::pid` 与 `ctlkit::smooth_planner` 时不会重复拉取或定义上游 target；也可分别 add_subdirectory 上游的 pid 与 planning/smooth_planner 目录，只注册必要组件。若宿主只提供旧聚合目标或不完整的两个组件，配置会明确失败，宿主须补齐同一新版基线的组件。纯数学、检查求解和单独的 twist_acc_limiter 不引入 ctlkit；Wheel 直接使用上游类型，不保留转发头或 `lunokhod::wheel` 算法别名。当前库不提供 ctlkit 的安装包，手工编译者须自行提供上游根 include 路径及 PID 的 core/pid.cpp、solver/pid_solver.cpp。
 
-原 `actuator/wheel/{pid,lpf,ramp,smooth_planner}.hpp` 改为直接包含对应的 `<ctl/*.hpp>`；原 `lunokhod::wheel::PIDConfig`、`PID`、`LPF`、`Ramp`、`SmoothPlanner` 及 PID 辅助类型改用 `ctl::`。Wheel 构造参数与 `WheelSetConfig::pid_` 直接声明为 `ctl::PIDConfig`；规划参数块 `lunokhod::wheel::SmoothPlannerConfig` 仍属于 Wheel，不是上游算法类型。此迁移不改变算法、默认配置或控制循环顺序。
+原 Wheel 算法转发头与 ctlkit 的 `<ctl/*.hpp>` 入口均已移除，调用方使用实际定义：
+
+| 类型 | 包含头 |
+|---|---|
+| `ctl::pid::Config` | `<pid/core/contracts/configuration.hpp>` |
+| `ctl::pid::PID` | `<pid/solver/pid_solver.hpp>` |
+| `ctl::signal::lpf::LPF` | `<signal/lpf/core/lpf.hpp>` |
+| `ctl::signal::ramp::Ramp` | `<signal/ramp/core/ramp.hpp>` |
+| `ctl::planning::smooth_planner::SmoothPlanner` | `<planning/smooth_planner/core/smooth_planner.hpp>` |
+
+Wheel 构造参数与 `WheelSetConfig::pid_` 直接声明为 `ctl::pid::Config`；规划参数块 `lunokhod::wheel::SmoothPlannerConfig` 仍属于 Wheel。正值 `limit_out(m)` / `limit_i(m)` 改为 `out_range(m)` / `i_range(m)`；旧零/负值关闭限幅改为对应的 `range(ctl::pid::LimitMode::unlimited)`，新版数字零表示钳死到零。直接字段配置须改用 gains_/limits_/tunings_ 分组和 LimitRange，消费方需重编译。
+
+本轮接口迁移保留 Wheel 的正常输入回归、默认规划参数与控制循环顺序；Wheel 仍使用规划原语与 PID 的 calc，没有对外传播新 Solver 错误或 PID 的周期替换事实，错误输入行为须按固定上游契约核对。SmoothPlanner Solver 与 Wheel 的阶段报告接入尚未完成。
 
 本次提供 add_subdirectory 消费入口，不提供已完成的安装包或 find_package 接口。嵌入式与其他宿主仍须使用自身工具链验证。
 

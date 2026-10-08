@@ -24,13 +24,14 @@ add_subdirectory(${LUNOKHOD_ROOT} library)
 
 # Selection must not register unrelated compiled libraries or development tools.
 if(CONSUMER_PROFILE STREQUAL "core" OR CONSUMER_PROFILE STREQUAL "limiter")
-    if(TARGET lunokhod_wheel OR TARGET ctlkit::ctl OR TARGET ctl)
+    if(TARGET lunokhod_wheel OR TARGET ctlkit::ctl OR TARGET ctl
+       OR TARGET ctlkit::pid OR TARGET ctlkit::smooth_planner)
         message(FATAL_ERROR "Wheel dependency leaked into a non-wheel consumer")
     endif()
 endif()
 if(CONSUMER_PROFILE STREQUAL "wheel" OR CONSUMER_PROFILE STREQUAL "chassis_loop")
-    if(NOT TARGET ctlkit::ctl OR TARGET lunokhod_ctlkit)
-        message(FATAL_ERROR "Wheel must link the external upstream ctlkit target")
+    if(NOT TARGET ctlkit::pid OR NOT TARGET ctlkit::smooth_planner OR TARGET lunokhod_ctlkit)
+        message(FATAL_ERROR "Wheel must link the external upstream PID and SmoothPlanner targets")
     endif()
     foreach(name IN ITEMS smoke_test golden_test pid_basic)
         if(TARGET ${name})
