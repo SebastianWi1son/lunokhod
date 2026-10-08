@@ -4,7 +4,7 @@ namespace lunokhod::wheel {
 
 Wheel::Wheel(uint8_t motor_id,
     const SmoothPlannerConfig &sp_cfg,
-    const ctl::PIDConfig &pid,
+    const ctl::pid::Config &pid,
     MeasureSpeedFn measure_speed,
     SetEffortFn    set_effort)
 

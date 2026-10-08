@@ -12,20 +12,29 @@ if(LUNOKHOD_BUILD_CHASSIS_LOOP)
 endif()
 
 if(LUNOKHOD_BUILD_WHEEL)
-    # Reuse the dependency supplied by the host, or fetch the pinned release.
-    if(NOT TARGET ctlkit::ctl)
+    # Reuse both components supplied by the host, or fetch the pinned baseline.
+    if(NOT TARGET ctlkit::pid OR NOT TARGET ctlkit::smooth_planner)
+        if(TARGET ctlkit::ctl OR TARGET ctlkit::pid OR TARGET ctlkit::smooth_planner)
+            message(FATAL_ERROR
+                "Wheel requires both ctlkit::pid and ctlkit::smooth_planner from the pinned ctlkit API")
+        endif()
         include(FetchContent)
         FetchContent_Declare(ctlkit
             GIT_REPOSITORY https://github.com/SebastianWi1son/ctlkit.git
-            GIT_TAG db2d952763b80f3982c9c1dea6632bc1a957ce7f)
+            GIT_TAG 2b42d6ee45c104a27854c310886c877d9349364d
+            EXCLUDE_FROM_ALL)
         FetchContent_MakeAvailable(ctlkit)
+    endif()
+    if(NOT TARGET ctlkit::pid OR NOT TARGET ctlkit::smooth_planner)
+        message(FATAL_ERROR
+            "The supplied ctlkit source must provide ctlkit::pid and ctlkit::smooth_planner")
     endif()
 
     add_library(lunokhod_wheel STATIC actuator/wheel/src/wheel.cpp)
     add_library(lunokhod::wheel ALIAS lunokhod_wheel)
     target_include_directories(lunokhod_wheel PUBLIC
         $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}>)
-    target_link_libraries(lunokhod_wheel PUBLIC ctlkit::ctl)
+    target_link_libraries(lunokhod_wheel PUBLIC ctlkit::pid ctlkit::smooth_planner)
     target_compile_features(lunokhod_wheel PUBLIC cxx_std_17)
     target_compile_options(lunokhod_wheel PRIVATE -Wall -Wextra -Werror)
 endif()

@@ -9,7 +9,7 @@ namespace lunokhod::chassis_loop {
 
 
 struct WheelSetConfig {
-    ctl::PIDConfig             pid_{};        // Upstream ctlkit PID configuration.
+    ctl::pid::Config           pid_{};        // Upstream ctlkit PID configuration.
     wheel::SmoothPlannerConfig planner_{};
 };
 

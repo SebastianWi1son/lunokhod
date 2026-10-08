@@ -82,6 +82,8 @@ jobs:
           leaked=$(find build-consumer -type f -executable \
             \( -name 'test_*' -o -name 'example_*' -o -name 'odometry_demo' \))
           test -z "$leaked"
+          unrelated=$(find build-consumer -type f -name 'libctl_trapezoid.a')
+          test -z "$unrelated"
 
   headers:
     name: Standalone headers and one-way dependencies
