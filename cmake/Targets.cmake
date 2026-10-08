@@ -12,21 +12,20 @@ if(LUNOKHOD_BUILD_CHASSIS_LOOP)
 endif()
 
 if(LUNOKHOD_BUILD_WHEEL)
-    add_library(lunokhod_ctlkit STATIC
-        third_party/ctlkit/src/lpf.cpp
-        third_party/ctlkit/src/ramp.cpp
-        third_party/ctlkit/src/smooth_planner.cpp
-        third_party/ctlkit/src/pid.cpp)
-    target_include_directories(lunokhod_ctlkit PUBLIC
-        $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/third_party/ctlkit/inc>)
-    target_compile_features(lunokhod_ctlkit PUBLIC cxx_std_17)
-    target_compile_options(lunokhod_ctlkit PRIVATE -Wall -Wextra -Werror)
+    # Reuse the dependency supplied by the host, or fetch the pinned release.
+    if(NOT TARGET ctlkit::ctl)
+        include(FetchContent)
+        FetchContent_Declare(ctlkit
+            GIT_REPOSITORY https://github.com/SebastianWi1son/ctlkit.git
+            GIT_TAG db2d952763b80f3982c9c1dea6632bc1a957ce7f)
+        FetchContent_MakeAvailable(ctlkit)
+    endif()
 
     add_library(lunokhod_wheel STATIC actuator/wheel/src/wheel.cpp)
     add_library(lunokhod::wheel ALIAS lunokhod_wheel)
     target_include_directories(lunokhod_wheel PUBLIC
         $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}>)
-    target_link_libraries(lunokhod_wheel PUBLIC lunokhod_ctlkit)
+    target_link_libraries(lunokhod_wheel PUBLIC ctlkit::ctl)
     target_compile_features(lunokhod_wheel PUBLIC cxx_std_17)
     target_compile_options(lunokhod_wheel PRIVATE -Wall -Wextra -Werror)
 endif()

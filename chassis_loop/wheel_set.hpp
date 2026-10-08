@@ -9,7 +9,7 @@ namespace lunokhod::chassis_loop {
 
 
 struct WheelSetConfig {
-    wheel::PIDConfig           pid_{};        // 上游 ctlkit 的 PID 配置（三段式）
+    ctl::PIDConfig             pid_{};        // Upstream ctlkit PID configuration.
     wheel::SmoothPlannerConfig planner_{};
 };
 

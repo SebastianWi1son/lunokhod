@@ -1,13 +1,13 @@
 #pragma once
 
-#include "pid.hpp"
-#include "smooth_planner.hpp"
+#include <ctl/pid.hpp>
+#include <ctl/smooth_planner.hpp>
 #include <cstdint>
 
 namespace lunokhod::wheel {
 
 using MeasureSpeedFn = float (*)(uint8_t motor_id, float dt);
-using SetEffortFn    = void (*)(uint8_t motor_id, int16_t effort);   // ±1000 = PIDConfig::limit_out_
+using SetEffortFn    = void (*)(uint8_t motor_id, int16_t effort);   // Effort range is defined by ctl::PIDConfig.
 
 // 规划器配置（SmoothPlanner 的参数聚合成块，默认 = legacy 实测值）
 struct SmoothPlannerConfig {
@@ -19,7 +19,7 @@ class Wheel {
 public:
     Wheel(uint8_t motor_id,
         const SmoothPlannerConfig &sp_cfg,
-        const PIDConfig &pid,
+        const ctl::PIDConfig &pid,
         MeasureSpeedFn measure_speed,
         SetEffortFn    set_effort);
 
@@ -36,8 +36,8 @@ private:
     float speed_cur_;
     int16_t effort_;                        // 最近一次 update() 算出的 effort（P26 单轮状态）
     // --- DSP Tools ---
-    SmoothPlanner planner_;
-    PID pid_;
+    ctl::SmoothPlanner planner_;
+    ctl::PID pid_;
     // --- Injective Func ---
     MeasureSpeedFn measure_speed_;
     SetEffortFn    set_effort_;

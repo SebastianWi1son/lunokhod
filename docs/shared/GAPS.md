@@ -23,7 +23,7 @@
 ### 仓内 Ramp 实现尚未统一
 
 - **缺口**：`command/twist_acc_limiter` 仍保留自己的 inline `ramp()`，没有改用 `ctl::Ramp`。
-- **证据**：`command/twist_acc_limiter/src/twist_acc_limiter.cpp` 与 vendored `ctlkit` 都提供同类斜坡算法；旧算法库决策 A7 将该项标为未做。
+- **证据**：`command/twist_acc_limiter/src/twist_acc_limiter.cpp` 与外部 `ctlkit` 都提供同类斜坡算法；旧算法库决策 A7 将该项标为未做。Wheel 已改为外部依赖，限制器的独立实现仍未迁移。
 - **产品影响**：同一数学原语存在两处实现，后续修正或行为核对需要重复维护。
 - **完成判据**：组件行为测试在迁移后保持通过，且仓内不再有第二份等价 Ramp 实现；若迁移改变公共行为，组件发布说明同步记录。
 - **依赖或阻塞**：1.0 已冻结；作为 V2 维护事项，迁移前确认兼容性与发布边界。本条不单独授权修改源码。

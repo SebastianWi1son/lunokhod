@@ -6,6 +6,7 @@
 //
 // 单位说明：本示例数值单位 = rpm（legacy 参考单位）；Wheel 接口本身单位无关。
 #include <actuator/wheel/wheel.hpp>
+#include <ctl/pid.hpp>
 
 #include <cstdio>
 
@@ -40,7 +41,7 @@ int main() {
     // 闭环演示参数（示例自调：目标 0.7s 内收敛 ±5%、无超调）
     // 注意：不是 legacy 出厂值——legacy 参数配本文档的电机模型会因积分分离冻结在纯 P 静差（714rpm），
     // 真实系统参数与电机增益匹配，此处为演示闭环收敛而调校。
-    const PIDConfig cfg = PIDConfig{}
+    const ctl::PIDConfig cfg = ctl::PIDConfig{}
             .kp(4.0f).ki(10.0f).kd(0.5f)
             .limit_out(3600.0f).limit_i(1200.0f)
             .thresh_i_sep(0.0f)                  // 关闭积分分离（启动即积分，避免纯 P 静差）

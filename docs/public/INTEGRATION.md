@@ -48,11 +48,37 @@ target_link_libraries(fw PRIVATE lunokhod::wheel)
 
 开关与目标分别为：
 
-- `LUNOKHOD_BUILD_WHEEL` → `lunokhod::wheel`，传递 vendored ctlkit 的必要依赖。
+- `LUNOKHOD_BUILD_WHEEL` → `lunokhod::wheel`，传递外部 `ctlkit::ctl` 的必要依赖。
 - `LUNOKHOD_BUILD_TWIST_ACC_LIMITER` → `lunokhod::twist_acc_limiter`。
 - `LUNOKHOD_BUILD_CHASSIS_LOOP` → `lunokhod::chassis_loop`，会启用前两项必要依赖。
 
 可选编译工具在消费模式默认 OFF，在顶层开发模式默认 ON；显式设置会覆盖默认值。只使用 ControllerCore 和模型 KinematicsSolver 时链接 core，不需要打开完整 chassis_loop。
+
+### Wheel 的外部算法依赖
+
+lunokhod 不再包含 ctlkit 的算法副本或 `lunokhod_ctlkit` 编译目标。只有启用 Wheel（含完整 chassis_loop）时才需要外部 [ctlkit](https://github.com/SebastianWi1son/ctlkit)。默认通过 CMake FetchContent 拉取 v0.1.1 的固定提交 `db2d952763b80f3982c9c1dea6632bc1a957ce7f`，而不是跟随 main。首次获取需要网络及 Git；下载位于构建目录的 `_deps/`，不是产品源码，可用 `FETCHCONTENT_BASE_DIR` 指向库外缓存。
+
+已有库外 checkout 时可离线配置：
+
+```bash
+cmake -S . -B build -DFETCHCONTENT_SOURCE_DIR_CTLKIT=/absolute/path/to/ctlkit
+python3 scripts/check_headers.py --ctlkit-source /absolute/path/to/ctlkit
+```
+
+这两个入口使用指定目录的当前内容，不自动切换版本；调用方应检出上述固定提交，或自行验证其他版本的兼容性。
+
+宿主已管理上游时，也可先注册 target，再接入 lunokhod：
+
+```cmake
+add_subdirectory(path/to/ctlkit external/ctlkit)
+set(LUNOKHOD_BUILD_WHEEL ON CACHE BOOL "" FORCE)
+add_subdirectory(path/to/lunokhod external/lunokhod)
+target_link_libraries(fw PRIVATE lunokhod::wheel)
+```
+
+已有 `ctlkit::ctl` 时不会重复拉取或定义上游 target。纯数学、检查求解和单独的 twist_acc_limiter 不引入 ctlkit；Wheel 直接使用上游类型，不保留转发头或 `lunokhod::wheel` 算法别名。当前库不提供 ctlkit 的安装包，手工编译者须自行提供上游 include 和编译实现。
+
+原 `actuator/wheel/{pid,lpf,ramp,smooth_planner}.hpp` 改为直接包含对应的 `<ctl/*.hpp>`；原 `lunokhod::wheel::PIDConfig`、`PID`、`LPF`、`Ramp`、`SmoothPlanner` 及 PID 辅助类型改用 `ctl::`。Wheel 构造参数与 `WheelSetConfig::pid_` 直接声明为 `ctl::PIDConfig`；规划参数块 `lunokhod::wheel::SmoothPlannerConfig` 仍属于 Wheel，不是上游算法类型。此迁移不改变算法、默认配置或控制循环顺序。
 
 本次提供 add_subdirectory 消费入口，不提供已完成的安装包或 find_package 接口。嵌入式与其他宿主仍须使用自身工具链验证。
 

@@ -1,9 +1,9 @@
 // test_wheel.cpp —— 五组件锚点测试 + Wheel 集成测试
 // 锚点原则：测行为不测数值实现（数值锚点全部来自手算/legacy 参考）
-#include <actuator/wheel/lpf.hpp>
-#include <actuator/wheel/ramp.hpp>
-#include <actuator/wheel/smooth_planner.hpp>
-#include <actuator/wheel/pid.hpp>
+#include <ctl/lpf.hpp>
+#include <ctl/ramp.hpp>
+#include <ctl/smooth_planner.hpp>
+#include <ctl/pid.hpp>
 #include <actuator/wheel/wheel.hpp>
 
 #include <cstdio>
@@ -21,7 +21,7 @@ static bool close(float a, float b, float tol = 1e-3f) { return std::fabs(a - b)
 
 // ============ 1. LPF：alpha = dt/(Tf+dt) = 1/3（Tf=0.02, dt=0.01）============
 static void test_lpf() {
-    LPF lpf(0.02f);
+    ctl::LPF lpf(0.02f);
     CHECK(close(lpf.calc(1.0f, 0.01f), 0.333333f));   // 帧1: 1/3
     CHECK(close(lpf.calc(1.0f, 0.01f), 0.555556f));   // 帧2: 1/3 + 2/3·(1/3)
     CHECK(close(lpf.calc(1.0f, 0.01f), 0.703704f));   // 帧3: 1/3 + 2/3·(5/9)
@@ -31,7 +31,7 @@ static void test_lpf() {
 
 // ============ 2. Ramp：max_rate=1500, dt=0.02 → step=30 ============
 static void test_ramp() {
-    Ramp ramp(1500.0f);
+    ctl::Ramp ramp(1500.0f);
     float out = 0.0f;
     for (int i = 0; i < 33; ++i) out = ramp.calc(1000.0f, 0.02f);
     CHECK(close(out, 990.0f));                        // 帧33: 33×30 = 990
@@ -44,7 +44,7 @@ static void test_ramp() {
 
 // ============ 3. SmoothPlanner：Ramp + 两级 LPF，200 帧收敛 1000 无超调 ============
 static void test_smooth_planner() {
-    SmoothPlanner sp(1500.0f, 0.02f);
+    ctl::SmoothPlanner sp(1500.0f, 0.02f);
     float out = 0.0f, max_out = 0.0f;
     for (int i = 0; i < 200; ++i) {
         out = sp.calc(1000.0f, 0.01f);
@@ -60,50 +60,50 @@ static void test_smooth_planner() {
 // ============ 4. PID：8 项行为锚点 ============
 static void test_pid() {
     // 4.1 纯 P：kp=1 → out = error
-    const PIDConfig c = PIDConfig{}.kp(1.0f).limit_out(1e6f);
-    PID p(c);
+    const ctl::PIDConfig c = ctl::PIDConfig{}.kp(1.0f).limit_out(1e6f);
+    ctl::PID p(c);
     CHECK(close(p.calc(100.0f, 0.0f, 0.01f), 100.0f));
 
     // 4.2 对称钳位：limit_out=50 → 100 钳到 50
-    const PIDConfig c2 = PIDConfig{}.kp(1.0f).limit_out(50.0f);
-    PID p2(c2);
+    const ctl::PIDConfig c2 = ctl::PIDConfig{}.kp(1.0f).limit_out(50.0f);
+    ctl::PID p2(c2);
     CHECK(close(p2.calc(100.0f, 0.0f, 0.01f), 50.0f));
 
     // 4.3 梯形积分：error 恒定 10, ki=1, dt=0.01
     //     帧1: 0 + 1·0.01·0.5·(10+0)  = 0.05
     //     帧2: 0.05 + 1·0.01·0.5·(10+10) = 0.15
     //     帧3: 0.15 + 0.1 = 0.25
-    const PIDConfig c3 = PIDConfig{}.ki(1.0f).limit_out(1e6f).limit_i(1e6f);
-    PID p3(c3);
+    const ctl::PIDConfig c3 = ctl::PIDConfig{}.ki(1.0f).limit_out(1e6f).limit_i(1e6f);
+    ctl::PID p3(c3);
     CHECK(close(p3.calc(10.0f, 0.0f, 0.01f), 0.05f));
     CHECK(close(p3.calc(10.0f, 0.0f, 0.01f), 0.15f));
     CHECK(close(p3.calc(10.0f, 0.0f, 0.01f), 0.25f));
 
     // 4.4 积分分离：thresh=5, |error|=10 > 5 → 积分冻结
-    const PIDConfig c4 = PIDConfig{}.ki(1.0f).thresh_i_sep(5.0f).limit_out(1e6f).limit_i(1e6f);
-    PID p4(c4);
+    const ctl::PIDConfig c4 = ctl::PIDConfig{}.ki(1.0f).thresh_i_sep(5.0f).limit_out(1e6f).limit_i(1e6f);
+    ctl::PID p4(c4);
     CHECK(close(p4.calc(10.0f, 0.0f, 0.01f), 0.0f));
     CHECK(close(p4.calc(10.0f, 0.0f, 0.01f), 0.0f));   // 一直冻结
 
     // 4.5 微分先行：目标突变但 measure 未动 → D=0（无微分冲击）
-    const PIDConfig c5 = PIDConfig{}.kd(1.0f).limit_out(1e6f);
-    PID p5(c5);
+    const ctl::PIDConfig c5 = ctl::PIDConfig{}.kd(1.0f).limit_out(1e6f);
+    ctl::PID p5(c5);
     CHECK(close(p5.calc(0.0f, 0.0f, 0.01f), 0.0f));   // 首拍 error=0 → 输出 0（建立 measure_prev_）
     CHECK(close(p5.calc(100.0f, 0.0f, 0.01f), 0.0f));
 
     // 4.6 输出斜坡开关：max_rate=0 → 直通
-    const PIDConfig c6 = PIDConfig{}.kp(1.0f).max_rate_out(0.0f).limit_out(1e6f);
-    PID p6(c6);
+    const ctl::PIDConfig c6 = ctl::PIDConfig{}.kp(1.0f).max_rate_out(0.0f).limit_out(1e6f);
+    ctl::PID p6(c6);
     CHECK(close(p6.calc(100.0f, 0.0f, 0.01f), 100.0f));
 
     // 4.7 输出斜坡：1000/s × 0.01 = 10/帧
-    const PIDConfig c7 = PIDConfig{}.kp(1.0f).max_rate_out(1000.0f).limit_out(1e6f);
-    PID p7(c7);
+    const ctl::PIDConfig c7 = ctl::PIDConfig{}.kp(1.0f).max_rate_out(1000.0f).limit_out(1e6f);
+    ctl::PID p7(c7);
     CHECK(close(p7.calc(100.0f, 0.0f, 0.01f), 10.0f));
     CHECK(close(p7.calc(100.0f, 0.0f, 0.01f), 20.0f));
 
     // 4.8 reset：积分清零，重新从 0.05 爬
-    PID p8(c3);
+    ctl::PID p8(c3);
     CHECK(close(p8.calc(10.0f, 0.0f, 0.01f), 0.05f));   // 预热两拍：同 4.3 算例 0.05 → 0.15
     CHECK(close(p8.calc(10.0f, 0.0f, 0.01f), 0.15f));
     p8.reset();
@@ -119,7 +119,7 @@ static void fake_set_pwm(uint8_t id, int16_t pwm) { (void)id; g_pwm_out = pwm; +
 
 static void test_wheel() {
     // 轮速环出厂配置（legacy 实测值）
-    const PIDConfig cfg = PIDConfig{}
+    const ctl::PIDConfig cfg = ctl::PIDConfig{}
             .kp(3.0f).ki(1.0f).kd(0.0f)
             .limit_out(3600.0f).limit_i(1200.0f)
             .thresh_i_sep(20.0f).max_rate_out(10000.0f).d_filter_Tf(0.005f);
