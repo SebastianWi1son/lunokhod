@@ -95,9 +95,11 @@ Wheel 直接使用受检 SmoothPlanner Solver 与 PID 的 `solve()`，默认规�
 
 `UpdateReport::speed_reference_` 为 optional，本拍得到有效参考并交给 PID 时有值：普通控制是规划后的速度，急刹是零。得到参考前失败时为空；PID 或后续输出检查失败仍保留本拍参考，不证明执行成功。单位与 Wheel 的速度命令、测量一致，无自动换算；读取前须确认有值。报告布局已增加字段，消费者须重编译。
 
-Wheel 已接入 `ImmediateBrakeRequest`：保持请求期间绕过规划器，以零速度为 PID 目标，将有限结果限制在请求的 effort 上限内，再检查整数转换范围。Wheel 将上一成功制动拍的方向限制反馈给 PID；须由调用方显式配置 `conditional_integration(true)` 才参与条件积分，默认不启用。该反馈有一成功拍延迟，不回算已有过量积分，也不覆盖输出斜坡或硬件限幅。规划制动参考轨迹可独立生成，再通过 `execute_brake()` 联合执行；滑行、停稳判定与实车验收尚未完成。请求 valid、报告 completed 或回调被调用都不能证明轮子已经停止，详见 [Wheel](../../actuator/wheel/README.md)。
+Wheel 已接入 `ImmediateBrakeRequest`：保持请求期间绕过规划器，以零速度为 PID 目标，将有限结果限制在请求的 effort 上限内，再检查整数转换范围。Wheel 将上一成功制动拍的方向限制反馈给 PID；须由调用方显式配置 `conditional_integration(true)` 才参与条件积分，默认不启用。该反馈有一成功拍延迟，不回算已有过量积分，也不覆盖输出斜坡或硬件限幅。规划制动参考轨迹可独立生成，再通过 `execute_brake()` 联合执行；滑行使用独立回调。物理停稳判定由调用方负责，实车尚未验收。请求 valid、报告 completed 或回调被调用都不能证明轮子已经停止，详见 [Wheel](../../actuator/wheel/README.md)。
 
 外部参考使用 `Wheel::track_brake(BrakeReferenceRequest{speed_reference, limit_effort})`，检查通过后由 `update(dt)` 跟随，绕过 SmoothPlanner 并复用制动 effort 上限与方向反馈；普通 Wheel 不新增梯形依赖。参考须有限且与 Wheel 命令和测量同单位，没有自动 rad/s 与 rpm 转换，也不验证轨迹约束。请求先检查 effort 再检查参考，失败保留旧请求；同一模式刷新参考不重置 PID，急刹与外部参考跟随之间显式切换会重置。请求接收本身不写输出，执行失败也不撤销已接受的请求或模式重置；未刷新时保持最后参考，须由调用方按分别返回的报告处理故障，不能把旧参考当作新求值。`stop()` 保留制动但把参考归零，释放制动后恢复普通零目标。`UpdateReport::braking_` 现在覆盖两种主动制动来源，`speed_reference_` 仍记录本拍交给 PID 的有效参考。Wheel 布局有变化，消费者须重编译并核对新增请求状态，完整语义见 [Wheel](../../actuator/wheel/README.md)。
+
+滑行在构造末尾注入可选 `SetCoastFn`，然后调用 `coast()` 接收模式、`update(dt)` 执行；没有回调则明确返回 `CoastRequestStatus::output_unavailable`，不将零 effort 伪装为滑行。平台须实现自由滑行语义，并在后续 effort 输出时恢复驱动。滑行不运行 PID 或读测速；`get_speed()` 与 `effort()` 保留历史值，不是本拍反馈。`release_coast()` 恢复普通零目标，但不立即写硬件；`set_cmd()` 与 `release_brake()` 不解除滑行，有效制动请求可显式切换。报告 `mode_` 区分四种模式，`coast_callback_called_` 与 effort 的 `output_callback_called_` 分开；均不确认硬件动作。`stop()` 在滑行下保持滑行并调用其回调，其他模式保留一次写零行为。Wheel 和报告布局改变，消费者须重编译。
 
 独立规划制动使用 `<actuator/wheel/plan_brake.hpp>`，消费者须提供同一 ctlkit 基线的梯形组件，不要求启用 Wheel：
 

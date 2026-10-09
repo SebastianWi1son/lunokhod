@@ -1,5 +1,7 @@
 #pragma once
 
+#include <actuator/wheel/output_mode.hpp>
+
 #include <pid/solver/contracts/result.hpp>
 #include <signal/shared/error.hpp>
 
@@ -22,6 +24,7 @@ enum class UpdateStatus {
 
 struct UpdateReport {
     UpdateStatus status_ = UpdateStatus::not_updated;
+    OutputMode mode_ = OutputMode::speed_control;
 
     // Selects a held active-brake branch; this is not a stopping observation.
     bool braking_ = false;
@@ -41,6 +44,8 @@ struct UpdateReport {
 
     // Callback invocation does not acknowledge physical actuation.
     bool output_callback_called_ = false;
+    // Separate from effort output; neither callback acknowledges hardware.
+    bool coast_callback_called_ = false;
 };
 
 }  // namespace lunokhod::wheel

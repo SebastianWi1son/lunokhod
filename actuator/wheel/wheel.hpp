@@ -13,6 +13,7 @@ namespace lunokhod::wheel {
 
 using MeasureSpeedFn = float (*)(uint8_t motor_id, float dt);
 using SetEffortFn    = void (*)(uint8_t motor_id, int16_t effort);   // Effort range is defined by ctl::pid::Config.
+using SetCoastFn     = void (*)(uint8_t motor_id);
 
 // 规划器配置（SmoothPlanner 的参数聚合成块，默认 = legacy 实测值）
 struct SmoothPlannerConfig {
@@ -26,14 +27,18 @@ public:
         const SmoothPlannerConfig &sp_cfg,
         const ctl::pid::Config &pid,
         MeasureSpeedFn measure_speed,
-        SetEffortFn    set_effort);
+        SetEffortFn    set_effort,
+        SetCoastFn     set_coast = nullptr);
 
     void set_cmd(float speed_cmd);
     BrakeRequestStatus brake(const ImmediateBrakeRequest& request);
     BrakeRequestStatus track_brake(const BrakeReferenceRequest& request);
     void release_brake();
     bool has_brake_request() const;
-    // Failures do not invoke SetEffortFn or commit controller history.
+    CoastRequestStatus coast();
+    void release_coast();
+    OutputMode mode() const;
+    // Failures do not invoke output callbacks or commit controller history.
     UpdateReport update(float dt);
     void stop();
 
@@ -50,8 +55,9 @@ private:
     BrakeRequestStatus hold_brake(const BrakeReferenceRequest& request,
                                  bool immediate);
 
-    // Empty means normal speed control; otherwise a brake request is held.
+    // A held brake and coasting are mutually exclusive.
     std::optional<HeldBrakeRequest> brake_request_;
+    bool coasting_ = false;
     // Direction feedback from the last successful brake tick.
     bool brake_limit_pos_ = false;
     bool brake_limit_neg_ = false;
@@ -66,6 +72,7 @@ private:
     // --- Injective Func ---
     MeasureSpeedFn measure_speed_;
     SetEffortFn    set_effort_;
+    SetCoastFn     set_coast_;
 };
 
 }  // namespace lunokhod::wheel

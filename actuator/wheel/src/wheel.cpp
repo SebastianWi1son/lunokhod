@@ -11,16 +11,17 @@ Wheel::Wheel(uint8_t motor_id,
     const SmoothPlannerConfig &sp_cfg,
     const ctl::pid::Config &pid,
     MeasureSpeedFn measure_speed,
-    SetEffortFn    set_effort)
+    SetEffortFn    set_effort,
+    SetCoastFn     set_coast)
 
     : motor_id_(motor_id), speed_cmd_(0.0f), speed_cur_(0.0f), effort_(0),
       planner_(sp_cfg.max_rate_, sp_cfg.Tf_), pid_(pid),
-      measure_speed_(measure_speed), set_effort_(set_effort) {}
+      measure_speed_(measure_speed), set_effort_(set_effort), set_coast_(set_coast) {}
 
 
 void Wheel::set_cmd(float speed_cmd) {
-    // Speed commands cannot implicitly release a held brake request.
-    if (brake_request_) {
+    // Speed commands cannot implicitly release a held brake or coast mode.
+    if (brake_request_ || coasting_) {
         return;
     }
 
@@ -63,6 +64,7 @@ BrakeRequestStatus Wheel::hold_brake(const BrakeReferenceRequest& request,
     brake_request_ = HeldBrakeRequest{
         request.speed_reference_, request.limit_effort_, immediate
     };
+    coasting_ = false;
     return BrakeRequestStatus::valid;
 }
 
@@ -85,13 +87,58 @@ bool Wheel::has_brake_request() const {
     return brake_request_.has_value();
 }
 
+CoastRequestStatus Wheel::coast() {
+    if (!set_coast_) {
+        return CoastRequestStatus::output_unavailable;
+    }
+    if (!coasting_) {
+        brake_request_.reset();
+        brake_limit_pos_ = false;
+        brake_limit_neg_ = false;
+        speed_cmd_ = 0.0f;
+        planner_.reset();
+        pid_.reset();
+        coasting_ = true;
+    }
+    return CoastRequestStatus::accepted;
+}
+
+void Wheel::release_coast() {
+    if (!coasting_) {
+        return;
+    }
+    coasting_ = false;
+    speed_cmd_ = 0.0f;
+    planner_.reset();
+    pid_.reset();
+}
+
+OutputMode Wheel::mode() const {
+    if (coasting_) {
+        return OutputMode::coast;
+    }
+    if (!brake_request_) {
+        return OutputMode::speed_control;
+    }
+    return brake_request_->immediate_
+        ? OutputMode::immediate_brake : OutputMode::brake_reference;
+}
+
 UpdateReport Wheel::update(float dt) {
     UpdateReport report;
+    report.mode_ = mode();
     report.braking_ = brake_request_.has_value();
 
     // Reject periods that PID would replace, keeping one dt for the whole tick.
     if (!std::isfinite(dt) || dt < 1e-9f || dt > 0.5f) {
         report.status_ = UpdateStatus::invalid_dt;
+        return report;
+    }
+    if (coasting_) {
+        // Coasting does not depend on a speed measurement or PID result.
+        set_coast_(motor_id_);
+        report.coast_callback_called_ = true;
+        report.status_ = UpdateStatus::completed;
         return report;
     }
     if (!measure_speed_) {
@@ -198,6 +245,11 @@ void Wheel::stop() {
     speed_cmd_ = 0.0f;
     pid_.reset();
     planner_.reset();
+    if (coasting_) {
+        // Keep the explicit output mode; zero effort is not a coast command.
+        set_coast_(motor_id_);
+        return;
+    }
     effort_ = static_cast<int16_t>(0);
     if (set_effort_) { set_effort_(motor_id_, effort_); }
 }

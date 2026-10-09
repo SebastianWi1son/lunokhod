@@ -38,6 +38,7 @@ target_compile_options(odometry_demo PRIVATE -Wall -Wextra -Werror)
 
 if(LUNOKHOD_BUILD_WHEEL)
     lunokhod_test(test_wheel actuator/wheel/test_wheel.cpp lunokhod::wheel wheel)
+    lunokhod_test(test_coast actuator/wheel/test_coast.cpp lunokhod::wheel wheel)
     lunokhod_test(example_wheel ../examples/actuator/wheel/example_wheel.cpp lunokhod::wheel wheel)
 endif()
 if(LUNOKHOD_BUILD_TWIST_ACC_LIMITER)
