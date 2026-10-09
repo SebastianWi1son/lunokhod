@@ -43,6 +43,7 @@ void held_coast_and_release() {
     CHECK(report.status_ == UpdateStatus::completed && report.mode_ == OutputMode::coast);
     CHECK(report.coast_callback_called_ && !report.output_callback_called_);
     CHECK(!report.braking_ && !report.pid_status_ && !report.speed_reference_);
+    CHECK(!report.measured_speed_);
     CHECK(report.pid_error_ == ctl::pid::Error::none);
     CHECK(reads == before_reads && writes == before_writes && coasts == before_coasts + 1);
     CHECK(last_id == 42 && wheel.effort() == 7 && wheel.get_speed() == 0.0f);
@@ -63,6 +64,7 @@ void held_coast_and_release() {
     measured = 0.0f;
     const auto released = wheel.update(.01f);
     CHECK(released.status_ == UpdateStatus::completed && released.speed_reference_ == 0.0f);
+    CHECK(released.measured_speed_ == 0.0f);
     CHECK(released.output_callback_called_ && !released.coast_callback_called_ && output == 0);
     wheel.set_cmd(3.0f);
     wheel.release_coast();

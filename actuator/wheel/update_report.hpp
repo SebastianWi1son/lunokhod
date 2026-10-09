@@ -29,6 +29,9 @@ struct UpdateReport {
     // Selects a held active-brake branch; this is not a stopping observation.
     bool braking_ = false;
 
+    // Raw value read in this tick, including rejected NaN/Inf; absent if not read.
+    std::optional<float> measured_speed_;
+
     ctl::signal::SignalError planning_error_ =
         ctl::signal::SignalError::none;
     ctl::pid::Error pid_error_ = ctl::pid::Error::none;

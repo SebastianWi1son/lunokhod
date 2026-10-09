@@ -15,6 +15,8 @@ endforeach()
 lunokhod_test(test_public_contracts test_public_contracts.cpp lunokhod::core core)
 lunokhod_test(test_brake_request actuator/wheel/test_brake_request.cpp
               lunokhod::core "wheel;contracts")
+lunokhod_test(test_standstill actuator/wheel/test_standstill.cpp
+              lunokhod::core "wheel;observation")
 # Independent brake planning is optional; component-only Wheel hosts need no trapezoid.
 if(TARGET ctlkit::trapezoid)
     lunokhod_test(test_brake_plan actuator/wheel/test_brake_plan.cpp

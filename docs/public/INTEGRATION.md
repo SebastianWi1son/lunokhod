@@ -121,6 +121,8 @@ target_link_libraries(fw PRIVATE lunokhod::core ctlkit::trapezoid)
 
 联合执行包含 `<actuator/wheel/execute_brake.hpp>`，链接 `lunokhod::wheel ctlkit::trapezoid`，调用 `execute_brake(playback, wheel, dt, wheel_speed_per_rad_s)`。比例有限正值，rad/s 使用 `1`，rpm 使用 `60/(2π)`；不自动判断单位或符号。该入口重新检查存储请求，试算下一参考，换算并交给 Wheel 跟随，只有 Wheel 本拍成功时提交播放时间。报告分层保留请求、参考与执行事实，不保证硬件确认；失败不提交播放进度，但已接收的 Wheel 参考和模式重置不回滚。不要同拍另调 `advance()`/`update()`，也不要在失败后无条件执行已保持的参考。轨迹结束继续零参考制动，不自动释放；切换急刹/滑行时停止调用联合执行，否则下一调用显式切回参考跟随。具体语义见 [Wheel](../../actuator/wheel/README.md)。
 
+停稳条件观察包含 `<actuator/wheel/observe_standstill.hpp>`，只需 core。构造 `StandstillMonitor({speed_tolerance, minimum_duration})`，显式提供同单位的速度容差和秒制持续时间，不采用库内安全阈值；每次用新鲜样本和距上次观察的 dt 调用 `observe()`。第一笔带内样本建立起点，后续连续带内样本间的 dt 记到要求时长；缺测、脏数据、非法时间或带外样本会中断观察。`duration_condition_met_` 只表示配置条件达到，不保证物理停稳，不自动释放制动。Wheel 的 `UpdateReport::measured_speed_` 有值说明本拍读取过原始测量（含被拒绝的 NaN/Inf）；没有读取时为空，滑行也为空。平台仍须保证测量新鲜，不能用缓存 `get_speed()` 填补缺测，详见 [Wheel](../../actuator/wheel/README.md)。
+
 ## 2.x 迁移
 
 本次重组改变 include 路径、模型 namespace 和构建目标；不提供旧路径或旧名称兼容转发。下游应固定旧 SHA，或一起更新到新接口，不能混用两套搜索路径。

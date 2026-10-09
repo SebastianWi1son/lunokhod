@@ -65,6 +65,8 @@ Wheel 提供 `brake(ImmediateBrakeRequest)`、`track_brake(BrakeReferenceRequest
 
 `speed_reference_` 是本拍交给 PID 的有效速度参考，单位沿用 Wheel 的速度命令和测量，不自动转换。普通模式报告 SmoothPlanner 的输出，急刹报告有值的零，外部参考跟随报告持有的参考；周期、回调、测量或规划检查提前失败时为空，不沿用上拍参考。PID 或后续输出检查失败时仍保留本拍试算参考，不表示算法历史已提交或硬件已执行；它不是原始速度命令、实测转速或 effort。`UpdateReport` 布局有新增字段，消费者须重编译。
 
+`measured_speed_` 则是本拍测速回调返回的原值，与参考分开；只要确实读取就有值，包括导致拒绝的 NaN/Inf。未读测速（周期/回调提前失败或滑行）时为空，不使用缓存速度冒充本拍测量。回调被调用不证明其硬件数据新鲜或可信，平台仍须管理时间戳与测量来源。报告布局变化须重编译。
+
 ## 独立滑行模式
 
 构造末尾可选传入 `SetCoastFn = void (*)(uint8_t motor_id)`，原五参数调用仍有效。该回调由平台实现驱动器的自由滑行/高阻/释放转矩操作；不能仅因为 effort 是零就宣称滑行，具体电路行为须实测确认。退出滑行后的 effort 回调须由平台恢复相应驱动模式，库没有隐藏的硬件使能步骤。
@@ -84,5 +86,13 @@ Wheel 提供 `brake(ImmediateBrakeRequest)`、`track_brake(BrakeReferenceRequest
 `BrakeExecutionReport` 保留请求检查、试算参考、跟随接收和 Wheel 报告；未执行的请求/跟随/Wheel 阶段 optional 为空。只有外层 `completed` 才提交播放时间并且已调用输出回调，不代表物理制动成功；试算的 `profile_finished_` 也不能单独当作进度已提交。Wheel 失败保留旧播放进度，但已经接收的新参考与模式重置不回滚，读取到的测量也原样保留。不要在联合执行失败后无条件另调 `update()`，否则可能执行已接收的新参考；调用方明确处理错误并决定重试、急刹或其他动作。
 
 每次调用均显式选择参考跟随模式，急刹或滑行切换后调用方须停止这条执行链，否则下一次联合执行会重新选择参考跟随。轨迹末尾仍以零参考运行 PID 并保持 effort 上限，不自动释放。失败拍不累计参考时间，因而可能延长现实停止时间；这里没有墙上时钟追赶或硬件停稳保证。
+
+## 停稳条件观察
+
+`observe_standstill.hpp` 提供独立的 `StandstillMonitor`，`standstill_report.hpp` 定义配置和报告；只需 core，不引入 ctlkit、Wheel 或输出操作。配置 `speed_tolerance_`（与测量同单位）和 `minimum_duration_`（秒）由调用方提供，均须有限且非负。默认零配置只表示单次速度精确为零的条件，不是推荐实车阈值。
+
+`observe(optional_speed, dt)` 接收新鲜测量及距上次观察的有限正时间间隔。速度幅值不大于阈值时符合速度带条件；第一笔样本只建立起点，不计入此前未观察的时间，后续连续带内样本之间的 dt 累加到 `credited_duration_`，最多记到要求时长。零要求时长允许第一笔带内样本达标。带外样本、缺测、非有限测量、非法配置/时间或不可表示的累计时间均清除该段记录；未测量不能沿用先前达标事实。缺测/脏测量不静默转成合法零速，报告原样保留输入。`reset()` 只清除观察历史。
+
+报告 `observed` 表示完成一次条件检查，不代表已经停稳；分别读取 `speed_condition_met_` 与 `duration_condition_met_`。这些条件仅描述收到的样本和调用方提供的时间，不证明采样间隙静止、测量可信或车辆安全，也不自动释放制动、切换滑行或报警。直接传入 `update_report.measured_speed_` 可以避免将缓存 getter 当作本拍测量；滑行下报告缺测，应另外提供平台的新鲜测量。故障拍虽可能读到有限速度，也不表示输出成功，调用方仍须同时处理执行报告。
 
 接入见[集成指南](../../docs/public/INTEGRATION.md)。根工程开发构建后，独立验证使用 `ctest --test-dir build -L wheel --output-on-failure`。

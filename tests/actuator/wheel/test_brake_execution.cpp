@@ -46,6 +46,7 @@ void anchors_and_progress() {
     CHECK(r.tracking_status_ == BrakeRequestStatus::valid);
     CHECK(r.reference_.reference_ && near(r.reference_.reference_->value_, 3.875f));
     CHECK(r.wheel_report_ && r.wheel_report_->speed_reference_ == 3.875f);
+    CHECK(r.wheel_report_->measured_speed_ == 4.0f);
     CHECK(output == -12 && writes == before + 1);
 
     measured = nan;
@@ -53,6 +54,7 @@ void anchors_and_progress() {
     CHECK(r.status_ == BrakeExecutionStatus::wheel_failed && playback.elapsed() == .25f);
     CHECK(r.wheel_report_ && r.wheel_report_->status_ == UpdateStatus::measurement_non_finite);
     CHECK(!r.wheel_report_->output_callback_called_ && !r.wheel_report_->speed_reference_);
+    CHECK(r.wheel_report_->measured_speed_ && std::isnan(*r.wheel_report_->measured_speed_));
     CHECK(wheel.has_brake_request() && std::isnan(wheel.get_speed()));
     CHECK(writes == before + 1 && wheel.effort() == -12);
     // Acceptance is not rolled back: direct update follows the newly held 3.5.
@@ -107,6 +109,7 @@ void rejected_inputs_and_conversion() {
     auto r = execute_brake(playback, wheel, .6f, 1.0f);
     CHECK(r.status_ == BrakeExecutionStatus::wheel_failed && r.wheel_report_);
     CHECK(r.wheel_report_->status_ == UpdateStatus::invalid_dt);
+    CHECK(!r.wheel_report_->measured_speed_);
     CHECK(playback.elapsed() == 0.0f && writes == before && reads == before_reads);
     CHECK(wheel.has_brake_request());
 
@@ -152,10 +155,12 @@ void missing_callbacks_and_pid_failure() {
     const auto missing = execute_brake(playback, no_measure, .25f, 1.0f);
     CHECK(missing.status_ == BrakeExecutionStatus::wheel_failed);
     CHECK(missing.wheel_report_->status_ == UpdateStatus::measurement_unavailable);
+    CHECK(!missing.wheel_report_->measured_speed_);
     Wheel no_output(0, {}, ctl::pid::Config{}, measure, nullptr);
     const auto absent = execute_brake(playback, no_output, .25f, 1.0f);
     CHECK(absent.status_ == BrakeExecutionStatus::wheel_failed);
     CHECK(absent.wheel_report_->status_ == UpdateStatus::output_unavailable);
+    CHECK(!absent.wheel_report_->measured_speed_);
     Wheel overflow(0, {}, ctl::pid::Config{}.kp(std::numeric_limits<float>::max())
                       .out_range(ctl::pid::LimitMode::unlimited), measure, set);
     measured = -4.0f;
@@ -163,6 +168,7 @@ void missing_callbacks_and_pid_failure() {
     CHECK(failed.status_ == BrakeExecutionStatus::wheel_failed);
     CHECK(failed.wheel_report_->status_ == UpdateStatus::pid_failed);
     CHECK(failed.wheel_report_->speed_reference_ == 3.875f);
+    CHECK(failed.wheel_report_->measured_speed_ == -4.0f);
     CHECK(!failed.wheel_report_->pid_status_ && !failed.wheel_report_->output_callback_called_);
     CHECK(writes == before && playback.elapsed() == 0.0f);
     measured = 4.0f;

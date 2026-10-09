@@ -151,6 +151,7 @@ UpdateReport Wheel::update(float dt) {
     }
 
     speed_cur_ = measure_speed_(motor_id_, dt);
+    report.measured_speed_ = speed_cur_;
     if (!std::isfinite(speed_cur_)) {
         report.status_ = UpdateStatus::measurement_non_finite;
         return report;
