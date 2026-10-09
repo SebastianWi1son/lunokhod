@@ -25,11 +25,16 @@ jobs:
         config: [Debug, Release]
     steps:
       - uses: actions/checkout@v4
-      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.config }} -DCMAKE_CXX_EXTENSIONS=OFF "-DCMAKE_CXX_FLAGS=-fno-exceptions -fno-rtti"
+      - run: |
+          ctlkit_args=()
+          if [[ -n "${LUNOKHOD_CTLKIT_SOURCE:-}" ]]; then
+            ctlkit_args=(-DFETCHCONTENT_SOURCE_DIR_CTLKIT="$LUNOKHOD_CTLKIT_SOURCE")
+          fi
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=${{ matrix.config }} -DCMAKE_CXX_EXTENSIONS=OFF "-DCMAKE_CXX_FLAGS=-fno-exceptions -fno-rtti" "${ctlkit_args[@]}"
       - run: cmake --build build -j"$(nproc)"
       - run: |
           got=$(ctest --test-dir build -N | grep -cE '^ *Test +#')
-          test "$got" -eq 20
+          test "$got" -eq 26
           ctest --test-dir build --output-on-failure
 
   standalone:
@@ -44,6 +49,10 @@ jobs:
       - name: Configure selected tools
         run: |
           extra=()
+          ctlkit_args=()
+          if [[ -n "${LUNOKHOD_CTLKIT_SOURCE:-}" ]]; then
+            ctlkit_args=(-DFETCHCONTENT_SOURCE_DIR_CTLKIT="$LUNOKHOD_CTLKIT_SOURCE")
+          fi
           case "${{ matrix.profile }}" in
             core) ;;
             wheel) extra=(-DLUNOKHOD_BUILD_WHEEL=ON) ;;
@@ -52,14 +61,15 @@ jobs:
           esac
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DLUNOKHOD_DEV_BUILD=ON \
             -DLUNOKHOD_BUILD_WHEEL=OFF -DLUNOKHOD_BUILD_TWIST_ACC_LIMITER=OFF \
-            -DLUNOKHOD_BUILD_CHASSIS_LOOP=OFF "${extra[@]}"
+            -DLUNOKHOD_BUILD_CHASSIS_LOOP=OFF "${extra[@]}" "${ctlkit_args[@]}"
       - run: cmake --build build -j"$(nproc)"
       - name: Check registration and run tests
         run: |
           case "${{ matrix.profile }}" in
-            core) want=15 ;;
-            wheel|limiter) want=17 ;;
-            chassis_loop) want=20 ;;
+            core) want=16 ;;
+            wheel) want=23 ;;
+            limiter) want=18 ;;
+            chassis_loop) want=26 ;;
           esac
           got=$(ctest --test-dir build -N | grep -cE '^ *Test +#')
           test "$got" -eq "$want"
@@ -71,10 +81,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: [core, wheel, limiter, chassis_loop]
+        profile: [core, wheel, wheel_brake, limiter, chassis_loop]
     steps:
       - uses: actions/checkout@v4
-      - run: cmake -S tests/consumer -B build-consumer -DLUNOKHOD_ROOT="$GITHUB_WORKSPACE" -DCONSUMER_PROFILE=${{ matrix.profile }}
+      - run: |
+          ctlkit_args=()
+          if [[ -n "${LUNOKHOD_CTLKIT_SOURCE:-}" ]]; then
+            ctlkit_args=(-DFETCHCONTENT_SOURCE_DIR_CTLKIT="$LUNOKHOD_CTLKIT_SOURCE")
+          fi
+          cmake -S tests/consumer -B build-consumer -DLUNOKHOD_ROOT="$GITHUB_WORKSPACE" -DCONSUMER_PROFILE=${{ matrix.profile }} "${ctlkit_args[@]}"
       - run: cmake --build build-consumer -j"$(nproc)"
       - run: |
           build-consumer/consumer_math
@@ -83,14 +98,23 @@ jobs:
             \( -name 'test_*' -o -name 'example_*' -o -name 'odometry_demo' \))
           test -z "$leaked"
           unrelated=$(find build-consumer -type f -name 'libctl_trapezoid.a')
-          test -z "$unrelated"
+          if [[ "${{ matrix.profile }}" == wheel_brake ]]; then
+            test -n "$unrelated"
+          else
+            test -z "$unrelated"
+          fi
 
   headers:
     name: Standalone headers and one-way dependencies
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: python3 scripts/check_headers.py
+      - run: |
+          ctlkit_args=()
+          if [[ -n "${LUNOKHOD_CTLKIT_SOURCE:-}" ]]; then
+            ctlkit_args=(--ctlkit-source "$LUNOKHOD_CTLKIT_SOURCE")
+          fi
+          python3 scripts/check_headers.py "${ctlkit_args[@]}"
       - run: python3 scripts/check_minimal_consumption.py
 
   golden-reproducible:

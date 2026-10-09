@@ -13,6 +13,8 @@ float measure_speed(uint8_t motor_id, float dt);
 void set_effort(uint8_t motor_id, int16_t effort);
 ```
 
+Wheel、Playback 和观察器由调用方串行访问；回调须同步返回，不重入这些对象或并发切换其模式。库不提供锁、硬件确认或异常恢复协议。
+
 `Wheel::update(dt)` 返回 `UpdateReport`。普通模式每拍按测量、受检规划、受检 PID、输出回调的顺序执行；急刹模式绕过规划器，直接以零速度为 PID 目标，外部参考跟随同样绕过规划器，以已接受的参考为 PID 目标。构造时传入 `ctl::pid::Config`，Wheel 自己的规划配置仍是 `lunokhod::wheel::SmoothPlannerConfig`。输出须有限且落在 `int16_t` 可表示范围后才收窄；普通模式的越界输出被拒绝，不静默限幅。整数转换向零截断，小于 1 的 effort 幅值可能写为零。
 
 本轮迁移更新上游头路径、实际类型和限幅设置器；正值 `limit_out(m)` / `limit_i(m)` 改为 `out_range(m)` / `i_range(m)`。旧零/负值关闭限幅须显式使用 `ctl::pid::LimitMode::unlimited`，新版数字零表示钳死到零。规划器默认参数、正常输入回归与控制顺序保持；错误输入行为以固定上游契约为准。
@@ -25,7 +27,7 @@ Wheel 直接消费上游 `solve()` 结果并返回本拍错误。`dt` 必须有�
 
 effort 限制须有限、严格为正且不超过 `32767`，这是当前 `int16_t` 输出的对称表示范围，不是硬件能力判断。规划请求还要求减速度、jerk 上限有限且严格为正；多项错误按 effort、减速度、jerk 顺序返回第一项，不修改或限幅请求。`valid` 仅说明这些参数通过检查，既不保证规划数值可计算，也不保证硬件可实现；默认零值请求不能通过。
 
-Wheel 提供 `brake(ImmediateBrakeRequest)`、`track_brake(BrakeReferenceRequest)`、`has_brake_request()` 与 `release_brake()`。有效请求首次进入，或急刹与外部参考跟随之间显式切换时，清除旧速度命令并重置规划器/PID；同一模式重复有效请求更新参数而不重置控制历史，无效请求不改变现有命令或请求。保持请求期间的 `set_cmd()` 被丢弃；释放时恢复零速度目标，运动需要新的速度命令。查询只表示请求存在，不表示车轮已经停止；请求接收和释放本身不写硬件输出，释放也不代表滑行。`stop()` 仍一次写出零并重置控制历史，不解除已保持的请求，同时把持有的参考归零以免恢复旧非零参考；下一拍 PID 仍可能产生非零 effort。
+Wheel 提供 `brake(ImmediateBrakeRequest)`、`track_brake(BrakeReferenceRequest)`、`has_brake_request()` 与 `release_brake()`。有效请求首次进入，或急刹与外部参考跟随之间显式切换时，清除旧速度命令并重置规划器/PID；同一模式重复有效请求更新参数而不重置控制历史，无效请求不改变现有命令或请求。保持请求期间的 `set_cmd()` 被丢弃；释放时恢复零速度目标，运动需要新的速度命令。查询只表示请求存在，不表示车轮已经停止；请求接收和释放本身不写硬件输出，释放也不代表滑行。非滑行模式下 `stop()` 仍一次写出零并重置控制历史，不解除已保持的请求，同时把持有的参考归零以免恢复旧非零参考；下一拍 PID 仍可能产生非零 effort。滑行模式的 stop 行为见下述独立滑行说明。
 
 `BrakeReferenceRequest::speed_reference_` 要求有限，允许正数、负数和零，非有限值上报 `speed_reference_non_finite`；先检查 effort，再检查参考。单位必须与 Wheel 命令和测量一致，没有自动 rad/s 或 rpm 转换。`track_brake()` 只接受并保持参考与 effort 上限，随后由 `update()` 跟随；未刷新时保持最后接受的参考。Wheel 不验证参考轨迹的零速目标、减速度或 jerk，有限参考也可能要求加速；请求有效不证明物理减速。该入口复用已有 PID、制动限幅和方向反馈，不引入梯形依赖，也不持有或推进 Playback。
 
@@ -96,3 +98,25 @@ Wheel 提供 `brake(ImmediateBrakeRequest)`、`track_brake(BrakeReferenceRequest
 报告 `observed` 表示完成一次条件检查，不代表已经停稳；分别读取 `speed_condition_met_` 与 `duration_condition_met_`。这些条件仅描述收到的样本和调用方提供的时间，不证明采样间隙静止、测量可信或车辆安全，也不自动释放制动、切换滑行或报警。直接传入 `update_report.measured_speed_` 可以避免将缓存 getter 当作本拍测量；滑行下报告缺测，应另外提供平台的新鲜测量。故障拍虽可能读到有限速度，也不表示输出成功，调用方仍须同时处理执行报告。
 
 接入见[集成指南](../../docs/public/INTEGRATION.md)。根工程开发构建后，独立验证使用 `ctest --test-dir build -L wheel --output-on-failure`。
+
+## 消费与实车验收
+
+三种停止意图对应不同入口，不使用零 effort 混合表达：急刹为 `brake({limit_effort})` 后逐拍 `update()`；规划减速为审阅 `plan_brake()` 结果、`BrakePlayback::start()` 后逐拍 `execute_brake()`；滑行为提供平台回调后 `coast()`、逐拍 `update()`。急刹由 effort 上限表达输出约束，规划减速额外使用减速度/jerk 限制；它们都不保证物理最短停止时间、无打滑或稳定性。调用方处理报告并决定模式切换、解除和故障响应，库没有自动优先级。
+
+仓内 `tests/consumer/wheel.cpp` 验证普通 Wheel 的三种非梯形入口，`wheel_brake.cpp` 验证规划执行、参考已结束但测量仍在运动、滑行及停稳条件观察；它们是宿主消费测试，不是真实电机模型。完整本地验证可以使用同一固定 ctlkit 的外部源码：
+
+```bash
+python3 scripts/ci_local.py --ctlkit-source /absolute/path/to/ctlkit
+```
+
+这是显式离线覆盖，不切换该目录版本，不证明默认远端可下载。普通 Wheel 消费不编译 `ctlkit::trapezoid`；规划执行消费者额外链接它，消费构建不生成库内开发工具。
+
+上车前由调用方核验并记录：
+
+- 速度单位、轮向/effort 符号、编码器新鲜度、实际采样 dt，以及规划初始速度/加速度的来源；不能无依据将初始加速度设零。
+- 驱动器是否能接受反向 effort 主动制动，零输出与自由滑行的电路区别，以及退出滑行后的重新使能；检查电流与回生限制。
+- 正反转下的急刹、规划减速和滑行，低速整数截断、软件/硬件饱和、PID 积分与输出斜坡、轨迹穿零问题；记录实际速度、电流和停止时间，不只观察目标值。
+- 模式切换和解除不会恢复旧命令，停止执行联合规划后不会被旧 Playback 意外重新选回；参数/测量错误、回调缺失和超周期的宿主故障响应。
+- 四轮停止动作的时间协调、底盘偏移/偏航、附着与载荷差异；单轮轨迹不证明整车运动稳定，未改造的 chassis_loop 也不会自动传播这些报告。
+
+已完成的是 Wheel 软件能力与消费验证；实际滑行/主动制动效果、停稳阈值和整车一致性仍需下游实测。没有驱动器确认通道时，回调调用只能作为发出动作的事实。

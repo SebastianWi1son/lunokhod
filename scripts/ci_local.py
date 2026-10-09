@@ -6,6 +6,7 @@ ci_local.py — 在本地把 GitHub Actions 的 job 逐条跑一遍（推之前�
     scripts/ci_local.py                  # 跑全部 job（用【工作区当前状态】）
     scripts/ci_local.py --clean          # 用 git HEAD 全新建 clone（查"有东西没提交"）
     scripts/ci_local.py --job aggregate  # 只跑一个 job
+    scripts/ci_local.py --ctlkit-source /path/to/ctlkit  # 验证外部离线依赖
     scripts/ci_local.py --list           # 列出有哪些 job
     scripts/ci_local.py -v               # 失败时打印完整输出
 
@@ -147,7 +148,16 @@ def main():
                     help="用 git HEAD 全新建 clone（查「有东西忘了提交」）")
     ap.add_argument("--list", action="store_true", help="列出所有 job")
     ap.add_argument("-v", "--verbose", action="store_true", help="失败时打印完整输出")
+    ap.add_argument("--ctlkit-source", type=pathlib.Path,
+                    help="Use an external ctlkit checkout for local CI")
     args = ap.parse_args()
+
+    if args.ctlkit_source:
+        source = args.ctlkit_source.resolve()
+        if not source.is_dir():
+            ap.error("--ctlkit-source must point to an existing directory")
+        os.environ["LUNOKHOD_CTLKIT_SOURCE"] = str(source)
+        print(f"External ctlkit override: {source} (contents are not version-switched)")
 
     wf = load_workflow()
     jobs = wf["jobs"]

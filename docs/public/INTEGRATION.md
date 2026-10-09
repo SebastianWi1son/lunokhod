@@ -177,4 +177,6 @@ Diff、Mecanum、Ackermann 与 Swerve independent_modules 的 `solver.hpp` 改�
 | `families/axle_steered/contracts/request.hpp` | `families/axle_steered/shared/request.hpp` |
 | `families/swerve/contracts/feedback.hpp` | `families/swerve/shared/feedback.hpp` |
 
-消费模式测试覆盖纯数学入口、KinematicsSolver + ControllerCore、单轮控制、限制器和完整旧循环，并检查无关目标与开发产物未泄漏。它不代替真实固件或硬件验收。
+消费模式测试覆盖纯数学入口、KinematicsSolver + ControllerCore、单轮控制、可选规划制动、限制器和完整旧循环，并检查无关目标与开发产物未泄漏。普通 Wheel 仍不编译梯形组件；只有 `wheel_brake` 消费组合额外链接它。它不代替真实固件或硬件验收。
+
+当前外部固定提交可用本地源码验证整个 CI：`python3 scripts/ci_local.py --ctlkit-source /absolute/path/to/ctlkit`。该选项只指定依赖内容，不自动切换版本，不把上游未发布提交变成远端可获取；不带选项时仍验证默认 FetchContent。Wheel 上车前的速度/effort 符号、驱动器制动与滑行、电流/回生、模式切换及整车协调验收清单见 [Wheel](../../actuator/wheel/README.md)。
