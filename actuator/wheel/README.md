@@ -29,7 +29,7 @@ Wheel 提供 `brake(ImmediateBrakeRequest)`、`track_brake(BrakeReferenceRequest
 
 `BrakeReferenceRequest::speed_reference_` 要求有限，允许正数、负数和零，非有限值上报 `speed_reference_non_finite`；先检查 effort，再检查参考。单位必须与 Wheel 命令和测量一致，没有自动 rad/s 或 rpm 转换。`track_brake()` 只接受并保持参考与 effort 上限，随后由 `update()` 跟随；未刷新时保持最后接受的参考。Wheel 不验证参考轨迹的零速目标、减速度或 jerk，有限参考也可能要求加速；请求有效不证明物理减速。该入口复用已有 PID、制动限幅和方向反馈，不引入梯形依赖，也不持有或推进 Playback。
 
-持有急刹请求时，`update()` 使用零速度目标，外部参考跟随使用持有的参考；两者均将有限的 PID 结果限制在请求的 `±limit_effort_` 内，再检查整数表示范围。Wheel 将上一成功制动拍到达上限的方向送入 PID 的 `Ports::limit_pos_` / `limit_neg_`；调用方须显式启用 `Config::conditional_integration(true)` 才会阻止继续向受限方向积累积分。默认关闭时保留原积分行为，不自动改写用户配置。PID 自身的输出斜坡仍有效；不保证每拍 effort 都与转速反向，也不保证物理瞬时停止。Wheel 尚不直接执行 `PlannedBrakeRequest`，Playback 与 Wheel 的联合执行编排、滑行和停稳判定仍未完成；库内测试不替代实车验收。参数检查可以在不开启 `LUNOKHOD_BUILD_WHEEL` 时独立消费和测试。
+持有急刹请求时，`update()` 使用零速度目标，外部参考跟随使用持有的参考；两者均将有限的 PID 结果限制在请求的 `±limit_effort_` 内，再检查整数表示范围。Wheel 将上一成功制动拍到达上限的方向送入 PID 的 `Ports::limit_pos_` / `limit_neg_`；调用方须显式启用 `Config::conditional_integration(true)` 才会阻止继续向受限方向积累积分。默认关闭时保留原积分行为，不自动改写用户配置。PID 自身的输出斜坡仍有效；不保证每拍 effort 都与转速反向，也不保证物理瞬时停止。Wheel 不直接持有 `PlannedBrakeRequest`，规划执行通过下述 `execute_brake()` 编排；滑行和停稳判定仍未完成，库内测试不替代实车验收。参数检查可以在不开启 `LUNOKHOD_BUILD_WHEEL` 时独立消费和测试。
 
 方向反馈只描述软件制动上限，不是车轮方向或驱动器测量，且在整数转换前产生。恰好到达边界也会提供反馈，但不一定触发 `brake_effort_limited_`。反馈只在成功拍提交，错误拍和无效请求保留原反馈；首次进入、模式切换、上限改变、释放或 `stop()` 时清除，同一模式、同一上限的参考刷新不清除。上限改变仅清除旧方向事实，不额外重置 PID 历史。
 
@@ -61,8 +61,18 @@ Wheel 提供 `brake(ImmediateBrakeRequest)`、`track_brake(BrakeReferenceRequest
 
 算法以副本试算，成功且输出可表示时才提交规划/PID 历史。失败不更新控制历史或 effort，不调用输出回调，也不自动清零、滑行或断电；硬件可能继续保持上一条输出，由调用方处理报告并决定故障响应。读取到的测量仍原样保留，包含非有限值。`effort()` 不是实测执行器输出。旧的普通调用可以忽略返回值继续编译，但会丢失这些事实；现有 chassis_loop 尚未传播报告。
 
-请求接收与执行是两次独立调用；`update()` 失败不会撤销此前已接受的请求，也不撤销进入或切换模式时的重置。外部参考求值或请求检查失败后，继续调用 `update()` 跟随的是旧参考，不是新求值结果；故障响应由调用方决定。当前没有 Playback 与 Wheel 的联合提交保证，须分别读取求值、请求及执行报告。`Wheel` 的私有布局已改变，消费者须重编译；新增的请求状态也须核对穷尽 switch。
+请求接收与执行是两次独立调用；`update()` 失败不会撤销此前已接受的请求，也不撤销进入或切换模式时的重置。外部参考求值或请求检查失败后，继续调用 `update()` 跟随的是旧参考，不是新求值结果；故障响应由调用方决定。联合执行入口只对播放进度作成功提交，不保证 Wheel 请求接收或硬件副作用可回滚。`Wheel` 的私有布局已改变，消费者须重编译；新增的请求状态也须核对穷尽 switch。
 
 `speed_reference_` 是本拍交给 PID 的有效速度参考，单位沿用 Wheel 的速度命令和测量，不自动转换。普通模式报告 SmoothPlanner 的输出，急刹报告有值的零，外部参考跟随报告持有的参考；周期、回调、测量或规划检查提前失败时为空，不沿用上拍参考。PID 或后续输出检查失败时仍保留本拍试算参考，不表示算法历史已提交或硬件已执行；它不是原始速度命令、实测转速或 effort。`UpdateReport` 布局有新增字段，消费者须重编译。
+
+## 规划制动联合执行
+
+`execute_brake.hpp` 提供 `execute_brake(playback, wheel, dt, wheel_speed_per_rad_s)`，消费方链接 `lunokhod::wheel` 与外部 `ctlkit::trapezoid`。普通 Wheel 不新增梯形依赖，独立规划/播放仍可不启用 Wheel。调用方先审阅规划问题并 `playback.start(plan)`，每拍由该入口推进参考、换算速度、接收请求、执行 Wheel，不要再对同一拍重复调用 `advance()` 或 `update()`。
+
+比例必须有限且严格为正：Wheel 使用 rad/s 时为 `1`，rpm 时为 `60/(2π)`；它不反转方向，也不替代硬件符号映射。换算溢出或非零速度下溢成零均拒绝，不静默修补。`BrakePlayback::request()` 返回所存原请求副本，不是执行许可；入口重新检查该请求，元数据缺失或脏参数会拒绝执行，但仍不证明公开轨迹与请求一致。
+
+`BrakeExecutionReport` 保留请求检查、试算参考、跟随接收和 Wheel 报告；未执行的请求/跟随/Wheel 阶段 optional 为空。只有外层 `completed` 才提交播放时间并且已调用输出回调，不代表物理制动成功；试算的 `profile_finished_` 也不能单独当作进度已提交。Wheel 失败保留旧播放进度，但已经接收的新参考与模式重置不回滚，读取到的测量也原样保留。不要在联合执行失败后无条件另调 `update()`，否则可能执行已接收的新参考；调用方明确处理错误并决定重试、急刹或其他动作。
+
+每次调用均显式选择参考跟随模式，急刹或滑行切换后调用方须停止这条执行链，否则下一次联合执行会重新选择参考跟随。轨迹末尾仍以零参考运行 PID 并保持 effort 上限，不自动释放。失败拍不累计参考时间，因而可能延长现实停止时间；这里没有墙上时钟追赶或硬件停稳保证。
 
 接入见[集成指南](../../docs/public/INTEGRATION.md)。根工程开发构建后，独立验证使用 `ctest --test-dir build -L wheel --output-on-failure`。

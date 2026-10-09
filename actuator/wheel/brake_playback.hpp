@@ -57,6 +57,9 @@ public:
 
     float elapsed() const { return elapsed_; }
 
+    // A snapshot of the stored input, not an execution acceptance.
+    std::optional<PlannedBrakeRequest> request() const { return plan_.request_; }
+
 private:
     BrakePlanResult plan_;
     float elapsed_ = 0.0f;

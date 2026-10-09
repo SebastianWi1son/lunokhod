@@ -95,7 +95,7 @@ Wheel 直接使用受检 SmoothPlanner Solver 与 PID 的 `solve()`，默认规�
 
 `UpdateReport::speed_reference_` 为 optional，本拍得到有效参考并交给 PID 时有值：普通控制是规划后的速度，急刹是零。得到参考前失败时为空；PID 或后续输出检查失败仍保留本拍参考，不证明执行成功。单位与 Wheel 的速度命令、测量一致，无自动换算；读取前须确认有值。报告布局已增加字段，消费者须重编译。
 
-Wheel 已接入 `ImmediateBrakeRequest`：保持请求期间绕过规划器，以零速度为 PID 目标，将有限结果限制在请求的 effort 上限内，再检查整数转换范围。Wheel 将上一成功制动拍的方向限制反馈给 PID；须由调用方显式配置 `conditional_integration(true)` 才参与条件积分，默认不启用。该反馈有一成功拍延迟，不回算已有过量积分，也不覆盖输出斜坡或硬件限幅。规划制动参考轨迹可独立生成；Wheel 已能跟随外部参考，但尚未提供 Playback 与 Wheel 的联合执行编排。滑行、停稳判定与实车验收也尚未完成。请求 valid、报告 completed 或回调被调用都不能证明轮子已经停止，详见 [Wheel](../../actuator/wheel/README.md)。
+Wheel 已接入 `ImmediateBrakeRequest`：保持请求期间绕过规划器，以零速度为 PID 目标，将有限结果限制在请求的 effort 上限内，再检查整数转换范围。Wheel 将上一成功制动拍的方向限制反馈给 PID；须由调用方显式配置 `conditional_integration(true)` 才参与条件积分，默认不启用。该反馈有一成功拍延迟，不回算已有过量积分，也不覆盖输出斜坡或硬件限幅。规划制动参考轨迹可独立生成，再通过 `execute_brake()` 联合执行；滑行、停稳判定与实车验收尚未完成。请求 valid、报告 completed 或回调被调用都不能证明轮子已经停止，详见 [Wheel](../../actuator/wheel/README.md)。
 
 外部参考使用 `Wheel::track_brake(BrakeReferenceRequest{speed_reference, limit_effort})`，检查通过后由 `update(dt)` 跟随，绕过 SmoothPlanner 并复用制动 effort 上限与方向反馈；普通 Wheel 不新增梯形依赖。参考须有限且与 Wheel 命令和测量同单位，没有自动 rad/s 与 rpm 转换，也不验证轨迹约束。请求先检查 effort 再检查参考，失败保留旧请求；同一模式刷新参考不重置 PID，急刹与外部参考跟随之间显式切换会重置。请求接收本身不写输出，执行失败也不撤销已接受的请求或模式重置；未刷新时保持最后参考，须由调用方按分别返回的报告处理故障，不能把旧参考当作新求值。`stop()` 保留制动但把参考归零，释放制动后恢复普通零目标。`UpdateReport::braking_` 现在覆盖两种主动制动来源，`speed_reference_` 仍记录本拍交给 PID 的有效参考。Wheel 布局有变化，消费者须重编译并核对新增请求状态，完整语义见 [Wheel](../../actuator/wheel/README.md)。
 
@@ -115,7 +115,9 @@ target_link_libraries(fw PRIVATE lunokhod::core ctlkit::trapezoid)
 
 本次提供 add_subdirectory 消费入口，不提供已完成的安装包或 find_package 接口。嵌入式与其他宿主仍须使用自身工具链验证。
 
-需要按拍推进参考轨迹时包含 `<actuator/wheel/brake_playback.hpp>`，使用 `lunokhod::wheel::BrakePlayback`，同样链接 core 与 `ctlkit::trapezoid`，无需启用 Wheel。调用方先审阅并接受规划（包括零速穿越问题），再 `start(plan)`；成功的 start 从零时刻重启，失败不覆盖现有播放。`advance(dt)` 只在求值成功时提交参考时间，非法步长、时间不可表示或求值失败不推进；`elapsed()` 不是墙上时钟。复制对象试算并丢弃副本可以不提交进度，但不能推断硬件或现实时间暂停。`reset()` 不操作硬件，轨迹结束也不自动释放制动。该模块尚未接入 Wheel 的 PID、effort 限幅或报告链路，具体行为见 [Wheel](../../actuator/wheel/README.md)。
+需要独立按拍推进参考轨迹时包含 `<actuator/wheel/brake_playback.hpp>`，使用 `lunokhod::wheel::BrakePlayback`，同样链接 core 与 `ctlkit::trapezoid`，无需启用 Wheel。调用方先审阅并接受规划（包括零速穿越问题），再 `start(plan)`；成功的 start 从零时刻重启，失败不覆盖现有播放。`advance(dt)` 只在求值成功时提交参考时间，非法步长、时间不可表示或求值失败不推进；`elapsed()` 不是墙上时钟。`request()` 返回原请求副本而非执行许可。复制对象试算并丢弃副本可以不提交进度，但不能推断硬件或现实时间暂停。`reset()` 不操作硬件，轨迹结束也不自动释放制动。
+
+联合执行包含 `<actuator/wheel/execute_brake.hpp>`，链接 `lunokhod::wheel ctlkit::trapezoid`，调用 `execute_brake(playback, wheel, dt, wheel_speed_per_rad_s)`。比例有限正值，rad/s 使用 `1`，rpm 使用 `60/(2π)`；不自动判断单位或符号。该入口重新检查存储请求，试算下一参考，换算并交给 Wheel 跟随，只有 Wheel 本拍成功时提交播放时间。报告分层保留请求、参考与执行事实，不保证硬件确认；失败不提交播放进度，但已接收的 Wheel 参考和模式重置不回滚。不要同拍另调 `advance()`/`update()`，也不要在失败后无条件执行已保持的参考。轨迹结束继续零参考制动，不自动释放；切换急刹/滑行时停止调用联合执行，否则下一调用显式切回参考跟随。具体语义见 [Wheel](../../actuator/wheel/README.md)。
 
 ## 2.x 迁移
 

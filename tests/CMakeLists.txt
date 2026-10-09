@@ -23,6 +23,10 @@ if(TARGET ctlkit::trapezoid)
                   "lunokhod::core;ctlkit::trapezoid" "wheel;planning")
     lunokhod_test(test_brake_playback actuator/wheel/test_brake_playback.cpp
                   "lunokhod::core;ctlkit::trapezoid" "wheel;planning")
+    if(LUNOKHOD_BUILD_WHEEL)
+        lunokhod_test(test_brake_execution actuator/wheel/test_brake_execution.cpp
+                      "lunokhod::wheel;ctlkit::trapezoid" "wheel;planning")
+    endif()
 endif()
 lunokhod_test(test_odometry odometry/test_odometry.cpp lunokhod::core odometry)
 lunokhod_test(example_diff ../examples/kinematics/example.cpp lunokhod::core core)
