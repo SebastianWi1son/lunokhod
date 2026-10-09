@@ -51,4 +51,6 @@ Wheel 提供 `brake(ImmediateBrakeRequest)`、`has_brake_request()` 与 `release
 
 算法以副本试算，成功且输出可表示时才提交规划/PID 历史。失败不更新控制历史或 effort，不调用输出回调，也不自动清零、滑行或断电；硬件可能继续保持上一条输出，由调用方处理报告并决定故障响应。读取到的测量仍原样保留，包含非有限值。`effort()` 不是实测执行器输出。旧的普通调用可以忽略返回值继续编译，但会丢失这些事实；现有 chassis_loop 尚未传播报告。
 
+`speed_reference_` 是本拍交给 PID 的有效速度参考，单位沿用 Wheel 的速度命令和测量，不自动转换。普通模式报告 SmoothPlanner 的输出，急刹报告有值的零；周期、回调、测量或规划检查提前失败时为空，不沿用上拍参考。PID 或后续输出检查失败时仍保留本拍试算参考，不表示算法历史已提交或硬件已执行；它不是原始速度命令、实测转速或 effort。`UpdateReport` 布局有新增字段，消费者须重编译。
+
 接入见[集成指南](../../docs/public/INTEGRATION.md)。根工程开发构建后，独立验证使用 `ctest --test-dir build -L wheel --output-on-failure`。

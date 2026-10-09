@@ -330,6 +330,7 @@ static void test_wheel_update_failures() {
     for (const float dt : invalid_periods) {
         const auto report = wheel.update(dt);
         CHECK(report.status_ == UpdateStatus::invalid_dt);
+        CHECK(!report.speed_reference_);
         CHECK(!report.output_callback_called_ && !report.pid_status_);
         CHECK(g_pwm_calls == calls_before && wheel.effort() == 10);
     }
@@ -339,6 +340,7 @@ static void test_wheel_update_failures() {
         g_measured = bad_measure;
         const auto report = wheel.update(0.01f);
         CHECK(report.status_ == UpdateStatus::measurement_non_finite);
+        CHECK(!report.speed_reference_);
         CHECK(!report.output_callback_called_ && !report.pid_status_);
         CHECK(!std::isfinite(wheel.get_speed()));
         CHECK(g_pwm_calls == calls_before && wheel.effort() == 10);
@@ -349,6 +351,7 @@ static void test_wheel_update_failures() {
         wheel.set_cmd(bad_command);
         const auto report = wheel.update(0.01f);
         CHECK(report.status_ == UpdateStatus::planning_failed);
+        CHECK(!report.speed_reference_);
         CHECK(report.planning_error_ == ctl::signal::SignalError::invalid_input);
         CHECK(!report.output_callback_called_ && !report.pid_status_);
         CHECK(g_pwm_calls == calls_before && wheel.effort() == 10);
@@ -366,9 +369,13 @@ static void test_wheel_update_failures() {
 
     const int calls_before_missing = g_pwm_calls;
     Wheel no_measure(1, planner, proportional, nullptr, fake_set_pwm);
-    CHECK(no_measure.update(0.01f).status_ == UpdateStatus::measurement_unavailable);
+    const auto missing_measure = no_measure.update(0.01f);
+    CHECK(missing_measure.status_ == UpdateStatus::measurement_unavailable);
+    CHECK(!missing_measure.speed_reference_);
     Wheel no_output(1, planner, proportional, fake_measure, nullptr);
-    CHECK(no_output.update(0.01f).status_ == UpdateStatus::output_unavailable);
+    const auto missing_output = no_output.update(0.01f);
+    CHECK(missing_output.status_ == UpdateStatus::output_unavailable);
+    CHECK(!missing_output.speed_reference_);
     CHECK(g_pwm_calls == calls_before_missing);
 
     const auto invalid_pid = ctl::pid::Config{}
@@ -389,6 +396,63 @@ static void test_wheel_update_failures() {
     CHECK(report.pid_error_ == ctl::pid::Error::numerical_failure);
     CHECK(!report.output_callback_called_ && !report.brake_effort_limited_);
     g_measured = 0.0f;
+}
+
+static void test_wheel_speed_reference_report() {
+    CHECK(!UpdateReport{}.speed_reference_);
+    const auto proportional = ctl::pid::Config{}.kp(1.0f);
+    Wheel wheel(0, {}, proportional, fake_measure, fake_set_pwm);
+    wheel.set_cmd(1000.0f);
+    g_measured = 20.0f;
+    auto report = wheel.update(0.01f);
+    CHECK(report.status_ == UpdateStatus::completed);
+    CHECK(report.speed_reference_.has_value());
+    // Independent first step: ramp=15; LPF1=5; LPF2=5/3.
+    if (report.speed_reference_) CHECK(close(*report.speed_reference_, 5.0f / 3.0f));
+    CHECK(wheel.get_speed() == 20.0f);
+    CHECK(wheel.effort() == -18);  // P error = 5/3 - 20, truncated toward zero.
+
+    wheel.set_cmd(std::numeric_limits<float>::quiet_NaN());
+    report = wheel.update(0.01f);
+    CHECK(report.status_ == UpdateStatus::planning_failed);
+    CHECK(!report.speed_reference_);  // Never reuse the previous tick's reference.
+    CHECK(wheel.brake(ImmediateBrakeRequest{30.0f}) == BrakeRequestStatus::valid);
+    report = wheel.update(0.01f);
+    CHECK(report.status_ == UpdateStatus::completed && report.braking_);
+    CHECK(report.speed_reference_ && *report.speed_reference_ == 0.0f);
+    CHECK(wheel.effort() == -20);
+    g_measured = 0.0f;
+
+    // A valid reference survives a downstream PID rejection, without output.
+    const auto bad_config = ctl::pid::Config{}
+        .kp(std::numeric_limits<float>::quiet_NaN());
+    Wheel bad_pid(1, {}, bad_config, fake_measure, fake_set_pwm);
+    bad_pid.set_cmd(1000.0f);
+    const int before_failure = g_pwm_calls;
+    report = bad_pid.update(0.01f);
+    CHECK(report.status_ == UpdateStatus::pid_failed);
+    CHECK(report.speed_reference_.has_value());
+    if (report.speed_reference_) CHECK(close(*report.speed_reference_, 5.0f / 3.0f));
+    CHECK(!report.pid_status_ && !report.output_callback_called_);
+    CHECK(g_pwm_calls == before_failure && bad_pid.effort() == 0);
+
+    CHECK(bad_pid.brake(ImmediateBrakeRequest{30.0f}) == BrakeRequestStatus::valid);
+    report = bad_pid.update(0.01f);
+    CHECK(report.status_ == UpdateStatus::pid_failed && report.braking_);
+    CHECK(report.speed_reference_ && *report.speed_reference_ == 0.0f);
+    CHECK(g_pwm_calls == before_failure);
+
+    // Reporting a trial reference must not commit a failed planner candidate.
+    Wheel overflow(2, {}, ctl::pid::Config{}.kp(1e8f), fake_measure, fake_set_pwm);
+    overflow.set_cmd(1000.0f);
+    for (int tick = 0; tick < 2; ++tick) {
+        report = overflow.update(0.01f);
+        CHECK(report.status_ == UpdateStatus::effort_out_of_range);
+        CHECK(report.speed_reference_.has_value());
+        if (report.speed_reference_) CHECK(close(*report.speed_reference_, 5.0f / 3.0f));
+        CHECK(report.pid_status_ && !report.output_callback_called_);
+        CHECK(g_pwm_calls == before_failure && overflow.effort() == 0);
+    }
 }
 
 static void test_wheel_failed_tick_history() {
@@ -579,6 +643,7 @@ int main() {
     test_brake_request_ownership();
     test_immediate_brake_execution();
     test_wheel_update_failures();
+    test_wheel_speed_reference_report();
     test_wheel_failed_tick_history();
     test_brake_integral_feedback();
     test_brake_integral_directions();

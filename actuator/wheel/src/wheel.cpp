@@ -111,6 +111,8 @@ UpdateReport Wheel::update(float dt) {
         reference = planned.value_;
     }
 
+    report.speed_reference_ = reference;
+
     ctl::pid::Ports ports;
     if (report.braking_) {
         ports.limit_pos_ = brake_limit_pos_;

@@ -30,6 +30,10 @@ struct UpdateReport {
         ctl::signal::SignalError::none;
     ctl::pid::Error pid_error_ = ctl::pid::Error::none;
 
+    // Present only when this tick has a valid reference passed to PID.
+    // Same units as Wheel speed commands and measurements, not an output acknowledgement.
+    std::optional<float> speed_reference_;
+
     // Present only after a successful PID calculation in this tick.
     std::optional<ctl::pid::Status> pid_status_;
 
