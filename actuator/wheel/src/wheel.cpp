@@ -41,6 +41,12 @@ BrakeRequestStatus Wheel::brake(const ImmediateBrakeRequest& request) {
     }
 
     // Updating a held request must not reset control history every tick.
+    if (!brake_request_
+        || brake_request_->limit_effort_ != request.limit_effort_) {
+        // Feedback for the previous bound does not describe the new bound.
+        brake_limit_pos_ = false;
+        brake_limit_neg_ = false;
+    }
     brake_request_ = request;
     return BrakeRequestStatus::valid;
 }
@@ -51,6 +57,8 @@ void Wheel::release_brake() {
     }
 
     brake_request_.reset();
+    brake_limit_pos_ = false;
+    brake_limit_neg_ = false;
 
     // Resume normal control from zero, never from a stale motion command.
     speed_cmd_ = 0.0f;
@@ -103,7 +111,13 @@ UpdateReport Wheel::update(float dt) {
         reference = planned.value_;
     }
 
-    const auto solved = pid_candidate.solve(reference, speed_cur_, dt);
+    ctl::pid::Ports ports;
+    if (report.braking_) {
+        ports.limit_pos_ = brake_limit_pos_;
+        ports.limit_neg_ = brake_limit_neg_;
+    }
+
+    const auto solved = pid_candidate.solve(reference, speed_cur_, dt, &ports);
     report.pid_error_ = solved.error_;
 
     if (solved.error_ != ctl::pid::Error::none) {
@@ -119,11 +133,16 @@ UpdateReport Wheel::update(float dt) {
         return report;
     }
 
+    bool next_limit_pos = false;
+    bool next_limit_neg = false;
     if (report.braking_) {
         const float limit = brake_request_->limit_effort_;
         const float limited = std::clamp(output, -limit, limit);
 
         report.brake_effort_limited_ = limited != output;
+        // Reaching the bound leaves no headroom in that output direction.
+        next_limit_pos = limited >= limit;
+        next_limit_neg = limited <= -limit;
         output = limited;
     }
 
@@ -139,6 +158,8 @@ UpdateReport Wheel::update(float dt) {
 
     planner_ = planner_candidate;
     pid_ = pid_candidate;
+    brake_limit_pos_ = next_limit_pos;
+    brake_limit_neg_ = next_limit_neg;
 
     effort_ = static_cast<int16_t>(output);
     set_effort_(motor_id_, effort_);
@@ -149,6 +170,8 @@ UpdateReport Wheel::update(float dt) {
 }
 
 void Wheel::stop() {
+    brake_limit_pos_ = false;
+    brake_limit_neg_ = false;
     speed_cmd_ = 0.0f;
     pid_.reset();
     planner_.reset();

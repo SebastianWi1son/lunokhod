@@ -435,6 +435,141 @@ static void test_wheel_failed_tick_history() {
     }
 }
 
+static void test_brake_integral_feedback() {
+    const SmoothPlannerConfig planner{1e7f, 0.0f};
+    const auto integral = ctl::pid::Config{}.ki(1.0f).out_range(100000.0f)
+        .conditional_integration(true);
+    g_measured = 10000.0f;
+    Wheel wheel(0, planner, integral, fake_measure, fake_set_pwm);
+    CHECK(wheel.brake(ImmediateBrakeRequest{30.0f}) == BrakeRequestStatus::valid);
+
+    // First I = .01 * (-10000 + 0) / 2 = -50; effort is constrained to -30.
+    auto report = wheel.update(0.01f);
+    CHECK(report.status_ == UpdateStatus::completed && report.pid_status_);
+    CHECK(report.pid_status_ && !report.pid_status_->i_blocked_);
+    CHECK(report.brake_effort_limited_ && wheel.effort() == -30);
+    // Continuing negative increments are rejected, not accumulated invisibly.
+    for (int i = 0; i < 10; ++i) {
+        CHECK(wheel.brake(ImmediateBrakeRequest{30.0f}) == BrakeRequestStatus::valid);
+        report = wheel.update(0.01f);
+        CHECK(report.status_ == UpdateStatus::completed);
+        CHECK(report.pid_status_ && report.pid_status_->i_blocked_);
+        CHECK(report.brake_effort_limited_ && wheel.effort() == -30);
+    }
+
+    // Failed ticks and invalid requests retain the last successful direction.
+    const int calls_before = g_pwm_calls;
+    g_measured = std::numeric_limits<float>::quiet_NaN();
+    report = wheel.update(0.01f);
+    CHECK(report.status_ == UpdateStatus::measurement_non_finite);
+    CHECK(!report.output_callback_called_ && g_pwm_calls == calls_before);
+    CHECK(wheel.brake(ImmediateBrakeRequest{0.0f})
+          == BrakeRequestStatus::limit_effort_non_positive);
+    g_measured = 10000.0f;
+    report = wheel.update(0.01f);
+    CHECK(report.pid_status_ && report.pid_status_->i_blocked_);
+
+    // Raising the bound clears old feedback without resetting I=-50.
+    CHECK(wheel.brake(ImmediateBrakeRequest{1000.0f}) == BrakeRequestStatus::valid);
+    report = wheel.update(0.01f);
+    CHECK(report.status_ == UpdateStatus::completed);
+    CHECK(report.pid_status_ && !report.pid_status_->i_blocked_);
+    CHECK(close(static_cast<float>(wheel.effort()), -150.0f, 1.0f));
+
+    // Changing the bound starts a new feedback observation; history is retained.
+    CHECK(wheel.brake(ImmediateBrakeRequest{30.0f}) == BrakeRequestStatus::valid);
+    report = wheel.update(0.01f);
+    CHECK(report.pid_status_ && !report.pid_status_->i_blocked_);
+    CHECK(wheel.effort() == -30);
+    report = wheel.update(0.01f);
+    CHECK(report.pid_status_ && report.pid_status_->i_blocked_);
+    CHECK(wheel.effort() == -30);
+
+    wheel.stop();
+    CHECK(wheel.has_brake_request());
+    report = wheel.update(0.01f);
+    CHECK(report.pid_status_ && !report.pid_status_->i_blocked_);
+    CHECK(wheel.effort() == -30);
+    wheel.release_brake();
+    g_measured = 0.0f;
+    wheel.set_cmd(-10.0f);
+    report = wheel.update(0.01f);
+    CHECK(report.status_ == UpdateStatus::completed && !report.braking_);
+    CHECK(report.pid_status_ && !report.pid_status_->i_blocked_);
+    CHECK(wheel.brake(ImmediateBrakeRequest{30.0f}) == BrakeRequestStatus::valid);
+    g_measured = 10000.0f;
+    report = wheel.update(0.01f);
+    CHECK(report.pid_status_ && !report.pid_status_->i_blocked_);
+    CHECK(wheel.effort() == -30);
+    g_measured = 0.0f;
+}
+
+static void test_brake_integral_directions() {
+    const SmoothPlannerConfig planner{1e7f, 0.0f};
+    // Isolate external direction feedback from PID's internal output range.
+    const auto integral = ctl::pid::Config{}.ki(1.0f)
+        .out_range(ctl::pid::LimitMode::unlimited).conditional_integration(true);
+    for (const float ki : {1.0f, -1.0f}) {
+        for (const float speed : {10000.0f, -10000.0f}) {
+            auto config = integral;
+            config.ki(ki);
+            g_measured = speed;
+            Wheel wheel(0, planner, config, fake_measure, fake_set_pwm);
+            CHECK(wheel.brake(ImmediateBrakeRequest{30.0f}) == BrakeRequestStatus::valid);
+            const int expected = ki * speed > 0.0f ? -30 : 30;
+            auto report = wheel.update(0.01f);
+            CHECK(report.status_ == UpdateStatus::completed);
+            CHECK(report.pid_status_ && !report.pid_status_->i_blocked_);
+            CHECK(wheel.effort() == expected);
+            report = wheel.update(0.01f);
+            CHECK(report.pid_status_ && report.pid_status_->i_blocked_);
+            CHECK(wheel.effort() == expected);
+        }
+    }
+
+    // An increment that unwinds negative I remains accepted.
+    g_measured = 10000.0f;
+    Wheel unwind(1, planner, integral, fake_measure, fake_set_pwm);
+    CHECK(unwind.brake(ImmediateBrakeRequest{30.0f}) == BrakeRequestStatus::valid);
+    CHECK(unwind.update(0.01f).status_ == UpdateStatus::completed);
+    auto report = unwind.update(0.01f);
+    CHECK(report.pid_status_ && report.pid_status_->i_blocked_);
+    g_measured = -10000.0f;
+    report = unwind.update(0.01f);
+    // Trapezoidal delta is zero on the first reversed-error tick.
+    CHECK(report.pid_status_ && !report.pid_status_->i_blocked_);
+    CHECK(unwind.effort() == -30);
+    report = unwind.update(0.01f);
+    // I = -50 + .01 * (10000 + 10000) / 2 = +50.
+    CHECK(report.pid_status_ && !report.pid_status_->i_blocked_);
+    CHECK(unwind.effort() == 30);
+
+    // At the exact bound no clamp occurs, but the next increment is restricted.
+    g_measured = 6000.0f;
+    Wheel boundary(2, planner, integral, fake_measure, fake_set_pwm);
+    CHECK(boundary.brake(ImmediateBrakeRequest{30.0f}) == BrakeRequestStatus::valid);
+    report = boundary.update(0.01f);
+    CHECK(!report.brake_effort_limited_ && boundary.effort() == -30);
+    report = boundary.update(0.01f);
+    CHECK(report.pid_status_ && report.pid_status_->i_blocked_);
+    CHECK(boundary.effort() == -30);
+
+    // Caller-controlled opt-out preserves the old I sequence: -50, -150, -250.
+    auto disabled = integral;
+    disabled.conditional_integration(false);
+    g_measured = 10000.0f;
+    Wheel off(3, planner, disabled, fake_measure, fake_set_pwm);
+    CHECK(off.brake(ImmediateBrakeRequest{30.0f}) == BrakeRequestStatus::valid);
+    CHECK(off.update(0.01f).status_ == UpdateStatus::completed);
+    report = off.update(0.01f);
+    CHECK(report.pid_status_ && !report.pid_status_->i_blocked_);
+    CHECK(off.brake(ImmediateBrakeRequest{1000.0f}) == BrakeRequestStatus::valid);
+    report = off.update(0.01f);
+    CHECK(report.pid_status_ && !report.pid_status_->i_blocked_);
+    CHECK(close(static_cast<float>(off.effort()), -250.0f, 1.0f));
+    g_measured = 0.0f;
+}
+
 int main() {
     test_lpf();
     test_ramp();
@@ -445,6 +580,8 @@ int main() {
     test_immediate_brake_execution();
     test_wheel_update_failures();
     test_wheel_failed_tick_history();
+    test_brake_integral_feedback();
+    test_brake_integral_directions();
 
     if (g_fails == 0) { printf("ALL PASS\n"); return 0; }
     printf("%d FAILED\n", g_fails);

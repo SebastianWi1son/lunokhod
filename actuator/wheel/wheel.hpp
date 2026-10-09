@@ -42,6 +42,9 @@ public:
 private:
     // Empty means normal speed control; otherwise a brake request is held.
     std::optional<ImmediateBrakeRequest> brake_request_;
+    // Direction feedback from the last successful brake tick.
+    bool brake_limit_pos_ = false;
+    bool brake_limit_neg_ = false;
     // --- Property ---
     uint8_t motor_id_;
     float speed_cmd_;

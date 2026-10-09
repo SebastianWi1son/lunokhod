@@ -93,7 +93,7 @@ Wheel 构造参数与 `WheelSetConfig::pid_` 直接声明为 `ctl::pid::Config`�
 
 Wheel 直接使用受检 SmoothPlanner Solver 与 PID 的 `solve()`，默认规划参数与普通模式的数学链路不变。`Wheel::update(dt)` 从 void 改为返回 `UpdateReport`；普通调用可以继续忽略结果，但调用方应读取错误、成功试算的 PID 状态和输出回调调用事实。保存旧成员函数指针类型等调用方须适配并重编译。`dt` 必须有限且在 `[1e-9, 0.5]` 秒内，不沿用 PID 的周期替换。失败不提交算法历史或写出 effort，既不自动输出零，也不表示断电；硬件可能继续保持上一条输出。完整 chassis_loop 尚未传播报告，不应由其正常输入回归推断已处理这些故障。
 
-Wheel 已接入 `ImmediateBrakeRequest`：保持请求期间绕过规划器，以零速度为 PID 目标，将有限结果限制在请求的 effort 上限内，再检查整数转换范围。请求限幅不自动参与 PID 积分抗饱和；规划制动、滑行、停稳判定与实车验收尚未完成。请求 valid、报告 completed 或回调被调用都不能证明轮子已经停止，详见 [Wheel](../../actuator/wheel/README.md)。
+Wheel 已接入 `ImmediateBrakeRequest`：保持请求期间绕过规划器，以零速度为 PID 目标，将有限结果限制在请求的 effort 上限内，再检查整数转换范围。Wheel 将上一成功制动拍的方向限制反馈给 PID；须由调用方显式配置 `conditional_integration(true)` 才参与条件积分，默认不启用。该反馈有一成功拍延迟，不回算已有过量积分，也不覆盖输出斜坡或硬件限幅。规划制动、滑行、停稳判定与实车验收尚未完成。请求 valid、报告 completed 或回调被调用都不能证明轮子已经停止，详见 [Wheel](../../actuator/wheel/README.md)。
 
 本次提供 add_subdirectory 消费入口，不提供已完成的安装包或 find_package 接口。嵌入式与其他宿主仍须使用自身工具链验证。
 
