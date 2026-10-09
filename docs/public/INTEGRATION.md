@@ -107,6 +107,8 @@ target_link_libraries(fw PRIVATE lunokhod::core ctlkit::trapezoid)
 
 `lunokhod::wheel::plan_brake(request, initial_speed, initial_acceleration)` 显式接收参考轨迹的初始角速度和角加速度，单位分别为 rad/s、rad/s²；不自动换算 Wheel 或硬件的速度单位。返回 `BrakePlanResult`，包含轨迹可用状态、请求状态、上游错误及零速穿越问题。`ready` 可能同时带有 `insufficient_braking_span`，不是安全许可；调用方须审阅报告。该接口没有执行器输出或停稳判定，普通 Wheel 不新增梯形依赖。
 
+`BrakePlanResult::request_` 为原请求快照：默认构造时为空，调用规划后无论成功或失败均保留输入，包括脏参数与 effort 上限。它不是已验证请求或执行许可；公开结果被修改后也不能用该字段证明轨迹与请求一致。该新增字段改变结果布局，消费者须重编译，Wheel 执行行为不变。
+
 逐时刻求值包含 `<actuator/wheel/evaluate_brake.hpp>`，使用 `lunokhod::wheel::evaluate_brake(plan, elapsed)`，同样链接 core 与梯形组件。时间为从轨迹开始累计的有限非负秒数，不是本拍 `dt`，由调用方管理；函数不持有计时或推进状态。读取 `BrakeReferenceResult::reference_` 前须确认有值，才能得到角速度、角加速度及角 jerk。求值会检查规划可用性、时间、轨迹结构和数值，不自动拒绝规划的零速穿越问题，也不证明修改后的轨迹仍满足原约束。`profile_finished_` 只表示成功求值时已到达轨迹末尾，不是实车停稳；接口尚未接入 Wheel 执行。
 
 本次提供 add_subdirectory 消费入口，不提供已完成的安装包或 find_package 接口。嵌入式与其他宿主仍须使用自身工具链验证。

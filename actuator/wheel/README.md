@@ -39,6 +39,8 @@ Wheel 提供 `brake(ImmediateBrakeRequest)`、`has_brake_request()` 与 `release
 
 输入初始角速度为 rad/s、初始角加速度为 rad/s²；请求的减速度上限为 rad/s²，jerk 上限为 rad/s³。初始条件描述参考轨迹，不自动取自 Wheel 测量，也不隐含初始加速度为零。上游轨迹中的 `value_`、`rate_`、`accel_` 在这里分别表示角速度、角加速度和角 jerk；`limit_effort_` 参与请求检查，不参与轨迹计算。
 
+`BrakePlanResult::request_` 保存本次传入的原请求副本，包括被拒绝的 NaN、Inf 或越界参数；默认构造、尚未规划时为空，调用 `plan_brake()` 后无论成功或失败均有值。修改外部原请求不改变副本。有值仅表示输入留痕，不代表参数有效、轨迹可信或允许执行；公开结果仍可修改，消费者不能用该字段代替检查。保存的 effort 上限不参与轨迹计算，也尚未接入 Wheel 执行。结果布局有新增字段，消费者须重编译。
+
 报告区分未规划、请求被拒绝、规划失败与轨迹可用，并保留请求状态及原始上游规划错误。对应阶段未执行时，optional 字段为空。`ready` 仅表示已生成并检查轨迹，不表示调用方接受、硬件可跟随或已经停稳。初始加速度可能使轨迹穿越零速；这时保留轨迹并上报 `TargetIssue::insufficient_braking_span`，由调用方决定是否使用，不静默钳到零速。`plan_brake()` 本身不进行运行期的逐拍求值。
 
 `brake_reference.hpp` 定义 `BrakeReferenceResult`，`evaluate_brake.hpp` 提供 `evaluate_brake(plan, elapsed)`，受检读取一个时刻的参考值，依赖同一外部 `ctlkit::trapezoid`。`elapsed` 是从轨迹开始累计的秒数，不是本拍 `dt`；必须有限且非负，零秒合法。函数没有内部计时，允许重复查询或先查后面的时刻再查前面，不推进或修改轨迹。

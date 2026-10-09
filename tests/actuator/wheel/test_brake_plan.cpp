@@ -19,9 +19,24 @@ static bool near(float actual, float expected) {
     return std::fabs(actual - expected) < 1e-5f;
 }
 
+static bool same_input(float actual, float expected) {
+    if (std::isnan(expected)) return std::isnan(actual);
+    return actual == expected && std::signbit(actual) == std::signbit(expected);
+}
+
+static void check_snapshot(const BrakePlanResult& result,
+                           const PlannedBrakeRequest& expected) {
+    CHECK(result.request_.has_value());
+    if (!result.request_) return;
+    CHECK(same_input(result.request_->max_deceleration_, expected.max_deceleration_));
+    CHECK(same_input(result.request_->max_jerk_, expected.max_jerk_));
+    CHECK(same_input(result.request_->limit_effort_, expected.limit_effort_));
+}
+
 static void test_independent_anchors() {
     const PlannedBrakeRequest request{2.0f, 4.0f, 30.0f};
     const auto result = plan_brake(request, 4.0f, 0.0f);
+    check_snapshot(result, request);
     CHECK(result.status_ == BrakePlanStatus::ready);
     CHECK(result.request_status_ == BrakeRequestStatus::valid);
     CHECK(result.planning_error_ == trapezoid::SolverError::none);
@@ -66,6 +81,7 @@ static void test_independent_anchors() {
 
     // Effort is validated but does not change the independent reference profile.
     const auto other_effort = plan_brake({2.0f, 4.0f, 1.0f}, 4.0f, 0.0f);
+    check_snapshot(other_effort, {2.0f, 4.0f, 1.0f});
     CHECK(other_effort.status_ == BrakePlanStatus::ready && other_effort.profile_);
     if (other_effort.profile_) CHECK(near(other_effort.profile_->duration_, 2.5f));
 }
@@ -112,9 +128,11 @@ static void test_limits_as_properties() {
 static void test_rejections_and_optionals() {
     const BrakePlanResult empty;
     CHECK(empty.status_ == BrakePlanStatus::not_planned);
+    CHECK(!empty.request_);
     CHECK(!empty.request_status_ && !empty.planning_error_ && !empty.target_issue_ && !empty.profile_);
     const PlannedBrakeRequest request{2.0f, 4.0f, 30.0f};
     const auto rejected = plan_brake({}, 4.0f, 0.0f);
+    check_snapshot(rejected, {});
     CHECK(rejected.status_ == BrakePlanStatus::request_rejected);
     CHECK(rejected.request_status_ == BrakeRequestStatus::limit_effort_non_positive);
     CHECK(!rejected.planning_error_ && !rejected.target_issue_ && !rejected.profile_);
@@ -123,6 +141,7 @@ static void test_rejections_and_optionals() {
     const float inf = std::numeric_limits<float>::infinity();
     for (float speed : {nan, inf, -inf}) {
         const auto failed = plan_brake(request, speed, 0.0f);
+        check_snapshot(failed, request);
         CHECK(failed.status_ == BrakePlanStatus::planning_failed);
         CHECK(failed.request_status_ == BrakeRequestStatus::valid);
         CHECK(failed.planning_error_ == trapezoid::SolverError::invalid_initial_state);
@@ -130,15 +149,50 @@ static void test_rejections_and_optionals() {
     }
     for (float acceleration : {nan, inf, -inf, 3.0f, -3.0f}) {
         const auto failed = plan_brake(request, 4.0f, acceleration);
+        check_snapshot(failed, request);
         CHECK(failed.status_ == BrakePlanStatus::planning_failed);
         CHECK(failed.planning_error_ == trapezoid::SolverError::invalid_initial_state);
         CHECK(!failed.target_issue_ && !failed.profile_);
     }
     const auto overflow = plan_brake({std::numeric_limits<float>::max(), 4.0f, 30.0f}, 4.0f, 0.0f);
+    check_snapshot(overflow, {std::numeric_limits<float>::max(), 4.0f, 30.0f});
     CHECK(overflow.status_ == BrakePlanStatus::planning_failed);
     CHECK(overflow.request_status_ == BrakeRequestStatus::valid);
     CHECK(overflow.planning_error_ == trapezoid::SolverError::numerical_failure);
     CHECK(!overflow.target_issue_ && !overflow.profile_);
+}
+
+static void test_request_snapshot_ownership_and_dirty_inputs() {
+    PlannedBrakeRequest request{2.0f, 4.0f, 30.0f};
+    const auto result = plan_brake(request, 4.0f, 0.0f);
+    CHECK(result.status_ == BrakePlanStatus::ready);
+    request = {10.0f, 20.0f, 1.0f};
+    check_snapshot(result, {2.0f, 4.0f, 30.0f});
+
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    const float inf = std::numeric_limits<float>::infinity();
+    const PlannedBrakeRequest rejected_requests[] = {
+        {2.0f, 4.0f, nan},
+        {2.0f, 4.0f, inf},
+        {2.0f, 4.0f, -inf},
+        {2.0f, 4.0f, -0.0f},
+        {2.0f, 4.0f, 40000.0f},
+        {nan, 4.0f, 30.0f},
+        {inf, 4.0f, 30.0f},
+        {-inf, 4.0f, 30.0f},
+        {-0.0f, 4.0f, 30.0f},
+        {2.0f, nan, 30.0f},
+        {2.0f, inf, 30.0f},
+        {2.0f, -inf, 30.0f},
+        {2.0f, -0.0f, 30.0f},
+        {nan, inf, -1.0f},
+    };
+    for (const auto& rejected_request : rejected_requests) {
+        const auto rejected = plan_brake(rejected_request, 4.0f, 0.0f);
+        CHECK(rejected.status_ == BrakePlanStatus::request_rejected);
+        check_snapshot(rejected, rejected_request);
+        CHECK(!rejected.planning_error_ && !rejected.target_issue_ && !rejected.profile_);
+    }
 }
 
 int main() {
@@ -146,6 +200,7 @@ int main() {
     test_crossing_report();
     test_limits_as_properties();
     test_rejections_and_optionals();
+    test_request_snapshot_ownership_and_dirty_inputs();
     if (failures == 0) {
         std::puts("ALL PASS");
         return 0;

@@ -16,6 +16,7 @@ inline BrakePlanResult plan_brake(const PlannedBrakeRequest& request,
                                  float initial_speed, float initial_acceleration) {
     namespace trapezoid = ctl::planning::trapezoid;
     BrakePlanResult result;
+    result.request_ = request;  // Preserve the input before any rejection.
 
     const auto request_status = check::check_brake_request(request);
     result.request_status_ = request_status;

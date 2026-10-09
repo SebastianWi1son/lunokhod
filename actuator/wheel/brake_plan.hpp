@@ -23,6 +23,10 @@ struct BrakePlanResult {
     // value = angular speed, rate = angular acceleration, accel = angular jerk.
     // A ready profile does not guarantee physical tracking or stopping.
     std::optional<ctl::planning::trapezoid::RateTrapezoidProfile> profile_;
+
+    // Original request snapshot, including rejected inputs.
+    // Presence does not imply validity or execution acceptance.
+    std::optional<PlannedBrakeRequest> request_;
 };
 
 }  // namespace lunokhod::wheel
