@@ -32,4 +32,16 @@ inline BrakeRequestStatus check_brake_request(const PlannedBrakeRequest& request
     return BrakeRequestStatus::valid;
 }
 
+inline BrakeRequestStatus check_brake_request(
+    const BrakeReferenceRequest& request) {
+    const auto status = check_effort_limit(request.limit_effort_);
+    if (status != BrakeRequestStatus::valid) {
+        return status;
+    }
+    if (!std::isfinite(request.speed_reference_)) {
+        return BrakeRequestStatus::speed_reference_non_finite;
+    }
+    return BrakeRequestStatus::valid;
+}
+
 }  // namespace lunokhod::wheel::check

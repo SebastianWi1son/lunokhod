@@ -30,6 +30,7 @@ public:
 
     void set_cmd(float speed_cmd);
     BrakeRequestStatus brake(const ImmediateBrakeRequest& request);
+    BrakeRequestStatus track_brake(const BrakeReferenceRequest& request);
     void release_brake();
     bool has_brake_request() const;
     // Failures do not invoke SetEffortFn or commit controller history.
@@ -40,8 +41,17 @@ public:
     // Most recently issued effort, not a measured actuator output.
     int16_t effort()    const;
 private:
+    struct HeldBrakeRequest {
+        float speed_reference_;
+        float limit_effort_;
+        bool immediate_;
+    };
+
+    BrakeRequestStatus hold_brake(const BrakeReferenceRequest& request,
+                                 bool immediate);
+
     // Empty means normal speed control; otherwise a brake request is held.
-    std::optional<ImmediateBrakeRequest> brake_request_;
+    std::optional<HeldBrakeRequest> brake_request_;
     // Direction feedback from the last successful brake tick.
     bool brake_limit_pos_ = false;
     bool brake_limit_neg_ = false;

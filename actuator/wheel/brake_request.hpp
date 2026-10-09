@@ -22,6 +22,15 @@ struct PlannedBrakeRequest {
     float limit_effort_ = 0.0f;
 };
 
+// Hold a caller-supplied braking reference without replanning.
+// This does not validate its trajectory or guarantee physical deceleration.
+struct BrakeReferenceRequest {
+    // Finite signed speed, in the same units as Wheel commands and measurements.
+    float speed_reference_ = 0.0f;
+    // Positive finite magnitude, in the same units as SetEffortFn.
+    float limit_effort_ = 0.0f;
+};
+
 // Parameter validity only, not brake execution or stopping status.
 enum class BrakeRequestStatus {
     valid,
@@ -32,6 +41,7 @@ enum class BrakeRequestStatus {
     deceleration_non_positive,
     jerk_non_finite,
     jerk_non_positive,
+    speed_reference_non_finite,
 };
 
 

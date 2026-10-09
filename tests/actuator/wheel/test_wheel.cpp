@@ -634,6 +634,125 @@ static void test_brake_integral_directions() {
     g_measured = 0.0f;
 }
 
+static void test_external_brake_reference() {
+    const auto proportional = ctl::pid::Config{}.kp(1.0f).out_range(1000.0f);
+    g_measured = 10.0f;
+    // A slow planner must be bypassed: P=(7-10)=-3, request clamp=-2.
+    Wheel wheel(0, {1.0f, .02f}, proportional, fake_measure, fake_set_pwm);
+    const int before = g_pwm_calls;
+    CHECK(wheel.track_brake({7.0f, 2.0f}) == BrakeRequestStatus::valid);
+    CHECK(wheel.has_brake_request() && g_pwm_calls == before);
+    wheel.set_cmd(100.0f);
+    auto report = wheel.update(.1f);
+    CHECK(report.status_ == UpdateStatus::completed && report.braking_);
+    CHECK(report.speed_reference_ == 7.0f && report.output_callback_called_);
+    CHECK(report.brake_effort_limited_ && wheel.effort() == -2 && g_pwm_out == -2);
+    report = wheel.update(.1f);  // No refresh retains the last accepted reference.
+    CHECK(report.status_ == UpdateStatus::completed && report.speed_reference_ == 7.0f);
+
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    const float inf = std::numeric_limits<float>::infinity();
+    const int before_rejection = g_pwm_calls;
+    for (float bad : {nan, inf, -inf}) {
+        CHECK(wheel.track_brake({bad, 2.0f}) == BrakeRequestStatus::speed_reference_non_finite);
+    }
+    CHECK(wheel.track_brake({9.0f, 0.0f}) == BrakeRequestStatus::limit_effort_non_positive);
+    CHECK(wheel.track_brake({9.0f, 32768.0f}) == BrakeRequestStatus::limit_effort_out_of_range);
+    CHECK(g_pwm_calls == before_rejection);
+    report = wheel.update(.1f);
+    CHECK(report.speed_reference_ == 7.0f && wheel.effort() == -2);
+
+    CHECK(wheel.track_brake({-7.0f, 3.0f}) == BrakeRequestStatus::valid);
+    report = wheel.update(.1f);
+    CHECK(report.status_ == UpdateStatus::completed && report.speed_reference_ == -7.0f);
+    CHECK(wheel.effort() == -3);
+    wheel.stop();
+    CHECK(wheel.has_brake_request() && wheel.effort() == 0 && g_pwm_out == 0);
+    report = wheel.update(.1f);
+    CHECK(report.speed_reference_ == 0.0f && wheel.effort() == -3);
+    CHECK(wheel.track_brake({14.0f, 3.0f}) == BrakeRequestStatus::valid);
+    report = wheel.update(.1f);
+    CHECK(report.speed_reference_ == 14.0f && wheel.effort() == 3);
+    const int before_release = g_pwm_calls;
+    wheel.release_brake();
+    CHECK(!wheel.has_brake_request() && g_pwm_calls == before_release);
+    report = wheel.update(.1f);
+    CHECK(!report.braking_ && report.speed_reference_ == 0.0f && wheel.effort() == -10);
+
+    g_measured = 0.0f;
+    Wheel normal(1, {1000.0f, 0.0f}, proportional, fake_measure, fake_set_pwm);
+    normal.set_cmd(5.0f);
+    CHECK(normal.track_brake({nan, 30.0f}) == BrakeRequestStatus::speed_reference_non_finite);
+    CHECK(!normal.has_brake_request());
+    CHECK(normal.update(.1f).speed_reference_ == 5.0f && normal.effort() == 5);
+}
+
+static void test_reference_brake_history_and_switches() {
+    const auto integral = ctl::pid::Config{}.ki(100.0f).out_range(1000.0f);
+    g_measured = 10.0f;
+    Wheel wheel(0, {1.0f, .02f}, integral, fake_measure, fake_set_pwm);
+    CHECK(wheel.track_brake({12.0f, 100.0f}) == BrakeRequestStatus::valid);
+    // I=100*.1*(2+0)/2=10.
+    CHECK(wheel.update(.1f).status_ == UpdateStatus::completed && wheel.effort() == 10);
+    CHECK(wheel.track_brake({14.0f, 100.0f}) == BrakeRequestStatus::valid);
+    const int before = g_pwm_calls;
+    auto report = wheel.update(0.0f);
+    CHECK(report.status_ == UpdateStatus::invalid_dt && !report.speed_reference_);
+    g_measured = std::numeric_limits<float>::quiet_NaN();
+    report = wheel.update(.1f);
+    CHECK(report.status_ == UpdateStatus::measurement_non_finite && !report.speed_reference_);
+    CHECK(!report.pid_status_ && !report.output_callback_called_);
+    CHECK(g_pwm_calls == before && wheel.effort() == 10);
+    g_measured = 10.0f;
+    report = wheel.update(.1f);
+    // The accepted reference remains 14, but failed ticks did not integrate.
+    // I=10+100*.1*(2+4)/2=40; refreshing reference did not reset history.
+    CHECK(report.status_ == UpdateStatus::completed && report.speed_reference_ == 14.0f);
+    CHECK(wheel.effort() == 40);
+    CHECK(wheel.brake(ImmediateBrakeRequest{0.0f}) == BrakeRequestStatus::limit_effort_non_positive);
+    CHECK(wheel.update(.1f).speed_reference_ == 14.0f && wheel.effort() == 80);
+    CHECK(wheel.brake(ImmediateBrakeRequest{100.0f}) == BrakeRequestStatus::valid);
+    report = wheel.update(.1f);
+    // Explicit reference-to-immediate switch resets: I=100*.1*(-10+0)/2=-50.
+    CHECK(report.speed_reference_ == 0.0f && wheel.effort() == -50);
+    CHECK(wheel.track_brake({12.0f, 100.0f}) == BrakeRequestStatus::valid);
+    report = wheel.update(.1f);  // Explicit switch back resets again.
+    CHECK(report.speed_reference_ == 12.0f && wheel.effort() == 10);
+
+    g_measured = 0.0f;
+    const auto huge_gain = ctl::pid::Config{}.kp(std::numeric_limits<float>::max())
+        .out_range(ctl::pid::LimitMode::unlimited);
+    Wheel numerical(1, {1.0f, .02f}, huge_gain, fake_measure, fake_set_pwm);
+    CHECK(numerical.track_brake({2.0f, 20.0f}) == BrakeRequestStatus::valid);
+    const int before_pid = g_pwm_calls;
+    report = numerical.update(.1f);  // Finite reference, but P overflows.
+    CHECK(report.status_ == UpdateStatus::pid_failed && report.speed_reference_ == 2.0f);
+    CHECK(!report.pid_status_ && !report.output_callback_called_);
+    CHECK(g_pwm_calls == before_pid && numerical.effort() == 0);
+}
+
+static void test_reference_brake_limit_feedback() {
+    const auto integral = ctl::pid::Config{}.ki(1.0f)
+        .out_range(ctl::pid::LimitMode::unlimited).conditional_integration(true);
+    g_measured = 0.0f;
+    Wheel wheel(0, {1.0f, .02f}, integral, fake_measure, fake_set_pwm);
+    CHECK(wheel.track_brake({-10000.0f, 30.0f}) == BrakeRequestStatus::valid);
+    auto report = wheel.update(.01f);  // I=-50, clamped to -30.
+    CHECK(report.brake_effort_limited_ && wheel.effort() == -30);
+    CHECK(report.pid_status_ && !report.pid_status_->i_blocked_);
+    CHECK(wheel.track_brake({-12000.0f, 30.0f}) == BrakeRequestStatus::valid);
+    report = wheel.update(.01f);
+    CHECK(report.pid_status_ && report.pid_status_->i_blocked_ && wheel.effort() == -30);
+    CHECK(wheel.track_brake({-12000.0f, 1000.0f}) == BrakeRequestStatus::valid);
+    report = wheel.update(.01f);  // New bound clears feedback, not I: -50-120=-170.
+    CHECK(report.pid_status_ && !report.pid_status_->i_blocked_);
+    CHECK(close(static_cast<float>(wheel.effort()), -170.0f, 1.0f));
+    CHECK(wheel.brake(ImmediateBrakeRequest{1000.0f}) == BrakeRequestStatus::valid);
+    report = wheel.update(.01f);
+    CHECK(report.speed_reference_ == 0.0f && wheel.effort() == 0);
+    g_measured = 0.0f;
+}
+
 int main() {
     test_lpf();
     test_ramp();
@@ -647,6 +766,9 @@ int main() {
     test_wheel_failed_tick_history();
     test_brake_integral_feedback();
     test_brake_integral_directions();
+    test_external_brake_reference();
+    test_reference_brake_history_and_switches();
+    test_reference_brake_limit_feedback();
 
     if (g_fails == 0) { printf("ALL PASS\n"); return 0; }
     printf("%d FAILED\n", g_fails);

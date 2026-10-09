@@ -23,7 +23,7 @@ enum class UpdateStatus {
 struct UpdateReport {
     UpdateStatus status_ = UpdateStatus::not_updated;
 
-    // Selects the immediate-brake branch; this is not a stopping observation.
+    // Selects a held active-brake branch; this is not a stopping observation.
     bool braking_ = false;
 
     ctl::signal::SignalError planning_error_ =

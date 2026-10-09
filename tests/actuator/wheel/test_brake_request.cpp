@@ -5,6 +5,7 @@
 #include <limits>
 
 using lunokhod::wheel::BrakeRequestStatus;
+using lunokhod::wheel::BrakeReferenceRequest;
 using lunokhod::wheel::ImmediateBrakeRequest;
 using lunokhod::wheel::PlannedBrakeRequest;
 using lunokhod::wheel::check::check_brake_request;
@@ -46,6 +47,8 @@ static void test_effort_limits() {
         CHECK(check_effort_limit(item.effort) == item.expected);
         CHECK(check_brake_request(ImmediateBrakeRequest{item.effort}) == item.expected);
         CHECK(check_brake_request(PlannedBrakeRequest{20.0f, 50.0f, item.effort})
+              == item.expected);
+        CHECK(check_brake_request(BrakeReferenceRequest{2.0f, item.effort})
               == item.expected);
     }
 }
@@ -111,10 +114,42 @@ static void test_defaults_and_priority() {
     CHECK(request.max_jerk_ == 50.0f);
 }
 
+static void test_reference_limits() {
+    const float infinity = std::numeric_limits<float>::infinity();
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    CHECK(check_brake_request(BrakeReferenceRequest{})
+          == BrakeRequestStatus::limit_effort_non_positive);
+    const float finite_references[] = {
+        -std::numeric_limits<float>::max(), -2.0f, -0.0f, 0.0f,
+        std::numeric_limits<float>::denorm_min(), 2.0f,
+        std::numeric_limits<float>::max(),
+    };
+    for (const float speed : finite_references) {
+        const BrakeReferenceRequest request{speed, 30.0f};
+        CHECK(check_brake_request(request) == BrakeRequestStatus::valid);
+        CHECK(request.speed_reference_ == speed && request.limit_effort_ == 30.0f);
+        CHECK(std::signbit(request.speed_reference_) == std::signbit(speed));
+    }
+    const float rejected_references[] = {nan, infinity, -infinity};
+    for (const float speed : rejected_references) {
+        const BrakeReferenceRequest request{speed, 30.0f};
+        CHECK(check_brake_request(request) == BrakeRequestStatus::speed_reference_non_finite);
+        if (std::isnan(speed)) CHECK(std::isnan(request.speed_reference_));
+        else CHECK(request.speed_reference_ == speed);
+        CHECK(request.limit_effort_ == 30.0f);
+    }
+    // Effort rejection precedes reference validation; never wash either input.
+    CHECK(check_brake_request(BrakeReferenceRequest{nan, 0.0f})
+          == BrakeRequestStatus::limit_effort_non_positive);
+    CHECK(check_brake_request(BrakeReferenceRequest{nan, 32768.0f})
+          == BrakeRequestStatus::limit_effort_out_of_range);
+}
+
 int main() {
     test_effort_limits();
     test_planning_limits();
     test_defaults_and_priority();
+    test_reference_limits();
     if (failures == 0) {
         std::puts("ALL PASS");
         return 0;

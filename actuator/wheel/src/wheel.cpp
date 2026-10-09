@@ -28,26 +28,41 @@ void Wheel::set_cmd(float speed_cmd) {
 }
 
 BrakeRequestStatus Wheel::brake(const ImmediateBrakeRequest& request) {
+    return hold_brake(
+        BrakeReferenceRequest{0.0f, request.limit_effort_}, true);
+}
+
+BrakeRequestStatus Wheel::track_brake(const BrakeReferenceRequest& request) {
+    return hold_brake(request, false);
+}
+
+BrakeRequestStatus Wheel::hold_brake(const BrakeReferenceRequest& request,
+                                    bool immediate) {
     const auto status = check::check_brake_request(request);
     if (status != BrakeRequestStatus::valid) {
         return status;
     }
 
-    if (!brake_request_) {
-        // Discard the previous motion command and control history on entry.
+    const bool entering = !brake_request_
+        || brake_request_->immediate_ != immediate;
+
+    if (entering) {
+        // Entry or an explicit mode switch discards previous control history.
         speed_cmd_ = 0.0f;
         planner_.reset();
         pid_.reset();
     }
 
     // Updating a held request must not reset control history every tick.
-    if (!brake_request_
+    if (entering
         || brake_request_->limit_effort_ != request.limit_effort_) {
         // Feedback for the previous bound does not describe the new bound.
         brake_limit_pos_ = false;
         brake_limit_neg_ = false;
     }
-    brake_request_ = request;
+    brake_request_ = HeldBrakeRequest{
+        request.speed_reference_, request.limit_effort_, immediate
+    };
     return BrakeRequestStatus::valid;
 }
 
@@ -99,7 +114,9 @@ UpdateReport Wheel::update(float dt) {
     auto pid_candidate = pid_;
     float reference = 0.0f;
 
-    if (!report.braking_) {
+    if (report.braking_) {
+        reference = brake_request_->speed_reference_;
+    } else {
         const auto planned = planner_candidate.solve(speed_cmd_, dt);
         report.planning_error_ = planned.error_;
 
@@ -172,6 +189,10 @@ UpdateReport Wheel::update(float dt) {
 }
 
 void Wheel::stop() {
+    // Keep the brake held, but never resume a previous nonzero reference.
+    if (brake_request_) {
+        brake_request_->speed_reference_ = 0.0f;
+    }
     brake_limit_pos_ = false;
     brake_limit_neg_ = false;
     speed_cmd_ = 0.0f;

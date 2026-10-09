@@ -13,7 +13,7 @@ float measure_speed(uint8_t motor_id, float dt);
 void set_effort(uint8_t motor_id, int16_t effort);
 ```
 
-`Wheel::update(dt)` 返回 `UpdateReport`。普通模式每拍按测量、受检规划、受检 PID、输出回调的顺序执行；急刹模式绕过规划器，直接以零速度为 PID 目标。构造时传入 `ctl::pid::Config`，Wheel 自己的规划配置仍是 `lunokhod::wheel::SmoothPlannerConfig`。输出须有限且落在 `int16_t` 可表示范围后才收窄；普通模式的越界输出被拒绝，不静默限幅。整数转换向零截断，小于 1 的 effort 幅值可能写为零。
+`Wheel::update(dt)` 返回 `UpdateReport`。普通模式每拍按测量、受检规划、受检 PID、输出回调的顺序执行；急刹模式绕过规划器，直接以零速度为 PID 目标，外部参考跟随同样绕过规划器，以已接受的参考为 PID 目标。构造时传入 `ctl::pid::Config`，Wheel 自己的规划配置仍是 `lunokhod::wheel::SmoothPlannerConfig`。输出须有限且落在 `int16_t` 可表示范围后才收窄；普通模式的越界输出被拒绝，不静默限幅。整数转换向零截断，小于 1 的 effort 幅值可能写为零。
 
 本轮迁移更新上游头路径、实际类型和限幅设置器；正值 `limit_out(m)` / `limit_i(m)` 改为 `out_range(m)` / `i_range(m)`。旧零/负值关闭限幅须显式使用 `ctl::pid::LimitMode::unlimited`，新版数字零表示钳死到零。规划器默认参数、正常输入回归与控制顺序保持；错误输入行为以固定上游契约为准。
 
@@ -21,15 +21,17 @@ Wheel 直接消费上游 `solve()` 结果并返回本拍错误。`dt` 必须有�
 
 ## 制动请求参数
 
-`brake_request.hpp` 定义急刹请求 `ImmediateBrakeRequest`、规划制动请求 `PlannedBrakeRequest` 和参数检查状态；`check_brake_request.hpp` 提供 `lunokhod::wheel::check::check_brake_request()` 的两个重载，并共用 `check_effort_limit()`。这些头文件不依赖 ctlkit。
+`brake_request.hpp` 定义急刹请求 `ImmediateBrakeRequest`、规划制动请求 `PlannedBrakeRequest`、外部制动参考请求 `BrakeReferenceRequest` 和参数检查状态；`check_brake_request.hpp` 提供 `lunokhod::wheel::check::check_brake_request()` 的三个重载，并共用 `check_effort_limit()`。这些头文件不依赖 ctlkit。
 
 effort 限制须有限、严格为正且不超过 `32767`，这是当前 `int16_t` 输出的对称表示范围，不是硬件能力判断。规划请求还要求减速度、jerk 上限有限且严格为正；多项错误按 effort、减速度、jerk 顺序返回第一项，不修改或限幅请求。`valid` 仅说明这些参数通过检查，既不保证规划数值可计算，也不保证硬件可实现；默认零值请求不能通过。
 
-Wheel 提供 `brake(ImmediateBrakeRequest)`、`has_brake_request()` 与 `release_brake()`。有效请求首次进入时清除旧速度命令并重置规划器/PID；重复有效请求更新参数而不重置控制历史，无效请求不改变现有命令或请求。保持请求期间的 `set_cmd()` 被丢弃；释放时恢复零速度目标，运动需要新的速度命令。查询只表示请求存在，不表示车轮已经停止；请求接收和释放本身不写硬件输出，释放也不代表滑行。`stop()` 的一次性清零行为不变，不解除已保持的请求。
+Wheel 提供 `brake(ImmediateBrakeRequest)`、`track_brake(BrakeReferenceRequest)`、`has_brake_request()` 与 `release_brake()`。有效请求首次进入，或急刹与外部参考跟随之间显式切换时，清除旧速度命令并重置规划器/PID；同一模式重复有效请求更新参数而不重置控制历史，无效请求不改变现有命令或请求。保持请求期间的 `set_cmd()` 被丢弃；释放时恢复零速度目标，运动需要新的速度命令。查询只表示请求存在，不表示车轮已经停止；请求接收和释放本身不写硬件输出，释放也不代表滑行。`stop()` 仍一次写出零并重置控制历史，不解除已保持的请求，同时把持有的参考归零以免恢复旧非零参考；下一拍 PID 仍可能产生非零 effort。
 
-持有急刹请求时，`update()` 使用零速度目标，并将有限的 PID 结果限制在请求的 `±limit_effort_` 内，再检查整数表示范围。Wheel 将上一成功制动拍到达上限的方向送入 PID 的 `Ports::limit_pos_` / `limit_neg_`；调用方须显式启用 `Config::conditional_integration(true)` 才会阻止继续向受限方向积累积分。默认关闭时保留原积分行为，不自动改写用户配置。PID 自身的输出斜坡仍有效；不保证每拍 effort 都与转速反向，也不保证物理瞬时停止。`PlannedBrakeRequest` 尚未接入执行，未实现滑行或停稳判定；库内测试不替代实车验收。参数检查可以在不开启 `LUNOKHOD_BUILD_WHEEL` 时独立消费和测试。
+`BrakeReferenceRequest::speed_reference_` 要求有限，允许正数、负数和零，非有限值上报 `speed_reference_non_finite`；先检查 effort，再检查参考。单位必须与 Wheel 命令和测量一致，没有自动 rad/s 或 rpm 转换。`track_brake()` 只接受并保持参考与 effort 上限，随后由 `update()` 跟随；未刷新时保持最后接受的参考。Wheel 不验证参考轨迹的零速目标、减速度或 jerk，有限参考也可能要求加速；请求有效不证明物理减速。该入口复用已有 PID、制动限幅和方向反馈，不引入梯形依赖，也不持有或推进 Playback。
 
-方向反馈只描述软件制动上限，不是车轮方向或驱动器测量，且在整数转换前产生。恰好到达边界也会提供反馈，但不一定触发 `brake_effort_limited_`。反馈只在成功拍提交，错误拍和无效请求保留原反馈；首次进入、上限改变、释放或 `stop()` 时清除，相同请求重复提交不清除。上限改变仅清除旧方向事实，不额外重置 PID 历史。
+持有急刹请求时，`update()` 使用零速度目标，外部参考跟随使用持有的参考；两者均将有限的 PID 结果限制在请求的 `±limit_effort_` 内，再检查整数表示范围。Wheel 将上一成功制动拍到达上限的方向送入 PID 的 `Ports::limit_pos_` / `limit_neg_`；调用方须显式启用 `Config::conditional_integration(true)` 才会阻止继续向受限方向积累积分。默认关闭时保留原积分行为，不自动改写用户配置。PID 自身的输出斜坡仍有效；不保证每拍 effort 都与转速反向，也不保证物理瞬时停止。Wheel 尚不直接执行 `PlannedBrakeRequest`，Playback 与 Wheel 的联合执行编排、滑行和停稳判定仍未完成；库内测试不替代实车验收。参数检查可以在不开启 `LUNOKHOD_BUILD_WHEEL` 时独立消费和测试。
+
+方向反馈只描述软件制动上限，不是车轮方向或驱动器测量，且在整数转换前产生。恰好到达边界也会提供反馈，但不一定触发 `brake_effort_limited_`。反馈只在成功拍提交，错误拍和无效请求保留原反馈；首次进入、模式切换、上限改变、释放或 `stop()` 时清除，同一模式、同一上限的参考刷新不清除。上限改变仅清除旧方向事实，不额外重置 PID 历史。
 
 该反馈有一成功拍延迟，首次跨界或上限变化后的一拍仍可能接受积分增量；条件积分不回算已有过量积分，也不覆盖 PID 输出斜坡、整数截断或硬件限幅。`pid_status_->i_blocked_` 表示本拍增量被条件积分阻止，是内部限制和外部反馈的综合结果，不单独标识触发来源；读取前须确认 `pid_status_` 有值。
 
@@ -39,7 +41,7 @@ Wheel 提供 `brake(ImmediateBrakeRequest)`、`has_brake_request()` 与 `release
 
 输入初始角速度为 rad/s、初始角加速度为 rad/s²；请求的减速度上限为 rad/s²，jerk 上限为 rad/s³。初始条件描述参考轨迹，不自动取自 Wheel 测量，也不隐含初始加速度为零。上游轨迹中的 `value_`、`rate_`、`accel_` 在这里分别表示角速度、角加速度和角 jerk；`limit_effort_` 参与请求检查，不参与轨迹计算。
 
-`BrakePlanResult::request_` 保存本次传入的原请求副本，包括被拒绝的 NaN、Inf 或越界参数；默认构造、尚未规划时为空，调用 `plan_brake()` 后无论成功或失败均有值。修改外部原请求不改变副本。有值仅表示输入留痕，不代表参数有效、轨迹可信或允许执行；公开结果仍可修改，消费者不能用该字段代替检查。保存的 effort 上限不参与轨迹计算，也尚未接入 Wheel 执行。结果布局有新增字段，消费者须重编译。
+`BrakePlanResult::request_` 保存本次传入的原请求副本，包括被拒绝的 NaN、Inf 或越界参数；默认构造、尚未规划时为空，调用 `plan_brake()` 后无论成功或失败均有值。修改外部原请求不改变副本。有值仅表示输入留痕，不代表参数有效、轨迹可信或允许执行；公开结果仍可修改，消费者不能用该字段代替检查。保存的 effort 上限不参与轨迹计算，也不会自动应用到 Wheel。结果布局有新增字段，消费者须重编译。
 
 报告区分未规划、请求被拒绝、规划失败与轨迹可用，并保留请求状态及原始上游规划错误。对应阶段未执行时，optional 字段为空。`ready` 仅表示已生成并检查轨迹，不表示调用方接受、硬件可跟随或已经停稳。初始加速度可能使轨迹穿越零速；这时保留轨迹并上报 `TargetIssue::insufficient_braking_span`，由调用方决定是否使用，不静默钳到零速。`plan_brake()` 本身不进行运行期的逐拍求值。
 
@@ -55,10 +57,12 @@ Wheel 提供 `brake(ImmediateBrakeRequest)`、`has_brake_request()` 与 `release
 
 ## 本拍报告与失败行为
 
-`update_report.hpp` 定义 `UpdateStatus` 与 `UpdateReport`，依赖 ctlkit 的数据类型，不依赖算法实现。报告区分周期、缺失回调、非有限测量、规划/PID 错误和输出错误；保留原始上游错误及成功试算的 PID 状态，单独标记请求限幅和输出回调是否调用。`pid_status_` 为空表示本拍没有成功的 PID 试算，不读取上拍状态冒充本拍结果。`braking_` 只表示急刹分支被选择；`completed` 只表示计算完成并调用回调，回调的 void 接口不能确认硬件已执行。
+`update_report.hpp` 定义 `UpdateStatus` 与 `UpdateReport`，依赖 ctlkit 的数据类型，不依赖算法实现。报告区分周期、缺失回调、非有限测量、规划/PID 错误和输出错误；保留原始上游错误及成功试算的 PID 状态，单独标记请求限幅和输出回调是否调用。`pid_status_` 为空表示本拍没有成功的 PID 试算，不读取上拍状态冒充本拍结果。`braking_` 只表示持有的主动制动分支被选择，包括急刹与外部参考跟随，不区分这两种来源；`completed` 只表示计算完成并调用回调，回调的 void 接口不能确认硬件已执行。
 
 算法以副本试算，成功且输出可表示时才提交规划/PID 历史。失败不更新控制历史或 effort，不调用输出回调，也不自动清零、滑行或断电；硬件可能继续保持上一条输出，由调用方处理报告并决定故障响应。读取到的测量仍原样保留，包含非有限值。`effort()` 不是实测执行器输出。旧的普通调用可以忽略返回值继续编译，但会丢失这些事实；现有 chassis_loop 尚未传播报告。
 
-`speed_reference_` 是本拍交给 PID 的有效速度参考，单位沿用 Wheel 的速度命令和测量，不自动转换。普通模式报告 SmoothPlanner 的输出，急刹报告有值的零；周期、回调、测量或规划检查提前失败时为空，不沿用上拍参考。PID 或后续输出检查失败时仍保留本拍试算参考，不表示算法历史已提交或硬件已执行；它不是原始速度命令、实测转速或 effort。`UpdateReport` 布局有新增字段，消费者须重编译。
+请求接收与执行是两次独立调用；`update()` 失败不会撤销此前已接受的请求，也不撤销进入或切换模式时的重置。外部参考求值或请求检查失败后，继续调用 `update()` 跟随的是旧参考，不是新求值结果；故障响应由调用方决定。当前没有 Playback 与 Wheel 的联合提交保证，须分别读取求值、请求及执行报告。`Wheel` 的私有布局已改变，消费者须重编译；新增的请求状态也须核对穷尽 switch。
+
+`speed_reference_` 是本拍交给 PID 的有效速度参考，单位沿用 Wheel 的速度命令和测量，不自动转换。普通模式报告 SmoothPlanner 的输出，急刹报告有值的零，外部参考跟随报告持有的参考；周期、回调、测量或规划检查提前失败时为空，不沿用上拍参考。PID 或后续输出检查失败时仍保留本拍试算参考，不表示算法历史已提交或硬件已执行；它不是原始速度命令、实测转速或 effort。`UpdateReport` 布局有新增字段，消费者须重编译。
 
 接入见[集成指南](../../docs/public/INTEGRATION.md)。根工程开发构建后，独立验证使用 `ctest --test-dir build -L wheel --output-on-failure`。

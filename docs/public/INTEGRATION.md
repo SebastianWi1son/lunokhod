@@ -95,7 +95,9 @@ Wheel 直接使用受检 SmoothPlanner Solver 与 PID 的 `solve()`，默认规�
 
 `UpdateReport::speed_reference_` 为 optional，本拍得到有效参考并交给 PID 时有值：普通控制是规划后的速度，急刹是零。得到参考前失败时为空；PID 或后续输出检查失败仍保留本拍参考，不证明执行成功。单位与 Wheel 的速度命令、测量一致，无自动换算；读取前须确认有值。报告布局已增加字段，消费者须重编译。
 
-Wheel 已接入 `ImmediateBrakeRequest`：保持请求期间绕过规划器，以零速度为 PID 目标，将有限结果限制在请求的 effort 上限内，再检查整数转换范围。Wheel 将上一成功制动拍的方向限制反馈给 PID；须由调用方显式配置 `conditional_integration(true)` 才参与条件积分，默认不启用。该反馈有一成功拍延迟，不回算已有过量积分，也不覆盖输出斜坡或硬件限幅。规划制动参考轨迹可独立生成，但尚未接入 Wheel 执行；滑行、停稳判定与实车验收也尚未完成。请求 valid、报告 completed 或回调被调用都不能证明轮子已经停止，详见 [Wheel](../../actuator/wheel/README.md)。
+Wheel 已接入 `ImmediateBrakeRequest`：保持请求期间绕过规划器，以零速度为 PID 目标，将有限结果限制在请求的 effort 上限内，再检查整数转换范围。Wheel 将上一成功制动拍的方向限制反馈给 PID；须由调用方显式配置 `conditional_integration(true)` 才参与条件积分，默认不启用。该反馈有一成功拍延迟，不回算已有过量积分，也不覆盖输出斜坡或硬件限幅。规划制动参考轨迹可独立生成；Wheel 已能跟随外部参考，但尚未提供 Playback 与 Wheel 的联合执行编排。滑行、停稳判定与实车验收也尚未完成。请求 valid、报告 completed 或回调被调用都不能证明轮子已经停止，详见 [Wheel](../../actuator/wheel/README.md)。
+
+外部参考使用 `Wheel::track_brake(BrakeReferenceRequest{speed_reference, limit_effort})`，检查通过后由 `update(dt)` 跟随，绕过 SmoothPlanner 并复用制动 effort 上限与方向反馈；普通 Wheel 不新增梯形依赖。参考须有限且与 Wheel 命令和测量同单位，没有自动 rad/s 与 rpm 转换，也不验证轨迹约束。请求先检查 effort 再检查参考，失败保留旧请求；同一模式刷新参考不重置 PID，急刹与外部参考跟随之间显式切换会重置。请求接收本身不写输出，执行失败也不撤销已接受的请求或模式重置；未刷新时保持最后参考，须由调用方按分别返回的报告处理故障，不能把旧参考当作新求值。`stop()` 保留制动但把参考归零，释放制动后恢复普通零目标。`UpdateReport::braking_` 现在覆盖两种主动制动来源，`speed_reference_` 仍记录本拍交给 PID 的有效参考。Wheel 布局有变化，消费者须重编译并核对新增请求状态，完整语义见 [Wheel](../../actuator/wheel/README.md)。
 
 独立规划制动使用 `<actuator/wheel/plan_brake.hpp>`，消费者须提供同一 ctlkit 基线的梯形组件，不要求启用 Wheel：
 
@@ -107,7 +109,7 @@ target_link_libraries(fw PRIVATE lunokhod::core ctlkit::trapezoid)
 
 `lunokhod::wheel::plan_brake(request, initial_speed, initial_acceleration)` 显式接收参考轨迹的初始角速度和角加速度，单位分别为 rad/s、rad/s²；不自动换算 Wheel 或硬件的速度单位。返回 `BrakePlanResult`，包含轨迹可用状态、请求状态、上游错误及零速穿越问题。`ready` 可能同时带有 `insufficient_braking_span`，不是安全许可；调用方须审阅报告。该接口没有执行器输出或停稳判定，普通 Wheel 不新增梯形依赖。
 
-`BrakePlanResult::request_` 为原请求快照：默认构造时为空，调用规划后无论成功或失败均保留输入，包括脏参数与 effort 上限。它不是已验证请求或执行许可；公开结果被修改后也不能用该字段证明轨迹与请求一致。该新增字段改变结果布局，消费者须重编译，Wheel 执行行为不变。
+`BrakePlanResult::request_` 为原请求快照：默认构造时为空，调用规划后无论成功或失败均保留输入，包括脏参数与 effort 上限。它不是已验证请求或执行许可；公开结果被修改后也不能用该字段证明轨迹与请求一致。该新增字段改变结果布局，消费者须重编译；字段本身不触发 Wheel 执行。
 
 逐时刻求值包含 `<actuator/wheel/evaluate_brake.hpp>`，使用 `lunokhod::wheel::evaluate_brake(plan, elapsed)`，同样链接 core 与梯形组件。时间为从轨迹开始累计的有限非负秒数，不是本拍 `dt`，由调用方管理；函数不持有计时或推进状态。读取 `BrakeReferenceResult::reference_` 前须确认有值，才能得到角速度、角加速度及角 jerk。求值会检查规划可用性、时间、轨迹结构和数值，不自动拒绝规划的零速穿越问题，也不证明修改后的轨迹仍满足原约束。`profile_finished_` 只表示成功求值时已到达轨迹末尾，不是实车停稳；接口尚未接入 Wheel 执行。
 
