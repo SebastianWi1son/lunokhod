@@ -1,8 +1,12 @@
 #pragma once
 
+#include <actuator/wheel/brake_request.hpp>
+
 #include <pid/solver/pid_solver.hpp>
 #include <planning/smooth_planner/core/smooth_planner.hpp>
+
 #include <cstdint>
+#include <optional>
 
 namespace lunokhod::wheel {
 
@@ -24,12 +28,17 @@ public:
         SetEffortFn    set_effort);
 
     void set_cmd(float speed_cmd);
+    BrakeRequestStatus brake(const ImmediateBrakeRequest& request);
+    void release_brake();
+    bool has_brake_request() const;
     void update(float dt);
     void stop();
 
     float   get_speed() const;
     int16_t effort()    const;      // 最近一次 update() 算出的 effort（= 传给 SetEffortFn 的值；没 update 过 = 0）
 private:
+    // Empty means normal speed control; otherwise a brake request is held.
+    std::optional<ImmediateBrakeRequest> brake_request_;
     // --- Property ---
     uint8_t motor_id_;
     float speed_cmd_;

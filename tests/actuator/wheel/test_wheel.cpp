@@ -8,6 +8,7 @@
 
 #include <cstdio>
 #include <cmath>
+#include <limits>
 
 // 命名空间（2026-09-17）：全仓类型收进 lunokhod::（规则见 AGENTS.md §3）
 using namespace lunokhod::wheel;
@@ -166,12 +167,81 @@ static void test_wheel() {
     CHECK(w2.effort() == 0);                 // 空回调：不崩，且 stop 后仍是 0
 }
 
+static void test_brake_request_ownership() {
+    // A transparent planner and pure P controller give output = command - measure.
+    const SmoothPlannerConfig planner{1000.0f, 0.0f};
+    const auto proportional = ctl::pid::Config{}.kp(1.0f).out_range(1000.0f);
+    g_measured = 0.0f;
+    Wheel wheel(0, planner, proportional, fake_measure, fake_set_pwm);
+    CHECK(!wheel.has_brake_request());
+
+    wheel.set_cmd(5.0f);
+    CHECK(wheel.brake(ImmediateBrakeRequest{}) == BrakeRequestStatus::limit_effort_non_positive);
+    CHECK(!wheel.has_brake_request());
+    wheel.update(0.01f);
+    CHECK(wheel.effort() == 5);
+
+    const int calls_before_request = g_pwm_calls;
+    CHECK(wheel.brake(ImmediateBrakeRequest{100.0f}) == BrakeRequestStatus::valid);
+    CHECK(wheel.has_brake_request());
+    CHECK(g_pwm_calls == calls_before_request);
+    CHECK(wheel.effort() == 5);
+    CHECK(wheel.brake(ImmediateBrakeRequest{std::numeric_limits<float>::quiet_NaN()})
+          == BrakeRequestStatus::limit_effort_non_finite);
+    CHECK(wheel.has_brake_request());
+    CHECK(g_pwm_calls == calls_before_request);
+
+    wheel.set_cmd(8.0f);
+    wheel.update(0.01f);
+    CHECK(wheel.effort() == 0);
+    wheel.stop();
+    CHECK(wheel.has_brake_request());
+
+    const int calls_before_release = g_pwm_calls;
+    wheel.release_brake();
+    CHECK(!wheel.has_brake_request());
+    CHECK(g_pwm_calls == calls_before_release);
+    wheel.update(0.01f);
+    CHECK(wheel.effort() == 0);
+
+    wheel.set_cmd(7.0f);
+    wheel.release_brake();
+    wheel.update(0.01f);
+    CHECK(wheel.effort() == 7);
+
+    // Trapezoidal integration with e=-20000 and dt=.01: -100, -300, -500.
+    // Repeating, updating or rejecting a request must not reset this history.
+    const auto integral = ctl::pid::Config{}.ki(1.0f).out_range(1000.0f);
+    g_measured = 20000.0f;
+    Wheel integrating(1, planner, integral, fake_measure, fake_set_pwm);
+    CHECK(integrating.brake(ImmediateBrakeRequest{1000.0f}) == BrakeRequestStatus::valid);
+    integrating.update(0.01f);
+    CHECK(close(static_cast<float>(integrating.effort()), -100.0f, 1.0f));
+    CHECK(integrating.brake(ImmediateBrakeRequest{1000.0f}) == BrakeRequestStatus::valid);
+    integrating.update(0.01f);
+    CHECK(close(static_cast<float>(integrating.effort()), -300.0f, 1.0f));
+    CHECK(integrating.brake(ImmediateBrakeRequest{900.0f}) == BrakeRequestStatus::valid);
+    integrating.update(0.01f);
+    CHECK(close(static_cast<float>(integrating.effort()), -500.0f, 1.0f));
+    CHECK(integrating.brake(ImmediateBrakeRequest{0.0f})
+          == BrakeRequestStatus::limit_effort_non_positive);
+    integrating.update(0.01f);
+    CHECK(close(static_cast<float>(integrating.effort()), -700.0f, 1.0f));
+    CHECK(integrating.has_brake_request());
+    integrating.release_brake();
+    integrating.update(0.01f);
+    CHECK(close(static_cast<float>(integrating.effort()), -100.0f, 1.0f));
+    g_measured = 0.0f;
+    // Ownership tests do not certify the not-yet-implemented brake effort bound.
+}
+
 int main() {
     test_lpf();
     test_ramp();
     test_smooth_planner();
     test_pid();
     test_wheel();
+    test_brake_request_ownership();
 
     if (g_fails == 0) { printf("ALL PASS\n"); return 0; }
     printf("%d FAILED\n", g_fails);

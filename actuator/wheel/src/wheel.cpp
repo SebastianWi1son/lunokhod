@@ -1,4 +1,5 @@
 #include <actuator/wheel/wheel.hpp>
+#include <actuator/wheel/check_brake_request.hpp>
 
 namespace lunokhod::wheel {
 
@@ -13,7 +14,49 @@ Wheel::Wheel(uint8_t motor_id,
       measure_speed_(measure_speed), set_effort_(set_effort) {}
 
 
-void Wheel::set_cmd(float speed_cmd) { speed_cmd_ = speed_cmd; }
+void Wheel::set_cmd(float speed_cmd) {
+    // Speed commands cannot implicitly release a held brake request.
+    if (brake_request_) {
+        return;
+    }
+
+    speed_cmd_ = speed_cmd;
+}
+
+BrakeRequestStatus Wheel::brake(const ImmediateBrakeRequest& request) {
+    const auto status = check::check_brake_request(request);
+    if (status != BrakeRequestStatus::valid) {
+        return status;
+    }
+
+    if (!brake_request_) {
+        // Discard the previous motion command and control history on entry.
+        speed_cmd_ = 0.0f;
+        planner_.reset();
+        pid_.reset();
+    }
+
+    // Updating a held request must not reset control history every tick.
+    brake_request_ = request;
+    return BrakeRequestStatus::valid;
+}
+
+void Wheel::release_brake() {
+    if (!brake_request_) {
+        return;
+    }
+
+    brake_request_.reset();
+
+    // Resume normal control from zero, never from a stale motion command.
+    speed_cmd_ = 0.0f;
+    planner_.reset();
+    pid_.reset();
+}
+
+bool Wheel::has_brake_request() const {
+    return brake_request_.has_value();
+}
 
 void Wheel::update(float dt) {
     if (measure_speed_) { speed_cur_ = measure_speed_(motor_id_, dt); }     // get wheel speed

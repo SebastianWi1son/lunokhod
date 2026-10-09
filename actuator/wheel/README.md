@@ -25,6 +25,8 @@ Wheel 仍调用规划原语与 PID 的 `calc()`，尚未接入 SmoothPlanner 的
 
 effort 限制须有限、严格为正且不超过 `32767`，这是当前 `int16_t` 输出的对称表示范围，不是硬件能力判断。规划请求还要求减速度、jerk 上限有限且严格为正；多项错误按 effort、减速度、jerk 顺序返回第一项，不修改或限幅请求。`valid` 仅说明这些参数通过检查，既不保证规划数值可计算，也不保证硬件可实现；默认零值请求不能通过。
 
-当前 Wheel 尚未接入这些请求，不提供主动制动执行入口；现有 `stop()` 行为不变。参数检查可以在不开启 `LUNOKHOD_BUILD_WHEEL` 时独立消费和测试。
+Wheel 已提供 `brake(ImmediateBrakeRequest)`、`has_brake_request()` 与 `release_brake()`，目前只完成请求保持与释放。有效请求首次进入时清除旧速度命令并重置规划器/PID；重复有效请求更新参数而不重置控制历史，无效请求不改变现有命令或请求。保持请求期间的 `set_cmd()` 被丢弃；释放时恢复零速度目标，运动需要新的速度命令。查询只表示请求存在，不表示车轮已经停止；请求接收和释放本身不写硬件输出，释放也不代表滑行。`stop()` 的一次性清零行为不变，不解除已保持的请求。
+
+`update()` 尚未接入独立制动分支或请求的 effort 上限：清除速度命令后仍走原普通控制链路，本阶段不能用于硬件制动验收。`valid` 不代表制动已执行。参数检查可以在不开启 `LUNOKHOD_BUILD_WHEEL` 时独立消费和测试。
 
 接入见[集成指南](../../docs/public/INTEGRATION.md)。根工程开发构建后，独立验证使用 `ctest --test-dir build -L wheel --output-on-failure`。
