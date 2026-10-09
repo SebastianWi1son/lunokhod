@@ -93,7 +93,17 @@ Wheel 构造参数与 `WheelSetConfig::pid_` 直接声明为 `ctl::pid::Config`�
 
 Wheel 直接使用受检 SmoothPlanner Solver 与 PID 的 `solve()`，默认规划参数与普通模式的数学链路不变。`Wheel::update(dt)` 从 void 改为返回 `UpdateReport`；普通调用可以继续忽略结果，但调用方应读取错误、成功试算的 PID 状态和输出回调调用事实。保存旧成员函数指针类型等调用方须适配并重编译。`dt` 必须有限且在 `[1e-9, 0.5]` 秒内，不沿用 PID 的周期替换。失败不提交算法历史或写出 effort，既不自动输出零，也不表示断电；硬件可能继续保持上一条输出。完整 chassis_loop 尚未传播报告，不应由其正常输入回归推断已处理这些故障。
 
-Wheel 已接入 `ImmediateBrakeRequest`：保持请求期间绕过规划器，以零速度为 PID 目标，将有限结果限制在请求的 effort 上限内，再检查整数转换范围。Wheel 将上一成功制动拍的方向限制反馈给 PID；须由调用方显式配置 `conditional_integration(true)` 才参与条件积分，默认不启用。该反馈有一成功拍延迟，不回算已有过量积分，也不覆盖输出斜坡或硬件限幅。规划制动、滑行、停稳判定与实车验收尚未完成。请求 valid、报告 completed 或回调被调用都不能证明轮子已经停止，详见 [Wheel](../../actuator/wheel/README.md)。
+Wheel 已接入 `ImmediateBrakeRequest`：保持请求期间绕过规划器，以零速度为 PID 目标，将有限结果限制在请求的 effort 上限内，再检查整数转换范围。Wheel 将上一成功制动拍的方向限制反馈给 PID；须由调用方显式配置 `conditional_integration(true)` 才参与条件积分，默认不启用。该反馈有一成功拍延迟，不回算已有过量积分，也不覆盖输出斜坡或硬件限幅。规划制动参考轨迹可独立生成，但尚未接入 Wheel 执行；滑行、停稳判定与实车验收也尚未完成。请求 valid、报告 completed 或回调被调用都不能证明轮子已经停止，详见 [Wheel](../../actuator/wheel/README.md)。
+
+独立规划制动使用 `<actuator/wheel/plan_brake.hpp>`，消费者须提供同一 ctlkit 基线的梯形组件，不要求启用 Wheel：
+
+```cmake
+add_subdirectory(path/to/ctlkit external/ctlkit EXCLUDE_FROM_ALL)
+add_subdirectory(path/to/lunokhod external/lunokhod)
+target_link_libraries(fw PRIVATE lunokhod::core ctlkit::trapezoid)
+```
+
+`lunokhod::wheel::plan_brake(request, initial_speed, initial_acceleration)` 显式接收参考轨迹的初始角速度和角加速度，单位分别为 rad/s、rad/s²；不自动换算 Wheel 或硬件的速度单位。返回 `BrakePlanResult`，包含轨迹可用状态、请求状态、上游错误及零速穿越问题。`ready` 可能同时带有 `insufficient_braking_span`，不是安全许可；调用方须审阅报告，后续每拍求值仍须检查时间和数值。该接口没有执行器输出或停稳判定，普通 Wheel 不新增梯形依赖。
 
 本次提供 add_subdirectory 消费入口，不提供已完成的安装包或 find_package 接口。嵌入式与其他宿主仍须使用自身工具链验证。
 

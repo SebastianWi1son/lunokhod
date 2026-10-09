@@ -33,6 +33,14 @@ Wheel 提供 `brake(ImmediateBrakeRequest)`、`has_brake_request()` 与 `release
 
 该反馈有一成功拍延迟，首次跨界或上限变化后的一拍仍可能接受积分增量；条件积分不回算已有过量积分，也不覆盖 PID 输出斜坡、整数截断或硬件限幅。`pid_status_->i_blocked_` 表示本拍增量被条件积分阻止，是内部限制和外部反馈的综合结果，不单独标识触发来源；读取前须确认 `pid_status_` 有值。
 
+## 独立规划制动轨迹
+
+`brake_plan.hpp` 定义 `BrakePlanResult`，`plan_brake.hpp` 提供 `plan_brake(request, initial_speed, initial_acceleration)`，独立生成减速到零的参考轨迹，不接入 `Wheel::update()`，也不持有运行计时或写出 effort。它直接使用外部 ctlkit 的梯形规划数学与检查；消费者额外链接 `ctlkit::trapezoid`，普通 Wheel 的必要依赖仍只有 PID 与 SmoothPlanner。
+
+输入初始角速度为 rad/s、初始角加速度为 rad/s²；请求的减速度上限为 rad/s²，jerk 上限为 rad/s³。初始条件描述参考轨迹，不自动取自 Wheel 测量，也不隐含初始加速度为零。上游轨迹中的 `value_`、`rate_`、`accel_` 在这里分别表示角速度、角加速度和角 jerk；`limit_effort_` 参与请求检查，不参与轨迹计算。
+
+报告区分未规划、请求被拒绝、规划失败与轨迹可用，并保留请求状态及原始上游规划错误。对应阶段未执行时，optional 字段为空。`ready` 仅表示已生成并检查轨迹，不表示调用方接受、硬件可跟随或已经停稳。初始加速度可能使轨迹穿越零速；这时保留轨迹并上报 `TargetIssue::insufficient_braking_span`，由调用方决定是否使用，不静默钳到零速。每拍求值的时间和数值检查尚未由本接口提供。
+
 ## 本拍报告与失败行为
 
 `update_report.hpp` 定义 `UpdateStatus` 与 `UpdateReport`，依赖 ctlkit 的数据类型，不依赖算法实现。报告区分周期、缺失回调、非有限测量、规划/PID 错误和输出错误；保留原始上游错误及成功试算的 PID 状态，单独标记请求限幅和输出回调是否调用。`pid_status_` 为空表示本拍没有成功的 PID 试算，不读取上拍状态冒充本拍结果。`braking_` 只表示急刹分支被选择；`completed` 只表示计算完成并调用回调，回调的 void 接口不能确认硬件已执行。
