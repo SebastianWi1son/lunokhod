@@ -1,6 +1,10 @@
 #include <actuator/wheel/wheel.hpp>
 #include <actuator/wheel/check_brake_request.hpp>
 
+#include <algorithm>
+#include <cmath>
+#include <limits>
+
 namespace lunokhod::wheel {
 
 Wheel::Wheel(uint8_t motor_id,
@@ -58,12 +62,90 @@ bool Wheel::has_brake_request() const {
     return brake_request_.has_value();
 }
 
-void Wheel::update(float dt) {
-    if (measure_speed_) { speed_cur_ = measure_speed_(motor_id_, dt); }     // get wheel speed
-    const float planned_cmd = planner_.calc(speed_cmd_, dt);                // smooth planner
-    const float out_effort  = pid_.calc(planned_cmd, speed_cur_, dt);       // wheel speed loop
-    effort_ = static_cast<int16_t>(out_effort);                             // 显式收窄（P23）
-    if (set_effort_) { set_effort_(motor_id_, effort_); }                   // set effort
+UpdateReport Wheel::update(float dt) {
+    UpdateReport report;
+    report.braking_ = brake_request_.has_value();
+
+    // Reject periods that PID would replace, keeping one dt for the whole tick.
+    if (!std::isfinite(dt) || dt < 1e-9f || dt > 0.5f) {
+        report.status_ = UpdateStatus::invalid_dt;
+        return report;
+    }
+    if (!measure_speed_) {
+        report.status_ = UpdateStatus::measurement_unavailable;
+        return report;
+    }
+    if (!set_effort_) {
+        report.status_ = UpdateStatus::output_unavailable;
+        return report;
+    }
+
+    speed_cur_ = measure_speed_(motor_id_, dt);
+    if (!std::isfinite(speed_cur_)) {
+        report.status_ = UpdateStatus::measurement_non_finite;
+        return report;
+    }
+
+    // Commit control history only when this tick can issue a valid effort.
+    auto planner_candidate = planner_;
+    auto pid_candidate = pid_;
+    float reference = 0.0f;
+
+    if (!report.braking_) {
+        const auto planned = planner_candidate.solve(speed_cmd_, dt);
+        report.planning_error_ = planned.error_;
+
+        if (planned.error_ != ctl::signal::SignalError::none) {
+            report.status_ = UpdateStatus::planning_failed;
+            return report;
+        }
+
+        reference = planned.value_;
+    }
+
+    const auto solved = pid_candidate.solve(reference, speed_cur_, dt);
+    report.pid_error_ = solved.error_;
+
+    if (solved.error_ != ctl::pid::Error::none) {
+        report.status_ = UpdateStatus::pid_failed;
+        return report;
+    }
+
+    report.pid_status_ = pid_candidate.status();
+
+    float output = solved.value_;
+    if (!std::isfinite(output)) {
+        report.status_ = UpdateStatus::effort_non_finite;
+        return report;
+    }
+
+    if (report.braking_) {
+        const float limit = brake_request_->limit_effort_;
+        const float limited = std::clamp(output, -limit, limit);
+
+        report.brake_effort_limited_ = limited != output;
+        output = limited;
+    }
+
+    constexpr float min_effort =
+        static_cast<float>(std::numeric_limits<int16_t>::min());
+    constexpr float max_effort =
+        static_cast<float>(std::numeric_limits<int16_t>::max());
+
+    if (output < min_effort || output > max_effort) {
+        report.status_ = UpdateStatus::effort_out_of_range;
+        return report;
+    }
+
+    planner_ = planner_candidate;
+    pid_ = pid_candidate;
+
+    effort_ = static_cast<int16_t>(output);
+    set_effort_(motor_id_, effort_);
+
+    report.output_callback_called_ = true;
+    report.status_ = UpdateStatus::completed;
+    return report;
 }
 
 void Wheel::stop() {

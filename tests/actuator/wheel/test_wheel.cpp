@@ -8,6 +8,7 @@
 
 #include <cstdio>
 #include <cmath>
+#include <initializer_list>
 #include <limits>
 
 // 命名空间（2026-09-17）：全仓类型收进 lunokhod::（规则见 AGENTS.md §3）
@@ -232,7 +233,206 @@ static void test_brake_request_ownership() {
     integrating.update(0.01f);
     CHECK(close(static_cast<float>(integrating.effort()), -100.0f, 1.0f));
     g_measured = 0.0f;
-    // Ownership tests do not certify the not-yet-implemented brake effort bound.
+    // These anchors exercise request ownership; execution has separate tests.
+}
+
+static void test_immediate_brake_execution() {
+    CHECK(UpdateReport{}.status_ == UpdateStatus::not_updated);
+    const SmoothPlannerConfig planner{1000.0f, 0.0f};
+    const auto proportional = ctl::pid::Config{}.kp(2.0f).out_range(100000.0f);
+    g_measured = 0.0f;
+    Wheel wheel(0, planner, proportional, fake_measure, fake_set_pwm);
+    wheel.set_cmd(5.0f);
+    auto report = wheel.update(0.01f);
+    CHECK(report.status_ == UpdateStatus::completed);
+    CHECK(!report.braking_ && report.output_callback_called_);
+    CHECK(report.pid_status_.has_value());
+    CHECK(wheel.effort() == 10);
+
+    CHECK(wheel.brake(ImmediateBrakeRequest{30.0f}) == BrakeRequestStatus::valid);
+    // Pure P: effort = 2 * (zero reference - measured speed).
+    g_measured = 10.0f;
+    report = wheel.update(0.01f);
+    CHECK(report.status_ == UpdateStatus::completed && report.braking_);
+    CHECK(report.output_callback_called_ && !report.brake_effort_limited_);
+    CHECK(wheel.effort() == -20);
+    g_measured = -10.0f;
+    report = wheel.update(0.01f);
+    CHECK(report.status_ == UpdateStatus::completed && wheel.effort() == 20);
+
+    g_measured = 100.0f;
+    report = wheel.update(0.01f);
+    CHECK(report.brake_effort_limited_ && wheel.effort() == -30);
+    g_measured = -100.0f;
+    report = wheel.update(0.01f);
+    CHECK(report.brake_effort_limited_ && wheel.effort() == 30);
+    g_measured = 15.0f;
+    report = wheel.update(0.01f);
+    CHECK(!report.brake_effort_limited_ && wheel.effort() == -30);
+
+    // A finite PID result may be constrained before integer conversion.
+    g_measured = 20000.0f;
+    report = wheel.update(0.01f);
+    CHECK(report.status_ == UpdateStatus::completed);
+    CHECK(report.brake_effort_limited_ && wheel.effort() == -30);
+
+    wheel.set_cmd(100.0f);
+    g_measured = 0.0f;
+    report = wheel.update(0.01f);
+    CHECK(report.braking_ && wheel.effort() == 0);
+    wheel.release_brake();
+    report = wheel.update(0.01f);
+    CHECK(!report.braking_ && wheel.effort() == 0);
+
+    // The brake branch does not consume planner configuration.
+    Wheel bypass(1, {-1.0f, 0.0f}, proportional, fake_measure, fake_set_pwm);
+    CHECK(bypass.brake(ImmediateBrakeRequest{30.0f}) == BrakeRequestStatus::valid);
+    g_measured = 10.0f;
+    report = bypass.update(0.01f);
+    CHECK(report.status_ == UpdateStatus::completed && bypass.effort() == -20);
+    bypass.release_brake();
+    report = bypass.update(0.01f);
+    CHECK(report.status_ == UpdateStatus::planning_failed);
+    CHECK(report.planning_error_ == ctl::signal::SignalError::invalid_configuration);
+
+    // PID and request saturation describe two distinct constraints.
+    const auto limited_pid = ctl::pid::Config{}.kp(2.0f).out_range(10.0f);
+    Wheel saturated(2, planner, limited_pid, fake_measure, fake_set_pwm);
+    CHECK(saturated.brake(ImmediateBrakeRequest{5.0f}) == BrakeRequestStatus::valid);
+    report = saturated.update(0.01f);
+    CHECK(report.status_ == UpdateStatus::completed && saturated.effort() == -5);
+    CHECK(report.pid_status_ && report.pid_status_->out_saturated_);
+    CHECK(report.brake_effort_limited_);
+
+    // Fractional effort bounds remain valid; integer conversion truncates.
+    CHECK(saturated.brake(ImmediateBrakeRequest{0.5f}) == BrakeRequestStatus::valid);
+    report = saturated.update(0.01f);
+    CHECK(report.brake_effort_limited_ && saturated.effort() == 0);
+    g_measured = 0.0f;
+}
+
+static void test_wheel_update_failures() {
+    const SmoothPlannerConfig planner{1000.0f, 0.0f};
+    const auto proportional = ctl::pid::Config{}.kp(2.0f).out_range(100000.0f);
+    g_measured = 0.0f;
+    Wheel wheel(0, planner, proportional, fake_measure, fake_set_pwm);
+    wheel.set_cmd(5.0f);
+    CHECK(wheel.update(0.01f).status_ == UpdateStatus::completed);
+    const int calls_before = g_pwm_calls;
+
+    const float invalid_periods[] = {
+        0.0f, -0.01f, 1e-10f, 0.6f,
+        std::nextafter(1e-9f, 0.0f), std::nextafter(0.5f, 1.0f),
+        std::numeric_limits<float>::quiet_NaN(),
+        std::numeric_limits<float>::infinity(),
+        -std::numeric_limits<float>::infinity(),
+    };
+    for (const float dt : invalid_periods) {
+        const auto report = wheel.update(dt);
+        CHECK(report.status_ == UpdateStatus::invalid_dt);
+        CHECK(!report.output_callback_called_ && !report.pid_status_);
+        CHECK(g_pwm_calls == calls_before && wheel.effort() == 10);
+    }
+
+    for (const float bad_measure : {std::numeric_limits<float>::quiet_NaN(),
+                                   std::numeric_limits<float>::infinity()}) {
+        g_measured = bad_measure;
+        const auto report = wheel.update(0.01f);
+        CHECK(report.status_ == UpdateStatus::measurement_non_finite);
+        CHECK(!report.output_callback_called_ && !report.pid_status_);
+        CHECK(!std::isfinite(wheel.get_speed()));
+        CHECK(g_pwm_calls == calls_before && wheel.effort() == 10);
+    }
+    g_measured = 0.0f;
+    for (const float bad_command : {std::numeric_limits<float>::quiet_NaN(),
+                                   std::numeric_limits<float>::infinity()}) {
+        wheel.set_cmd(bad_command);
+        const auto report = wheel.update(0.01f);
+        CHECK(report.status_ == UpdateStatus::planning_failed);
+        CHECK(report.planning_error_ == ctl::signal::SignalError::invalid_input);
+        CHECK(!report.output_callback_called_ && !report.pid_status_);
+        CHECK(g_pwm_calls == calls_before && wheel.effort() == 10);
+    }
+    wheel.set_cmd(5.0f);
+    CHECK(wheel.update(0.01f).status_ == UpdateStatus::completed);
+    CHECK(wheel.effort() == 10);
+
+    CHECK(wheel.brake(ImmediateBrakeRequest{30.0f}) == BrakeRequestStatus::valid);
+    for (const float dt : {1e-9f, 0.5f}) {
+        const auto report = wheel.update(dt);
+        CHECK(report.status_ == UpdateStatus::completed);
+        CHECK(report.pid_status_ && !report.pid_status_->dt_rejected_);
+    }
+
+    const int calls_before_missing = g_pwm_calls;
+    Wheel no_measure(1, planner, proportional, nullptr, fake_set_pwm);
+    CHECK(no_measure.update(0.01f).status_ == UpdateStatus::measurement_unavailable);
+    Wheel no_output(1, planner, proportional, fake_measure, nullptr);
+    CHECK(no_output.update(0.01f).status_ == UpdateStatus::output_unavailable);
+    CHECK(g_pwm_calls == calls_before_missing);
+
+    const auto invalid_pid = ctl::pid::Config{}
+        .kp(std::numeric_limits<float>::quiet_NaN());
+    Wheel bad_pid(1, planner, invalid_pid, fake_measure, fake_set_pwm);
+    auto report = bad_pid.update(0.01f);
+    CHECK(report.status_ == UpdateStatus::pid_failed);
+    CHECK(report.pid_error_ == ctl::pid::Error::invalid_configuration);
+    CHECK(!report.pid_status_ && !report.output_callback_called_);
+
+    const auto overflowing_pid = ctl::pid::Config{}
+        .kp(std::numeric_limits<float>::max()).out_range(ctl::pid::LimitMode::unlimited);
+    Wheel numerical(1, planner, overflowing_pid, fake_measure, fake_set_pwm);
+    CHECK(numerical.brake(ImmediateBrakeRequest{30.0f}) == BrakeRequestStatus::valid);
+    g_measured = std::numeric_limits<float>::max();
+    report = numerical.update(0.01f);
+    CHECK(report.status_ == UpdateStatus::pid_failed);
+    CHECK(report.pid_error_ == ctl::pid::Error::numerical_failure);
+    CHECK(!report.output_callback_called_ && !report.brake_effort_limited_);
+    g_measured = 0.0f;
+}
+
+static void test_wheel_failed_tick_history() {
+    g_measured = 0.0f;
+    const auto proportional = ctl::pid::Config{}.kp(4000.0f).out_range(100000.0f);
+    Wheel planner_history(0, {1000.0f, 0.0f}, proportional, fake_measure, fake_set_pwm);
+    planner_history.set_cmd(1000.0f);
+    const int calls_before = g_pwm_calls;
+    auto report = planner_history.update(0.01f);
+    // Ramp candidate = 10; pure P output = 40000, outside int16_t.
+    CHECK(report.status_ == UpdateStatus::effort_out_of_range);
+    CHECK(report.pid_status_ && !report.output_callback_called_);
+    CHECK(g_pwm_calls == calls_before && planner_history.effort() == 0);
+    planner_history.set_cmd(0.0f);
+    // A leaked ramp state of 10 would produce 9 here, not zero.
+    report = planner_history.update(0.001f);
+    CHECK(report.status_ == UpdateStatus::completed && planner_history.effort() == 0);
+
+    const auto integral = ctl::pid::Config{}.ki(1000.0f).out_range(100000.0f);
+    Wheel pid_history(1, {1e7f, 0.0f}, integral, fake_measure, fake_set_pwm);
+    pid_history.set_cmd(10000.0f);
+    report = pid_history.update(0.01f);
+    // First integral candidate = 1000 * .01 * (10000 + 0) / 2 = 50000.
+    CHECK(report.status_ == UpdateStatus::effort_out_of_range);
+    pid_history.set_cmd(0.0f);
+    report = pid_history.update(0.01f);
+    CHECK(report.status_ == UpdateStatus::completed && pid_history.effort() == 0);
+
+    const auto identity = ctl::pid::Config{}.kp(1.0f).out_range(100000.0f);
+    Wheel conversion(2, {1e9f, 0.0f}, identity, fake_measure, fake_set_pwm);
+    for (const float value : {32767.0f, -32768.0f}) {
+        conversion.set_cmd(value);
+        report = conversion.update(0.01f);
+        CHECK(report.status_ == UpdateStatus::completed);
+        CHECK(static_cast<float>(conversion.effort()) == value);
+    }
+    for (const float value : {std::nextafter(32767.0f, 40000.0f),
+                             std::nextafter(-32768.0f, -40000.0f)}) {
+        conversion.set_cmd(value);
+        const int before = g_pwm_calls;
+        report = conversion.update(0.01f);
+        CHECK(report.status_ == UpdateStatus::effort_out_of_range);
+        CHECK(g_pwm_calls == before && conversion.effort() == -32768);
+    }
 }
 
 int main() {
@@ -242,6 +442,9 @@ int main() {
     test_pid();
     test_wheel();
     test_brake_request_ownership();
+    test_immediate_brake_execution();
+    test_wheel_update_failures();
+    test_wheel_failed_tick_history();
 
     if (g_fails == 0) { printf("ALL PASS\n"); return 0; }
     printf("%d FAILED\n", g_fails);

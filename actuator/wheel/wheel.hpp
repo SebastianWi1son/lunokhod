@@ -1,9 +1,10 @@
 #pragma once
 
 #include <actuator/wheel/brake_request.hpp>
+#include <actuator/wheel/update_report.hpp>
 
 #include <pid/solver/pid_solver.hpp>
-#include <planning/smooth_planner/core/smooth_planner.hpp>
+#include <planning/smooth_planner/solver/smooth_planner_solver.hpp>
 
 #include <cstdint>
 #include <optional>
@@ -31,11 +32,13 @@ public:
     BrakeRequestStatus brake(const ImmediateBrakeRequest& request);
     void release_brake();
     bool has_brake_request() const;
-    void update(float dt);
+    // Failures do not invoke SetEffortFn or commit controller history.
+    UpdateReport update(float dt);
     void stop();
 
     float   get_speed() const;
-    int16_t effort()    const;      // 最近一次 update() 算出的 effort（= 传给 SetEffortFn 的值；没 update 过 = 0）
+    // Most recently issued effort, not a measured actuator output.
+    int16_t effort()    const;
 private:
     // Empty means normal speed control; otherwise a brake request is held.
     std::optional<ImmediateBrakeRequest> brake_request_;
@@ -45,7 +48,7 @@ private:
     float speed_cur_;
     int16_t effort_;                        // 最近一次 update() 算出的 effort（P26 单轮状态）
     // --- DSP Tools ---
-    ctl::planning::smooth_planner::SmoothPlanner planner_;
+    ctl::planning::smooth_planner::Solver planner_;
     ctl::pid::PID pid_;
     // --- Injective Func ---
     MeasureSpeedFn measure_speed_;

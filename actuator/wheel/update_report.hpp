@@ -1,0 +1,42 @@
+#pragma once
+
+#include <pid/solver/contracts/result.hpp>
+#include <signal/shared/error.hpp>
+
+#include <optional>
+
+namespace lunokhod::wheel {
+
+enum class UpdateStatus {
+    not_updated,
+    completed,
+    invalid_dt,
+    measurement_unavailable,
+    output_unavailable,
+    measurement_non_finite,
+    planning_failed,
+    pid_failed,
+    effort_non_finite,
+    effort_out_of_range,
+};
+
+struct UpdateReport {
+    UpdateStatus status_ = UpdateStatus::not_updated;
+
+    // Selects the immediate-brake branch; this is not a stopping observation.
+    bool braking_ = false;
+
+    ctl::signal::SignalError planning_error_ =
+        ctl::signal::SignalError::none;
+    ctl::pid::Error pid_error_ = ctl::pid::Error::none;
+
+    // Present only after a successful PID calculation in this tick.
+    std::optional<ctl::pid::Status> pid_status_;
+
+    bool brake_effort_limited_ = false;
+
+    // Callback invocation does not acknowledge physical actuation.
+    bool output_callback_called_ = false;
+};
+
+}  // namespace lunokhod::wheel
