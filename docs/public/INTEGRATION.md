@@ -111,6 +111,8 @@ target_link_libraries(fw PRIVATE lunokhod::core ctlkit::trapezoid)
 
 本次提供 add_subdirectory 消费入口，不提供已完成的安装包或 find_package 接口。嵌入式与其他宿主仍须使用自身工具链验证。
 
+需要按拍推进参考轨迹时包含 `<actuator/wheel/brake_playback.hpp>`，使用 `lunokhod::wheel::BrakePlayback`，同样链接 core 与 `ctlkit::trapezoid`，无需启用 Wheel。调用方先审阅并接受规划（包括零速穿越问题），再 `start(plan)`；成功的 start 从零时刻重启，失败不覆盖现有播放。`advance(dt)` 只在求值成功时提交参考时间，非法步长、时间不可表示或求值失败不推进；`elapsed()` 不是墙上时钟。复制对象试算并丢弃副本可以不提交进度，但不能推断硬件或现实时间暂停。`reset()` 不操作硬件，轨迹结束也不自动释放制动。该模块尚未接入 Wheel 的 PID、effort 限幅或报告链路，具体行为见 [Wheel](../../actuator/wheel/README.md)。
+
 ## 2.x 迁移
 
 本次重组改变 include 路径、模型 namespace 和构建目标；不提供旧路径或旧名称兼容转发。下游应固定旧 SHA，或一起更新到新接口，不能混用两套搜索路径。

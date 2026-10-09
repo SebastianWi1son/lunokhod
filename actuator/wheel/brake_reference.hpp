@@ -11,6 +11,8 @@ enum class BrakeReferenceStatus {
     not_evaluated,
     plan_unavailable,
     elapsed_rejected,
+    dt_rejected,
+    elapsed_unrepresentable,
     profile_rejected,
     evaluation_failed,
     ready,
