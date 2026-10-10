@@ -1,5 +1,5 @@
 #include <actuator/wheel/wheel.hpp>
-#include <actuator/wheel/check_brake_request.hpp>
+#include <actuator/wheel/shared/check_brake_request.hpp>
 
 #include <algorithm>
 #include <cmath>

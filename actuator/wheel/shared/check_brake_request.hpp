@@ -1,6 +1,6 @@
 #pragma once
 
-#include <actuator/wheel/brake_request.hpp>
+#include <actuator/wheel/shared/brake_request.hpp>
 
 #include <cmath>
 #include <cstdint>

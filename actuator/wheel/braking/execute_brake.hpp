@@ -1,8 +1,8 @@
 #pragma once
 
-#include <actuator/wheel/brake_execution_report.hpp>
-#include <actuator/wheel/brake_playback.hpp>
-#include <actuator/wheel/check_brake_request.hpp>
+#include <actuator/wheel/braking/brake_execution_report.hpp>
+#include <actuator/wheel/braking/brake_playback.hpp>
+#include <actuator/wheel/shared/check_brake_request.hpp>
 #include <actuator/wheel/wheel.hpp>
 
 #include <cmath>

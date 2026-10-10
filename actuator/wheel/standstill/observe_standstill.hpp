@@ -1,6 +1,6 @@
 #pragma once
 
-#include <actuator/wheel/standstill_report.hpp>
+#include <actuator/wheel/standstill/standstill_report.hpp>
 
 #include <cmath>
 

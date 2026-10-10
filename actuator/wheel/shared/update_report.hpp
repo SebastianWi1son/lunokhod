@@ -1,6 +1,6 @@
 #pragma once
 
-#include <actuator/wheel/output_mode.hpp>
+#include <actuator/wheel/shared/output_mode.hpp>
 
 #include <pid/solver/contracts/result.hpp>
 #include <signal/shared/error.hpp>

@@ -1,6 +1,6 @@
 #pragma once
 
-#include <actuator/wheel/brake_request.hpp>
+#include <actuator/wheel/shared/brake_request.hpp>
 #include <planning/trapezoid/solver/contracts/result.hpp>
 
 #include <optional>

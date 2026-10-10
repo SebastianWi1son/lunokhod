@@ -21,9 +21,19 @@ Wheel、Playback 和观察器由调用方串行访问；回调须同步返回，
 
 Wheel 直接消费上游 `solve()` 结果并返回本拍错误。`dt` 必须有限且在 `[1e-9, 0.5]` 秒内；超范围时拒绝本拍，不使用 PID 的 1 ms 周期替换，避免规划与 PID 采用不同的时间步长。新头路径与类型映射见[集成指南](../../docs/public/INTEGRATION.md)。
 
+## 源码组织
+
+`wheel.hpp` 与 `wheel.cpp` 直接位于本目录根，分别提供 Wheel 接口与编译实现，不另设 src 或转发门面。其余文件按职责组织：
+
+- `shared/`：Wheel 内部共同消费的制动请求、请求检查、输出模式和逐拍报告；不提升为全库共享内容。
+- `braking/`：制动轨迹的规划、求值、播放、结果数据与联合执行；只有联合执行入口进一步依赖 Wheel。
+- `standstill/`：独立停稳条件观察与报告，不操作执行器。
+
+文件名、类型与 `lunokhod::wheel` namespace 不变，目录不增设 namespace。Wheel 门面不聚合可选轨迹和停稳观察；数据头即使与实现同目录，也不包含实现。子头文件消费者须更新 include 路径，不提供旧路径兼容壳；构建目标及依赖保持不变。
+
 ## 制动请求参数
 
-`brake_request.hpp` 定义急刹请求 `ImmediateBrakeRequest`、规划制动请求 `PlannedBrakeRequest`、外部制动参考请求 `BrakeReferenceRequest` 和参数检查状态；`check_brake_request.hpp` 提供 `lunokhod::wheel::check::check_brake_request()` 的三个重载，并共用 `check_effort_limit()`。这些头文件不依赖 ctlkit。
+`shared/brake_request.hpp` 定义急刹请求 `ImmediateBrakeRequest`、规划制动请求 `PlannedBrakeRequest`、外部制动参考请求 `BrakeReferenceRequest` 和参数检查状态；`shared/check_brake_request.hpp` 提供 `lunokhod::wheel::check::check_brake_request()` 的三个重载，并共用 `check_effort_limit()`。这些头文件不依赖 ctlkit。
 
 effort 限制须有限、严格为正且不超过 `32767`，这是当前 `int16_t` 输出的对称表示范围，不是硬件能力判断。规划请求还要求减速度、jerk 上限有限且严格为正；多项错误按 effort、减速度、jerk 顺序返回第一项，不修改或限幅请求。`valid` 仅说明这些参数通过检查，既不保证规划数值可计算，也不保证硬件可实现；默认零值请求不能通过。
 
@@ -39,7 +49,7 @@ Wheel 提供 `brake(ImmediateBrakeRequest)`、`track_brake(BrakeReferenceRequest
 
 ## 独立规划制动轨迹
 
-`brake_plan.hpp` 定义 `BrakePlanResult`，`plan_brake.hpp` 提供 `plan_brake(request, initial_speed, initial_acceleration)`，独立生成减速到零的参考轨迹，不接入 `Wheel::update()`，也不持有运行计时或写出 effort。它直接使用外部 ctlkit 的梯形规划数学与检查；消费者额外链接 `ctlkit::trapezoid`，普通 Wheel 的必要依赖仍只有 PID 与 SmoothPlanner。
+`braking/brake_plan.hpp` 定义 `BrakePlanResult`，`braking/plan_brake.hpp` 提供 `plan_brake(request, initial_speed, initial_acceleration)`，独立生成减速到零的参考轨迹，不接入 `Wheel::update()`，也不持有运行计时或写出 effort。它直接使用外部 ctlkit 的梯形规划数学与检查；消费者额外链接 `ctlkit::trapezoid`，普通 Wheel 的必要依赖仍只有 PID 与 SmoothPlanner。
 
 输入初始角速度为 rad/s、初始角加速度为 rad/s²；请求的减速度上限为 rad/s²，jerk 上限为 rad/s³。初始条件描述参考轨迹，不自动取自 Wheel 测量，也不隐含初始加速度为零。上游轨迹中的 `value_`、`rate_`、`accel_` 在这里分别表示角速度、角加速度和角 jerk；`limit_effort_` 参与请求检查，不参与轨迹计算。
 
@@ -47,11 +57,11 @@ Wheel 提供 `brake(ImmediateBrakeRequest)`、`track_brake(BrakeReferenceRequest
 
 报告区分未规划、请求被拒绝、规划失败与轨迹可用，并保留请求状态及原始上游规划错误。对应阶段未执行时，optional 字段为空。`ready` 仅表示已生成并检查轨迹，不表示调用方接受、硬件可跟随或已经停稳。初始加速度可能使轨迹穿越零速；这时保留轨迹并上报 `TargetIssue::insufficient_braking_span`，由调用方决定是否使用，不静默钳到零速。`plan_brake()` 本身不进行运行期的逐拍求值。
 
-`brake_reference.hpp` 定义 `BrakeReferenceResult`，`evaluate_brake.hpp` 提供 `evaluate_brake(plan, elapsed)`，受检读取一个时刻的参考值，依赖同一外部 `ctlkit::trapezoid`。`elapsed` 是从轨迹开始累计的秒数，不是本拍 `dt`；必须有限且非负，零秒合法。函数没有内部计时，允许重复查询或先查后面的时刻再查前面，不推进或修改轨迹。
+`braking/brake_reference.hpp` 定义 `BrakeReferenceResult`，`braking/evaluate_brake.hpp` 提供 `evaluate_brake(plan, elapsed)`，受检读取一个时刻的参考值，依赖同一外部 `ctlkit::trapezoid`。`elapsed` 是从轨迹开始累计的秒数，不是本拍 `dt`；必须有限且非负，零秒合法。函数没有内部计时，允许重复查询或先查后面的时刻再查前面，不推进或修改轨迹。
 
 求值按规划可用性、时间、轨迹结构、该时刻算术、参考值有限性顺序检查。只有成功时 `reference_` 才有值；计划不可用或时间被拒绝时 `evaluation_error_` 为空，其余阶段保留上游错误或 `none`。结构检查不证明轨迹连续、来源可信或仍满足原请求限制；调用方修改公开轨迹字段后，不能沿用原规划的保证。到达或超过末尾时返回存储的末端目标与零加速度、零 jerk，并标记 `profile_finished_`，不是实车停稳。该接口不替调用方拒绝零速穿越问题，不接入 Wheel、PID 或硬件输出。
 
-`brake_playback.hpp` 提供 `BrakePlayback`，独立持有已由调用方审阅并接受的规划副本及参考时间，不接入 Wheel 执行。`start(plan)` 检查零时刻参考，成功后替换轨迹并将进度归零，失败保留原轨迹和进度；它不替调用方判定零速穿越是否可接受，也不重新证明整个轨迹满足原始约束。重复成功的 start 是显式重新开始，不是无状态参数刷新；外部修改原 plan 不改变持有的副本。
+`braking/brake_playback.hpp` 提供 `BrakePlayback`，独立持有已由调用方审阅并接受的规划副本及参考时间，不接入 Wheel 执行。`start(plan)` 检查零时刻参考，成功后替换轨迹并将进度归零，失败保留原轨迹和进度；它不替调用方判定零速穿越是否可接受，也不重新证明整个轨迹满足原始约束。重复成功的 start 是显式重新开始，不是无状态参数刷新；外部修改原 plan 不改变持有的副本。
 
 `advance(dt)` 要求有限正步长，成功求值才提交进度；`elapsed()` 返回已提交的参考时间，不是墙上时钟或硬件测量。无规划、非法步长、累计时间溢出或加法精度不足、求值失败均不推进。时间错误分别上报 `dt_rejected`、`elapsed_unrepresentable`，不伪装为合法零参考；未执行上游检查时 `evaluation_error_` 为空。参考已到末尾后仍检查 dt，合法时保持末端参考且不继续累计时间，不自动解除制动或宣称实车停稳。这里不应用 PID 的周期范围；接入执行器时仍须检查执行器的周期要求。`reset()` 只清除播放状态，不操作硬件或释放 Wheel 制动。
 
@@ -59,7 +69,7 @@ Wheel 提供 `brake(ImmediateBrakeRequest)`、`track_brake(BrakeReferenceRequest
 
 ## 本拍报告与失败行为
 
-`update_report.hpp` 定义 `UpdateStatus` 与 `UpdateReport`，依赖 ctlkit 的数据类型，不依赖算法实现。报告区分周期、缺失回调、非有限测量、规划/PID 错误和输出错误；保留原始上游错误及成功试算的 PID 状态，单独标记请求限幅和输出回调是否调用。`pid_status_` 为空表示本拍没有成功的 PID 试算，不读取上拍状态冒充本拍结果。`mode_` 和 `Wheel::mode()` 使用 `output_mode.hpp` 的 `OutputMode`，区分普通控制、急刹、外部参考和滑行；`braking_` 只表示主动制动分支，包括急刹与外部参考。`output_callback_called_` 专指 effort 回调，`coast_callback_called_` 专指滑行回调；`completed` 只表示所选分支完成并调用对应回调，void 接口不能确认硬件已执行。
+`shared/update_report.hpp` 定义 `UpdateStatus` 与 `UpdateReport`，依赖 ctlkit 的数据类型，不依赖算法实现。报告区分周期、缺失回调、非有限测量、规划/PID 错误和输出错误；保留原始上游错误及成功试算的 PID 状态，单独标记请求限幅和输出回调是否调用。`pid_status_` 为空表示本拍没有成功的 PID 试算，不读取上拍状态冒充本拍结果。`mode_` 和 `Wheel::mode()` 使用 `shared/output_mode.hpp` 的 `OutputMode`，区分普通控制、急刹、外部参考和滑行；`braking_` 只表示主动制动分支，包括急刹与外部参考。`output_callback_called_` 专指 effort 回调，`coast_callback_called_` 专指滑行回调；`completed` 只表示所选分支完成并调用对应回调，void 接口不能确认硬件已执行。
 
 算法以副本试算，成功且输出可表示时才提交规划/PID 历史。失败不更新控制历史或 effort，不调用输出回调，也不自动清零、滑行或断电；硬件可能继续保持上一条输出，由调用方处理报告并决定故障响应。读取到的测量仍原样保留，包含非有限值。`effort()` 不是实测执行器输出。旧的普通调用可以忽略返回值继续编译，但会丢失这些事实；现有 chassis_loop 尚未传播报告。
 
@@ -81,7 +91,7 @@ Wheel 提供 `brake(ImmediateBrakeRequest)`、`track_brake(BrakeReferenceRequest
 
 ## 规划制动联合执行
 
-`execute_brake.hpp` 提供 `execute_brake(playback, wheel, dt, wheel_speed_per_rad_s)`，消费方链接 `lunokhod::wheel` 与外部 `ctlkit::trapezoid`。普通 Wheel 不新增梯形依赖，独立规划/播放仍可不启用 Wheel。调用方先审阅规划问题并 `playback.start(plan)`，每拍由该入口推进参考、换算速度、接收请求、执行 Wheel，不要再对同一拍重复调用 `advance()` 或 `update()`。
+`braking/execute_brake.hpp` 提供 `execute_brake(playback, wheel, dt, wheel_speed_per_rad_s)`，消费方链接 `lunokhod::wheel` 与外部 `ctlkit::trapezoid`。普通 Wheel 不新增梯形依赖，独立规划/播放仍可不启用 Wheel。调用方先审阅规划问题并 `playback.start(plan)`，每拍由该入口推进参考、换算速度、接收请求、执行 Wheel，不要再对同一拍重复调用 `advance()` 或 `update()`。
 
 比例必须有限且严格为正：Wheel 使用 rad/s 时为 `1`，rpm 时为 `60/(2π)`；它不反转方向，也不替代硬件符号映射。换算溢出或非零速度下溢成零均拒绝，不静默修补。`BrakePlayback::request()` 返回所存原请求副本，不是执行许可；入口重新检查该请求，元数据缺失或脏参数会拒绝执行，但仍不证明公开轨迹与请求一致。
 
@@ -91,7 +101,7 @@ Wheel 提供 `brake(ImmediateBrakeRequest)`、`track_brake(BrakeReferenceRequest
 
 ## 停稳条件观察
 
-`observe_standstill.hpp` 提供独立的 `StandstillMonitor`，`standstill_report.hpp` 定义配置和报告；只需 core，不引入 ctlkit、Wheel 或输出操作。配置 `speed_tolerance_`（与测量同单位）和 `minimum_duration_`（秒）由调用方提供，均须有限且非负。默认零配置只表示单次速度精确为零的条件，不是推荐实车阈值。
+`standstill/observe_standstill.hpp` 提供独立的 `StandstillMonitor`，`standstill/standstill_report.hpp` 定义配置和报告；只需 core，不引入 ctlkit、Wheel 或输出操作。配置 `speed_tolerance_`（与测量同单位）和 `minimum_duration_`（秒）由调用方提供，均须有限且非负。默认零配置只表示单次速度精确为零的条件，不是推荐实车阈值。
 
 `observe(optional_speed, dt)` 接收新鲜测量及距上次观察的有限正时间间隔。速度幅值不大于阈值时符合速度带条件；第一笔样本只建立起点，不计入此前未观察的时间，后续连续带内样本之间的 dt 累加到 `credited_duration_`，最多记到要求时长。零要求时长允许第一笔带内样本达标。带外样本、缺测、非有限测量、非法配置/时间或不可表示的累计时间均清除该段记录；未测量不能沿用先前达标事实。缺测/脏测量不静默转成合法零速，报告原样保留输入。`reset()` 只清除观察历史。
 

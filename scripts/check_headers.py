@@ -77,7 +77,7 @@ def main():
         subprocess.run(command, check=True)
         entries = json.loads((Path(directory) / 'compile_commands.json').read_text())
         wheel = next(entry for entry in entries
-                     if Path(entry['file']).resolve() == ROOT / 'actuator/wheel/src/wheel.cpp')
+                     if Path(entry['file']).resolve() == ROOT / 'actuator/wheel/wheel.cpp')
         tokens = wheel.get('arguments') or shlex.split(wheel['command'])
         include_flags = []
         index = 0

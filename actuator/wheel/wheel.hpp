@@ -1,7 +1,7 @@
 #pragma once
 
-#include <actuator/wheel/brake_request.hpp>
-#include <actuator/wheel/update_report.hpp>
+#include <actuator/wheel/shared/brake_request.hpp>
+#include <actuator/wheel/shared/update_report.hpp>
 
 #include <pid/solver/pid_solver.hpp>
 #include <planning/smooth_planner/solver/smooth_planner_solver.hpp>

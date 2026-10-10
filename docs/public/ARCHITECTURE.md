@@ -58,6 +58,8 @@ namespace 表达家族和模型，不复制纯组织目录 `families/models`：
 
 泛型接口集中在 interfaces，不自动包含具体模型。用户直接包含所选模型；可见的内部 `solver/check/`、`solver/solve/` 不因此成为稳定公共接口。现有 chassis_loop 仍在原目录，不通过空壳入口宣称新循环已适配。
 
+`actuator/wheel/` 将 `wheel.hpp` 与 `wheel.cpp` 直接暴露在根部，不另设 src 或门面转发壳。Wheel 内部共同消费的请求、检查、输出模式和逐拍报告归入 `shared/`，制动轨迹与联合执行归入 `braking/`，独立停稳条件观察归入 `standstill/`。这些目录只表达源码职责，不新增 namespace；数据头不包含检查或算法实现。普通 Wheel 不依赖制动轨迹实现，只有联合执行入口进一步组合 Wheel 与轨迹播放；停稳观察不操作输出。详见 [Wheel](../../actuator/wheel/README.md)。
+
 ## 单向依赖与构建目标
 
 契约只依赖标准库和必要的更通用契约，不依赖算法；模型纯算法不依赖 KinematicsSolver；检查消费契约，正逆解编排组合检查和算法，KinematicsSolver 持有本模型配置与算法对象。KinematicsSolver 不引入执行器、控制循环或里程计。

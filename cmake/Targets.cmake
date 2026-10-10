@@ -30,7 +30,7 @@ if(LUNOKHOD_BUILD_WHEEL)
             "The supplied ctlkit source must provide ctlkit::pid and ctlkit::smooth_planner")
     endif()
 
-    add_library(lunokhod_wheel STATIC actuator/wheel/src/wheel.cpp)
+    add_library(lunokhod_wheel STATIC actuator/wheel/wheel.cpp)
     add_library(lunokhod::wheel ALIAS lunokhod_wheel)
     target_include_directories(lunokhod_wheel PUBLIC
         $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}>)

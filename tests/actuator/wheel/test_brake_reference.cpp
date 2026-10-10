@@ -1,5 +1,5 @@
-#include <actuator/wheel/evaluate_brake.hpp>
-#include <actuator/wheel/plan_brake.hpp>
+#include <actuator/wheel/braking/evaluate_brake.hpp>
+#include <actuator/wheel/braking/plan_brake.hpp>
 
 #include <cmath>
 #include <cstdio>

@@ -1,7 +1,7 @@
 #pragma once
 
-#include <actuator/wheel/brake_plan.hpp>
-#include <actuator/wheel/check_brake_request.hpp>
+#include <actuator/wheel/braking/brake_plan.hpp>
+#include <actuator/wheel/shared/check_brake_request.hpp>
 #include <planning/trapezoid/core/planner.hpp>
 #include <planning/trapezoid/solver/check/braking_span.hpp>
 #include <planning/trapezoid/solver/check/evaluate_numerics.hpp>
