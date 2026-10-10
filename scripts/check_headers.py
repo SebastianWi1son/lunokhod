@@ -60,25 +60,29 @@ def check_headers(include_flags):
     print(f'{len(headers)} standalone headers passed; contracts, pure math and ControllerCore dependencies isolated')
 
 
-def check_wheel_dependencies(include_flags):
+def check_actuator_dependencies(include_flags):
     # Preserve optional consumption when trajectory stages share one implementation.
     checks = {
-        'actuator/wheel/wheel.hpp': (
-            '/braking/', '/standstill/', '/planning/trapezoid/',
+        'actuator/axis/velocity/velocity_axis_controller.hpp': (
+            '/braking/', '/observation/', '/planning/trapezoid/',
         ),
-        'actuator/wheel/braking/trajectory.hpp': (
-            '/wheel/wheel.hpp', '/pid/', '/planning/smooth_planner/', '/standstill/',
+        'actuator/axis/velocity/braking/trajectory.hpp': (
+            '/velocity/velocity_axis_controller.hpp', '/pid/', '/planning/smooth_planner/', '/observation/',
         ),
-        'actuator/wheel/braking/trajectory_types.hpp': (
+        'actuator/axis/velocity/braking/trajectory_types.hpp': (
             '/check/', '/check_', '/core/planner.hpp', '/trajectory.hpp',
-            '/execute_brake.hpp', '/wheel/wheel.hpp', '/pid/',
+            '/execute_brake.hpp', '/velocity/velocity_axis_controller.hpp', '/pid/',
         ),
-        'actuator/wheel/braking/brake_execution_report.hpp': (
+        'actuator/axis/velocity/braking/brake_execution_report.hpp': (
             '/check/', '/check_', '/core/planner.hpp', '/trajectory.hpp',
-            '/execute_brake.hpp', '/wheel/wheel.hpp', '/pid/solver/pid_solver.hpp',
+            '/execute_brake.hpp', '/velocity/velocity_axis_controller.hpp', '/pid/solver/pid_solver.hpp',
         ),
-        'actuator/wheel/standstill/observe_standstill.hpp': (
-            '/braking/', '/wheel/wheel.hpp', '/pid/', '/planning/',
+        'actuator/observation/standstill.hpp': (
+            '/actuator/axis/', '/pid/', '/planning/',
+        ),
+        'actuator/observation/standstill_types.hpp': (
+            '/actuator/axis/', '/standstill.hpp', '/check/', '/check_',
+            '/pid/', '/planning/',
         ),
     }
     for path, forbidden in checks.items():
@@ -91,7 +95,11 @@ def check_wheel_dependencies(include_flags):
         matches = [name for name in forbidden if name in resolved]
         if matches:
             raise SystemExit(f'Unrelated implementation dependency in {path}: {matches}')
-    print('Wheel, trajectory data/implementation and standstill dependencies isolated')
+    print('VelocityAxisController, trajectory data/implementation and standstill dependencies isolated')
+    # Observation must compile without any ctlkit include path.
+    subprocess.run(compiler + flags + ['-fsyntax-only', '-'],
+                   input='#include <actuator/observation/standstill.hpp>\n',
+                   text=True, check=True)
 
 
 def main():
@@ -99,20 +107,22 @@ def main():
     parser.add_argument('--ctlkit-source', type=Path,
                         help='Use an external ctlkit checkout instead of fetching')
     args = parser.parse_args()
-    # Read transitive include paths from the real Wheel build, not a vendor path.
+    # Read transitive include paths from the real VelocityAxisController build, not a vendor path.
     with tempfile.TemporaryDirectory(prefix='lunokhod_headers_') as directory:
         command = ['cmake', '-S', str(ROOT), '-B', directory,
                    '-DCMAKE_EXPORT_COMPILE_COMMANDS=ON',
-                   '-DLUNOKHOD_DEV_BUILD=OFF', '-DLUNOKHOD_BUILD_WHEEL=ON',
+                   '-DLUNOKHOD_DEV_BUILD=OFF', '-DLUNOKHOD_BUILD_VELOCITY_AXIS=ON',
                    '-DLUNOKHOD_BUILD_TWIST_ACC_LIMITER=OFF',
                    '-DLUNOKHOD_BUILD_CHASSIS_LOOP=OFF']
         if args.ctlkit_source:
             command.append(f'-DFETCHCONTENT_SOURCE_DIR_CTLKIT={args.ctlkit_source.resolve()}')
         subprocess.run(command, check=True)
         entries = json.loads((Path(directory) / 'compile_commands.json').read_text())
-        wheel = next(entry for entry in entries
-                     if Path(entry['file']).resolve() == ROOT / 'actuator/wheel/wheel.cpp')
-        tokens = wheel.get('arguments') or shlex.split(wheel['command'])
+        axis_controller = next(
+            entry for entry in entries
+            if Path(entry['file']).resolve()
+            == ROOT / 'actuator/axis/velocity/velocity_axis_controller.cpp')
+        tokens = axis_controller.get('arguments') or shlex.split(axis_controller['command'])
         include_flags = []
         index = 0
         while index < len(tokens):
@@ -126,7 +136,7 @@ def main():
             else:
                 index += 1
         check_headers(include_flags)
-        check_wheel_dependencies(include_flags)
+        check_actuator_dependencies(include_flags)
 
 
 if __name__ == '__main__':

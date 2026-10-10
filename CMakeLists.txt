@@ -3,7 +3,7 @@ project(lunokhod LANGUAGES CXX)
 
 option(LUNOKHOD_DEV_BUILD "Build tests, examples and tools"
        ${PROJECT_IS_TOP_LEVEL})
-option(LUNOKHOD_BUILD_WHEEL "Enable wheel control"
+option(LUNOKHOD_BUILD_VELOCITY_AXIS "Enable velocity axis control"
        ${LUNOKHOD_DEV_BUILD})
 option(LUNOKHOD_BUILD_TWIST_ACC_LIMITER "Enable twist acceleration limiting"
        ${LUNOKHOD_DEV_BUILD})

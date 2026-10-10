@@ -8,7 +8,7 @@ lunokhod 是面向单刚体、平面轮式底盘的一个 C++17 库，工具按�
 
 消费分为纯数学、检查求解、宿主循环三种能力深度；每种深度既可使用具体模型，也可通过泛型接口编写可替换模型的代码。外层依赖必要的内层，内层不反依赖外层，不要求包含内层所有车型。默认获取整库、按需编译；极小消费可以按集成指南摘取完整头文件依赖集合，不重新拆成多个独立发布库。
 
-核心不要求硬件访问、操作系统、ROS、动态分配、异常或 RTTI。库只交事实，不替调用方决定数据可信度、故障响应或安全策略。单轮控制链接外部 ctlkit，仓内不保存其算法副本；不能把整个库称为没有第三方实现的“零依赖库”。
+核心不要求硬件访问、操作系统、ROS、动态分配、异常或 RTTI。库只交事实，不替调用方决定数据可信度、故障响应或安全策略。速度轴控制链接外部 ctlkit，仓内不保存其算法副本；不能把整个库称为没有第三方实现的“零依赖库”。
 
 ## 源码归属
 
@@ -37,6 +37,13 @@ lunokhod 是面向单刚体、平面轮式底盘的一个 C++17 库，工具按�
 ├── chassis_loop/               保留现有固定轮循环
 ├── command/
 ├── actuator/
+│   ├── axis/velocity/          速度轴控制、请求与可选制动轨迹
+│   │   ├── velocity_axis_controller.hpp
+│   │   ├── velocity_axis_controller.cpp
+│   │   ├── shared/
+│   │   └── braking/
+│   ├── module/swerve/           目前仅设计 README，模块实现待开发
+│   └── observation/            独立停稳条件观察与数据
 └── odometry/
 ```
 
@@ -58,7 +65,13 @@ namespace 表达家族和模型，不复制纯组织目录 `families/models`：
 
 泛型接口集中在 interfaces，不自动包含具体模型。用户直接包含所选模型；可见的内部 `solver/check/`、`solver/solve/` 不因此成为稳定公共接口。现有 chassis_loop 仍在原目录，不通过空壳入口宣称新循环已适配。
 
-`actuator/wheel/` 将 `wheel.hpp` 与 `wheel.cpp` 直接暴露在根部，不另设 src 或门面转发壳。Wheel 内部共同消费的请求、检查、输出模式和逐拍报告归入 `shared/`，制动轨迹与联合执行归入 `braking/`，独立停稳条件观察归入 `standstill/`。轨迹规划、无状态求值和按拍播放集中在 `braking/trajectory.hpp`，规划与参考数据集中在 `trajectory_types.hpp`，不再按每个阶段分别建文件；联合执行及其报告独立保留。这些目录只表达源码职责，不新增 namespace；数据头不包含检查或算法实现。普通 Wheel 不依赖制动轨迹实现，只有联合执行入口进一步组合 Wheel 与轨迹播放；停稳观察不操作输出。详见 [Wheel](../../actuator/wheel/README.md)。
+`actuator/` 按轴控制、机械模块编排与独立观察划分职责。轴按控制量区分速度轴和位置轴，不按有刷、无刷或步进电机划分；控制算法与硬件驱动是另外两个维度。当前只实现速度轴的 SmoothPlanner + PID 控制器 `VelocityAxisController`，位于 `axis/velocity/velocity_axis_controller.hpp` 与 `.cpp`，namespace 为 `lunokhod::actuator::velocity`。不另设 src、Wheel 转发壳或运行期万能执行器基类。请求、检查、输出模式和逐拍报告在同级 `shared/`，不因此成为所有轴共有契约。
+
+速度轴可选制动位于 `axis/velocity/braking/`：`trajectory_types.hpp` 保存规划与参考数据，`trajectory.hpp` 实现规划、求值和播放，联合执行及其报告独立保留。普通控制器不依赖轨迹或停稳观察，只有联合执行组合控制器与播放。`observation/standstill.hpp` 与 `standstill_types.hpp` 使用 `lunokhod::actuator::observation`，仅消费样本和时间，不引入 ctlkit 或操作输出；数据头不包含检查或算法实现。详见[速度轴控制](../../actuator/axis/velocity/README.md)。
+
+机械模块负责轴的组合、耦合映射及约束报告：舵驱模块组合驱动速度轴与转向位置轴；Ackermann 独立前转向可使用两个位置轴，单舵机连杆则需要 SteeringLinkage 将理想左右轮角映射为一个舵机目标。舵机命令不等于测量，连杆推算的轮角也不等于两份独立轮角测量。位置轴零目标不是保持当前位置，位置保持不能照搬速度轴零速制动。本库尚未实现位置轴控制器、SwerveModule 或 SteeringLinkage，暂不创建空目录或类。电机驱动、换相与总线访问仍由下游提供；现有 WheelSet 保留真实轮组语义，仅改用速度轴控制器。
+
+独立舵驱模块的预计文件与分批范围见[模块设计入口](../../actuator/module/swerve/README.md)。目前仅创建说明文档：共用轮端目标与反馈归 Swerve 家族 shared，模块特有配置、报告、目标解析与双轴编排归 actuator/module/swerve；家族契约及运动学不反依赖执行模块。模块计划组合轴对象，不绑定具体电机种类，位置轴接入方式待确定；不提前建立未实现的头文件或 target。
 
 ## 单向依赖与构建目标
 
@@ -71,9 +84,9 @@ namespace 表达家族和模型，不复制纯组织目录 `families/models`：
 | target | 内容 | target 依赖 |
 |---|---|---|
 | `lunokhod::core` | 全库头文件的路径与 C++17 要求 | 无仓内编译目标 |
-| `lunokhod::wheel` | 单轮编译实现 | 外部 `ctlkit::pid` / `ctlkit::smooth_planner` |
+| `lunokhod::velocity_axis` | 当前速度轴控制编译实现 | 外部 `ctlkit::pid` / `ctlkit::smooth_planner` |
 | `lunokhod::twist_acc_limiter` | 指令限制器编译实现 | core 中的必要契约 |
-| `lunokhod::chassis_loop` | 现有装配工具 | core / wheel / twist_acc_limiter |
+| `lunokhod::chassis_loop` | 现有装配工具 | core / velocity_axis / twist_acc_limiter |
 
 `core` 是 INTERFACE 目标，不会包含或编译全部头文件。消费方按实际需要 include。选择完整控制循环会启用两个必要的编译工具；选择 core 不会注册它们。消费方默认无开发产物，详情见[集成指南](INTEGRATION.md)。
 

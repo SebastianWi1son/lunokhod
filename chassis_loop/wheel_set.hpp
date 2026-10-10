@@ -2,7 +2,7 @@
 
 #include <chassis_loop/chassis_loop.hpp>
 #include <common/types.hpp>
-#include <actuator/wheel/wheel.hpp>
+#include <actuator/axis/velocity/velocity_axis_controller.hpp>
 #include <array>
 #include <cstdint>
 namespace lunokhod::chassis_loop {
@@ -10,7 +10,7 @@ namespace lunokhod::chassis_loop {
 
 struct WheelSetConfig {
     ctl::pid::Config           pid_{};        // Upstream ctlkit PID configuration.
-    wheel::SmoothPlannerConfig planner_{};
+    actuator::velocity::SmoothPlannerConfig planner_{};
 };
 
 template <typename Chassis>
@@ -18,15 +18,15 @@ class WheelSet {
 public:
     // --- constructor ---
     WheelSet(const WheelSetConfig& cfg, const Chassis& chassis,
-             wheel::MeasureSpeedFn measure_speed, wheel::SetEffortFn set_effort)
+             actuator::velocity::MeasureSpeedFn measure_speed, actuator::velocity::SetEffortFn set_effort)
         : chassis_(chassis),
           wheels_{
-               {wheel::Wheel(0, cfg.planner_, cfg.pid_, measure_speed, set_effort),
-                  wheel::Wheel(1, cfg.planner_, cfg.pid_, measure_speed, set_effort),
-                  wheel::Wheel(2, cfg.planner_, cfg.pid_, measure_speed, set_effort),
-                  wheel::Wheel(3, cfg.planner_, cfg.pid_, measure_speed, set_effort),
-                  wheel::Wheel(4, cfg.planner_, cfg.pid_, measure_speed, set_effort),
-                  wheel::Wheel(5, cfg.planner_, cfg.pid_, measure_speed, set_effort)}
+               {actuator::velocity::VelocityAxisController(0, cfg.planner_, cfg.pid_, measure_speed, set_effort),
+                  actuator::velocity::VelocityAxisController(1, cfg.planner_, cfg.pid_, measure_speed, set_effort),
+                  actuator::velocity::VelocityAxisController(2, cfg.planner_, cfg.pid_, measure_speed, set_effort),
+                  actuator::velocity::VelocityAxisController(3, cfg.planner_, cfg.pid_, measure_speed, set_effort),
+                  actuator::velocity::VelocityAxisController(4, cfg.planner_, cfg.pid_, measure_speed, set_effort),
+                  actuator::velocity::VelocityAxisController(5, cfg.planner_, cfg.pid_, measure_speed, set_effort)}
           } {}
 
     // --- twist -> wheelspeeds ---
@@ -63,7 +63,7 @@ public:
 
 private:
     Chassis chassis_;
-    std::array<wheel::Wheel, 6> wheels_;               ///< room for wheels
+    std::array<actuator::velocity::VelocityAxisController, 6> wheels_;               ///< room for wheels
 };
 
 template <typename Chassis>
