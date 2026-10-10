@@ -14,9 +14,9 @@
 
 ### ctlkit 新开发基线尚未发布到依赖远端
 
-- **缺口**：Wheel 已迁移到 ctlkit 新组件接口，但当前固定的开发基线尚未上传到上游远端，默认 FetchContent 暂不可用。
+- **缺口**：VelocityAxisController 已迁移到 ctlkit 新组件接口，但当前固定的开发基线尚未上传到上游远端，默认 FetchContent 暂不可用。
 - **证据**：2026-10-08 默认下载验证无法检出[集成指南](../public/INTEGRATION.md)中的固定提交；本地已提交快照下的完整 CI 通过。
-- **产品影响**：当前 Wheel 消费需要通过 `FETCHCONTENT_SOURCE_DIR_CTLKIT` 提供该基线的本地源码，或由宿主先提供 PID/SmoothPlanner 组件目标；仅消费 core/限制器不受影响。
+- **产品影响**：当前 VelocityAxisController 消费需要通过 `FETCHCONTENT_SOURCE_DIR_CTLKIT` 提供该基线的本地源码，或由宿主先提供 PID/SmoothPlanner 组件目标；仅消费 core/限制器不受影响。
 - **完成判据**：上游发布该固定提交，默认 FetchContent 的全新构建和相关消费验证通过，再删除本项。
 - **依赖或阻塞**：上游推送需要用户单独授权；本库同步与本地合并不授权操作上游远端。
 
@@ -28,18 +28,18 @@
 - **完成判据**：核验机构和本拍反馈来源，建立并验证舵机/左右轮角映射与可达范围，在下游验证实际转向和驱动一致性；同步公开支持范围。
 - **依赖或阻塞**：已有下游试验项目当前有硬件问题；需后续硬件恢复及明确的适配任务授权，本条不单独授权操作实车。
 
-### Wheel 主动制动、滑行与整车停止尚未实车验收
+### VelocityAxisController 主动制动、滑行与整车停止尚未实车验收
 
-- **缺口**：Wheel 已提供急刹、规划参考联合执行、独立滑行及停稳条件观察的软件链路，但驱动器实际制动/滑行、停稳参数和四轮停止协调尚无下游实测。
-- **证据**：`tests/actuator/wheel/` 与 `tests/consumer/wheel_brake.cpp` 验证请求、数学锚点、失败报告及模式切换；回调仍为 void，不提供硬件确认。现有 chassis_loop 尚不传播新报告或协调三种停止动作。
+- **缺口**：VelocityAxisController 已提供急刹、规划参考联合执行、独立滑行及停稳条件观察的软件链路，但驱动器实际制动/滑行、停稳参数和四轮停止协调尚无下游实测。
+- **证据**：`tests/actuator/axis/velocity/` 与 `tests/consumer/velocity_axis_brake.cpp` 验证请求、数学锚点、失败报告及模式切换；回调仍为 void，不提供硬件确认。现有 chassis_loop 尚不传播新报告或协调三种停止动作。
 - **产品影响**：轨迹结束、速度带条件达到或输出回调被调用不能证明实际停止、安全滑行或整车稳定；不能由软件测试直接宣称硬件急停完成。
-- **完成判据**：按 [Wheel 实车验收清单](../../actuator/wheel/README.md)验证单位/符号、测量来源、反向 effort、滑行与重新使能、电流/回生、正反转和错误响应，并记录四轮动作与车体反馈；单独适配宿主报告与协调链路，再同步公开支持范围。
-- **依赖或阻塞**：需要下游 Mecanum 试验项目、驱动器能力与用户选择的停稳/故障策略；当前 Wheel 授权不包含操作硬件或改造整车限制器。
+- **完成判据**：按 [VelocityAxisController 实车验收清单](../../actuator/axis/velocity/README.md)验证单位/符号、测量来源、反向 effort、滑行与重新使能、电流/回生、正反转和错误响应，并记录四轮动作与车体反馈；单独适配宿主报告与协调链路，再同步公开支持范围。
+- **依赖或阻塞**：需要下游 Mecanum 试验项目、驱动器能力与用户选择的停稳/故障策略；当前 VelocityAxisController 授权不包含操作硬件或改造整车限制器。
 
 ### 仓内 Ramp 实现尚未统一
 
 - **缺口**：`command/twist_acc_limiter` 仍保留自己的 inline `ramp()`，没有改用 `ctl::Ramp`。
-- **证据**：`command/twist_acc_limiter/src/twist_acc_limiter.cpp` 与外部 `ctlkit` 都提供同类斜坡算法；旧算法库决策 A7 将该项标为未做。Wheel 已改为外部依赖，限制器的独立实现仍未迁移。
+- **证据**：`command/twist_acc_limiter/src/twist_acc_limiter.cpp` 与外部 `ctlkit` 都提供同类斜坡算法；旧算法库决策 A7 将该项标为未做。VelocityAxisController 已改为外部依赖，限制器的独立实现仍未迁移。
 - **产品影响**：同一数学原语存在两处实现，后续修正或行为核对需要重复维护。
 - **完成判据**：组件行为测试在迁移后保持通过，且仓内不再有第二份等价 Ramp 实现；若迁移改变公共行为，组件发布说明同步记录。
 - **依赖或阻塞**：1.0 已冻结；作为 V2 维护事项，迁移前确认兼容性与发布边界。本条不单独授权修改源码。

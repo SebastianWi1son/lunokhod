@@ -18,7 +18,8 @@ COMPONENTS = (
     "families/swerve",
     "interfaces",
     "odometry",
-    "actuator/wheel",
+    "actuator/axis/velocity",
+    "actuator/module/swerve",
     "command/twist_acc_limiter",
     "chassis_loop",
 )

@@ -62,19 +62,23 @@ V2 面向**单刚体、平面、轮式移动底盘**。
 ## 3. 执行器分层
 
 ```text
-Axis
-├── VelocityAxis
-└── PositionAxis
+Axis Control
+├── VelocityAxisController
+└── PositionAxisController   (planned)
 
 Mechanical Unit
-├── Wheel             = VelocityAxis
-└── SwerveModule      = VelocityAxis + PositionAxis
+├── SwerveModule             = drive velocity axis + steer position axis (planned)
+└── SteeringLinkage          = coupled wheel angles <-> servo position (planned)
 
 Vehicle Actuator Set
 ├── WheelSet
 ├── SwerveModuleSet
 └── AckermannActuatorSet
 ```
+
+轴按控制量区分，不按有刷、无刷或步进分类；控制方式与硬件驱动独立选择。当前 `actuator/axis/velocity/` 只实现 SmoothPlanner + PID 速度轴控制，独立停稳观察位于 `actuator/observation/`。不为单速度轴再包 Wheel 壳，也不提前创建位置轴或机械模块空实现。
+
+Ackermann 理想模型的左右轮角不是电机数量：独立转向可用两个位置轴，单舵机连杆则需映射为一个位置轴目标并报告可达性。舵机命令不能冒充反馈；连杆推算轮角与直接测量应区分。位置轴保持当前位置不是零角目标，也不直接复用速度轴的零速制动策略。
 
 反馈可以同时包含位置与速度；命令必须按物理轴强类型表达，不设万能的
 `{position, velocity}` 命令，也不建立运行期 `Actuator` 基类。

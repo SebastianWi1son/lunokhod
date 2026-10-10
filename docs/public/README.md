@@ -12,7 +12,7 @@
 - [舵驱家族](../../families/swerve/README.md)
 - [轻量编排](../../interfaces/README.md)
 - [里程计](../../odometry/README.md)
-- [单轮控制](../../actuator/wheel/README.md)
+- [速度轴控制](../../actuator/axis/velocity/README.md)
 - [加速度限制器](../../command/twist_acc_limiter/README.md)
 - [现有控制循环](../../chassis_loop/README.md)
 

@@ -26,11 +26,11 @@ using namespace lunokhod;
 using namespace lunokhod::chassis_loop;
 using namespace lunokhod::odometry;
 using namespace lunokhod::fixed_wheel;
-using namespace lunokhod::wheel;
+using namespace lunokhod::actuator::velocity;
 
 
-// Wheel-specific planning configuration remains in lunokhod::wheel.
-using wheel::SmoothPlannerConfig;
+// VelocityAxisController-specific planning configuration remains in lunokhod::actuator::velocity.
+using actuator::velocity::SmoothPlannerConfig;
 
 // 容差推导：float 相对 eps = 1.19e-7；本例算术最多 3 次乘除 → 累积 ≈ 3.6e-7
 //          量级最大 10.0 → 绝对 3.6e-6 → 取 4 倍安全系数 → 1.5e-5，圆整为 2e-5

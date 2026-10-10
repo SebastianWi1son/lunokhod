@@ -43,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: [core, wheel, limiter, chassis_loop]
+        profile: [core, velocity_axis, limiter, chassis_loop]
     steps:
       - uses: actions/checkout@v4
       - name: Configure selected tools
@@ -55,19 +55,19 @@ jobs:
           fi
           case "${{ matrix.profile }}" in
             core) ;;
-            wheel) extra=(-DLUNOKHOD_BUILD_WHEEL=ON) ;;
+            velocity_axis) extra=(-DLUNOKHOD_BUILD_VELOCITY_AXIS=ON) ;;
             limiter) extra=(-DLUNOKHOD_BUILD_TWIST_ACC_LIMITER=ON) ;;
             chassis_loop) extra=(-DLUNOKHOD_BUILD_CHASSIS_LOOP=ON) ;;
           esac
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DLUNOKHOD_DEV_BUILD=ON \
-            -DLUNOKHOD_BUILD_WHEEL=OFF -DLUNOKHOD_BUILD_TWIST_ACC_LIMITER=OFF \
+            -DLUNOKHOD_BUILD_VELOCITY_AXIS=OFF -DLUNOKHOD_BUILD_TWIST_ACC_LIMITER=OFF \
             -DLUNOKHOD_BUILD_CHASSIS_LOOP=OFF "${extra[@]}" "${ctlkit_args[@]}"
       - run: cmake --build build -j"$(nproc)"
       - name: Check registration and run tests
         run: |
           case "${{ matrix.profile }}" in
             core) want=16 ;;
-            wheel) want=23 ;;
+            velocity_axis) want=23 ;;
             limiter) want=18 ;;
             chassis_loop) want=26 ;;
           esac
@@ -81,7 +81,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: [core, wheel, wheel_brake, limiter, chassis_loop]
+        profile: [core, velocity_axis, velocity_axis_brake, limiter, chassis_loop]
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -98,7 +98,7 @@ jobs:
             \( -name 'test_*' -o -name 'example_*' -o -name 'odometry_demo' \))
           test -z "$leaked"
           unrelated=$(find build-consumer -type f -name 'libctl_trapezoid.a')
-          if [[ "${{ matrix.profile }}" == wheel_brake ]]; then
+          if [[ "${{ matrix.profile }}" == velocity_axis_brake ]]; then
             test -n "$unrelated"
           else
             test -z "$unrelated"
