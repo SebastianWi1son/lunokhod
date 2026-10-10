@@ -8,7 +8,7 @@ lunokhod 是面向单刚体、平面轮式底盘的一个 C++17 库，工具按�
 
 消费分为纯数学、检查求解、宿主循环三种能力深度；每种深度既可使用具体模型，也可通过泛型接口编写可替换模型的代码。外层依赖必要的内层，内层不反依赖外层，不要求包含内层所有车型。默认获取整库、按需编译；极小消费可以按集成指南摘取完整头文件依赖集合，不重新拆成多个独立发布库。
 
-核心不要求硬件访问、操作系统、ROS、动态分配、异常或 RTTI。库只交事实，不替调用方决定数据可信度、故障响应或安全策略。单轮控制使用 vendored ctlkit，不能把整个库称为没有第三方实现的“零依赖库”。
+核心不要求硬件访问、操作系统、ROS、动态分配、异常或 RTTI。库只交事实，不替调用方决定数据可信度、故障响应或安全策略。单轮控制链接外部 ctlkit，仓内不保存其算法副本；不能把整个库称为没有第三方实现的“零依赖库”。
 
 ## 源码归属
 
@@ -58,6 +58,8 @@ namespace 表达家族和模型，不复制纯组织目录 `families/models`：
 
 泛型接口集中在 interfaces，不自动包含具体模型。用户直接包含所选模型；可见的内部 `solver/check/`、`solver/solve/` 不因此成为稳定公共接口。现有 chassis_loop 仍在原目录，不通过空壳入口宣称新循环已适配。
 
+`actuator/wheel/` 将 `wheel.hpp` 与 `wheel.cpp` 直接暴露在根部，不另设 src 或门面转发壳。Wheel 内部共同消费的请求、检查、输出模式和逐拍报告归入 `shared/`，制动轨迹与联合执行归入 `braking/`，独立停稳条件观察归入 `standstill/`。轨迹规划、无状态求值和按拍播放集中在 `braking/trajectory.hpp`，规划与参考数据集中在 `trajectory_types.hpp`，不再按每个阶段分别建文件；联合执行及其报告独立保留。这些目录只表达源码职责，不新增 namespace；数据头不包含检查或算法实现。普通 Wheel 不依赖制动轨迹实现，只有联合执行入口进一步组合 Wheel 与轨迹播放；停稳观察不操作输出。详见 [Wheel](../../actuator/wheel/README.md)。
+
 ## 单向依赖与构建目标
 
 契约只依赖标准库和必要的更通用契约，不依赖算法；模型纯算法不依赖 KinematicsSolver；检查消费契约，正逆解编排组合检查和算法，KinematicsSolver 持有本模型配置与算法对象。KinematicsSolver 不引入执行器、控制循环或里程计。
@@ -69,7 +71,7 @@ namespace 表达家族和模型，不复制纯组织目录 `families/models`：
 | target | 内容 | target 依赖 |
 |---|---|---|
 | `lunokhod::core` | 全库头文件的路径与 C++17 要求 | 无仓内编译目标 |
-| `lunokhod::wheel` | 单轮编译实现 | vendored ctlkit |
+| `lunokhod::wheel` | 单轮编译实现 | 外部 `ctlkit::pid` / `ctlkit::smooth_planner` |
 | `lunokhod::twist_acc_limiter` | 指令限制器编译实现 | core 中的必要契约 |
 | `lunokhod::chassis_loop` | 现有装配工具 | core / wheel / twist_acc_limiter |
 

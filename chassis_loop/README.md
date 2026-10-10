@@ -10,6 +10,8 @@
 
 使用 `WheelSet<Model>` 时须另行包含所选模型的 `kinematics.hpp`；WheelSet 不再间接引入固定轮家族的全部数学模型。
 
+`WheelSetConfig::pid_` 直接使用外部 ctlkit 的 `ctl::pid::Config`，`planner_` 仍使用 Wheel 自己的 `lunokhod::wheel::SmoothPlannerConfig`；不提供旧 `wheel::PIDConfig` 或 `ctl::PIDConfig` 别名。循环仍消费 Wheel 的速度与 effort，尚未传播 ctlkit 的本拍受检错误。
+
 启用 `LUNOKHOD_BUILD_CHASSIS_LOOP` 后链接 `lunokhod::chassis_loop`；该完整工具需要 core、wheel 与 twist_acc_limiter。只使用 KinematicsSolver + ControllerCore 则链接 core，不需要启用本工具。
 
 应用提供执行器适配并驱动 tick，库不拥有线程、定时器或 HAL。未来可演进为反馈先行的可选宿主编排，但当前仍是旧固定轮顺序，不声称已经实现新流程。

@@ -48,13 +48,84 @@ target_link_libraries(fw PRIVATE lunokhod::wheel)
 
 开关与目标分别为：
 
-- `LUNOKHOD_BUILD_WHEEL` → `lunokhod::wheel`，传递 vendored ctlkit 的必要依赖。
+- `LUNOKHOD_BUILD_WHEEL` → `lunokhod::wheel`，传递外部 `ctlkit::pid` 与 `ctlkit::smooth_planner` 的必要依赖。
 - `LUNOKHOD_BUILD_TWIST_ACC_LIMITER` → `lunokhod::twist_acc_limiter`。
 - `LUNOKHOD_BUILD_CHASSIS_LOOP` → `lunokhod::chassis_loop`，会启用前两项必要依赖。
 
 可选编译工具在消费模式默认 OFF，在顶层开发模式默认 ON；显式设置会覆盖默认值。只使用 ControllerCore 和模型 KinematicsSolver 时链接 core，不需要打开完整 chassis_loop。
 
+### Wheel 的文件入口
+
+`actuator/wheel/wheel.hpp` 与 `wheel.cpp` 直接位于目录根，头文件门面路径不变。内部共同消费的请求、检查、输出模式与逐拍报告位于 `actuator/wheel/shared/`；制动轨迹、播放和联合执行位于 `actuator/wheel/braking/`；停稳条件观察位于 `actuator/wheel/standstill/`。轨迹统一包含 `<actuator/wheel/braking/trajectory.hpp>`，只消费规划与参考数据时包含 `trajectory_types.hpp`；原五个轨迹细分头不再保留。直接消费者须更新路径，不提供旧路径转发；类型、namespace、行为和 CMake target 不变，普通 Wheel 仍不引入梯形依赖。完整文件职责见 [Wheel](../../actuator/wheel/README.md)。
+
+### Wheel 的外部算法依赖
+
+lunokhod 不再包含 ctlkit 的算法副本或 `lunokhod_ctlkit` 编译目标。只有启用 Wheel（含完整 chassis_loop）时才需要外部 [ctlkit](https://github.com/SebastianWi1son/ctlkit)。默认通过 CMake FetchContent 拉取未发布的 1.0.0 开发基线，固定提交 `2b42d6ee45c104a27854c310886c877d9349364d`，而不是跟随分支。首次获取需要网络及 Git；下载位于构建目录的 `_deps/`，不是产品源码，可用 `FETCHCONTENT_BASE_DIR` 指向库外缓存。FetchContent 使用 `EXCLUDE_FROM_ALL`，Wheel 只链接 PID 与 SmoothPlanner；必要的 LPF/Ramp/common 自动传递，默认消费构建不编译无关梯形模块。
+
+已有库外 checkout 时可离线配置：
+
+```bash
+cmake -S . -B build -DFETCHCONTENT_SOURCE_DIR_CTLKIT=/absolute/path/to/ctlkit
+python3 scripts/check_headers.py --ctlkit-source /absolute/path/to/ctlkit
+```
+
+这两个入口使用指定目录的当前内容，不自动切换版本；调用方应检出上述固定提交，或自行验证其他版本的兼容性。
+
+宿主已管理上游时，也可先注册 target，再接入 lunokhod：
+
+```cmake
+add_subdirectory(path/to/ctlkit external/ctlkit EXCLUDE_FROM_ALL)
+set(LUNOKHOD_BUILD_WHEEL ON CACHE BOOL "" FORCE)
+add_subdirectory(path/to/lunokhod external/lunokhod)
+target_link_libraries(fw PRIVATE lunokhod::wheel)
+```
+
+已有 `ctlkit::pid` 与 `ctlkit::smooth_planner` 时不会重复拉取或定义上游 target；也可分别 add_subdirectory 上游的 pid 与 planning/smooth_planner 目录，只注册必要组件。若宿主只提供旧聚合目标或不完整的两个组件，配置会明确失败，宿主须补齐同一新版基线的组件。纯数学、检查求解和单独的 twist_acc_limiter 不引入 ctlkit；Wheel 直接使用上游类型，不保留转发头或 `lunokhod::wheel` 算法别名。当前库不提供 ctlkit 的安装包，手工编译者须自行提供上游根 include 路径及 PID 的 core/pid.cpp、solver/pid_solver.cpp。
+
+原 Wheel 算法转发头与 ctlkit 的 `<ctl/*.hpp>` 入口均已移除，调用方使用实际定义：
+
+| 类型 | 包含头 |
+|---|---|
+| `ctl::pid::Config` | `<pid/core/contracts/configuration.hpp>` |
+| `ctl::pid::PID` | `<pid/solver/pid_solver.hpp>` |
+| `ctl::signal::lpf::LPF` | `<signal/lpf/core/lpf.hpp>` |
+| `ctl::signal::ramp::Ramp` | `<signal/ramp/core/ramp.hpp>` |
+| `ctl::planning::smooth_planner::SmoothPlanner` | `<planning/smooth_planner/core/smooth_planner.hpp>` |
+| `ctl::planning::smooth_planner::Solver` | `<planning/smooth_planner/solver/smooth_planner_solver.hpp>` |
+
+Wheel 构造参数与 `WheelSetConfig::pid_` 直接声明为 `ctl::pid::Config`；规划参数块 `lunokhod::wheel::SmoothPlannerConfig` 仍属于 Wheel。正值 `limit_out(m)` / `limit_i(m)` 改为 `out_range(m)` / `i_range(m)`；旧零/负值关闭限幅改为对应的 `range(ctl::pid::LimitMode::unlimited)`，新版数字零表示钳死到零。直接字段配置须改用 gains_/limits_/tunings_ 分组和 LimitRange，消费方需重编译。
+
+Wheel 直接使用受检 SmoothPlanner Solver 与 PID 的 `solve()`，默认规划参数与普通模式的数学链路不变。`Wheel::update(dt)` 从 void 改为返回 `UpdateReport`；普通调用可以继续忽略结果，但调用方应读取错误、成功试算的 PID 状态和输出回调调用事实。保存旧成员函数指针类型等调用方须适配并重编译。`dt` 必须有限且在 `[1e-9, 0.5]` 秒内，不沿用 PID 的周期替换。失败不提交算法历史或写出 effort，既不自动输出零，也不表示断电；硬件可能继续保持上一条输出。完整 chassis_loop 尚未传播报告，不应由其正常输入回归推断已处理这些故障。
+
+`UpdateReport::speed_reference_` 为 optional，本拍得到有效参考并交给 PID 时有值：普通控制是规划后的速度，急刹是零。得到参考前失败时为空；PID 或后续输出检查失败仍保留本拍参考，不证明执行成功。单位与 Wheel 的速度命令、测量一致，无自动换算；读取前须确认有值。报告布局已增加字段，消费者须重编译。
+
+Wheel 已接入 `ImmediateBrakeRequest`：保持请求期间绕过规划器，以零速度为 PID 目标，将有限结果限制在请求的 effort 上限内，再检查整数转换范围。Wheel 将上一成功制动拍的方向限制反馈给 PID；须由调用方显式配置 `conditional_integration(true)` 才参与条件积分，默认不启用。该反馈有一成功拍延迟，不回算已有过量积分，也不覆盖输出斜坡或硬件限幅。规划制动参考轨迹可独立生成，再通过 `execute_brake()` 联合执行；滑行使用独立回调。物理停稳判定由调用方负责，实车尚未验收。请求 valid、报告 completed 或回调被调用都不能证明轮子已经停止，详见 [Wheel](../../actuator/wheel/README.md)。
+
+外部参考使用 `Wheel::track_brake(BrakeReferenceRequest{speed_reference, limit_effort})`，检查通过后由 `update(dt)` 跟随，绕过 SmoothPlanner 并复用制动 effort 上限与方向反馈；普通 Wheel 不新增梯形依赖。参考须有限且与 Wheel 命令和测量同单位，没有自动 rad/s 与 rpm 转换，也不验证轨迹约束。请求先检查 effort 再检查参考，失败保留旧请求；同一模式刷新参考不重置 PID，急刹与外部参考跟随之间显式切换会重置。请求接收本身不写输出，执行失败也不撤销已接受的请求或模式重置；未刷新时保持最后参考，须由调用方按分别返回的报告处理故障，不能把旧参考当作新求值。`stop()` 保留制动但把参考归零，释放制动后恢复普通零目标。`UpdateReport::braking_` 现在覆盖两种主动制动来源，`speed_reference_` 仍记录本拍交给 PID 的有效参考。Wheel 布局有变化，消费者须重编译并核对新增请求状态，完整语义见 [Wheel](../../actuator/wheel/README.md)。
+
+滑行在构造末尾注入可选 `SetCoastFn`，然后调用 `coast()` 接收模式、`update(dt)` 执行；没有回调则明确返回 `CoastRequestStatus::output_unavailable`，不将零 effort 伪装为滑行。平台须实现自由滑行语义，并在后续 effort 输出时恢复驱动。滑行不运行 PID 或读测速；`get_speed()` 与 `effort()` 保留历史值，不是本拍反馈。`release_coast()` 恢复普通零目标，但不立即写硬件；`set_cmd()` 与 `release_brake()` 不解除滑行，有效制动请求可显式切换。报告 `mode_` 区分四种模式，`coast_callback_called_` 与 effort 的 `output_callback_called_` 分开；均不确认硬件动作。`stop()` 在滑行下保持滑行并调用其回调，其他模式保留一次写零行为。Wheel 和报告布局改变，消费者须重编译。
+
+独立规划制动使用 `<actuator/wheel/braking/trajectory.hpp>`，消费者须提供同一 ctlkit 基线的梯形组件，不要求启用 Wheel：
+
+```cmake
+add_subdirectory(path/to/ctlkit external/ctlkit EXCLUDE_FROM_ALL)
+add_subdirectory(path/to/lunokhod external/lunokhod)
+target_link_libraries(fw PRIVATE lunokhod::core ctlkit::trapezoid)
+```
+
+`lunokhod::wheel::plan_brake(request, initial_speed, initial_acceleration)` 显式接收参考轨迹的初始角速度和角加速度，单位分别为 rad/s、rad/s²；不自动换算 Wheel 或硬件的速度单位。返回 `BrakePlanResult`，包含轨迹可用状态、请求状态、上游错误及零速穿越问题。`ready` 可能同时带有 `insufficient_braking_span`，不是安全许可；调用方须审阅报告。该接口没有执行器输出或停稳判定，普通 Wheel 不新增梯形依赖。
+
+`BrakePlanResult::request_` 为原请求快照：默认构造时为空，调用规划后无论成功或失败均保留输入，包括脏参数与 effort 上限。它不是已验证请求或执行许可；公开结果被修改后也不能用该字段证明轨迹与请求一致。该新增字段改变结果布局，消费者须重编译；字段本身不触发 Wheel 执行。
+
+逐时刻求值也使用 `<actuator/wheel/braking/trajectory.hpp>`，调用 `lunokhod::wheel::evaluate_brake(plan, elapsed)`，同样链接 core 与梯形组件。时间为从轨迹开始累计的有限非负秒数，不是本拍 `dt`，由调用方管理；函数不持有计时或推进状态。读取 `BrakeReferenceResult::reference_` 前须确认有值，才能得到角速度、角加速度及角 jerk。求值会检查规划可用性、时间、轨迹结构和数值，不自动拒绝规划的零速穿越问题，也不证明修改后的轨迹仍满足原约束。`profile_finished_` 只表示成功求值时已到达轨迹末尾，不是实车停稳；独立求值本身不执行 Wheel。
+
 本次提供 add_subdirectory 消费入口，不提供已完成的安装包或 find_package 接口。嵌入式与其他宿主仍须使用自身工具链验证。
+
+需要独立按拍推进参考轨迹时使用同一 `<actuator/wheel/braking/trajectory.hpp>` 中的 `lunokhod::wheel::BrakePlayback`，同样链接 core 与 `ctlkit::trapezoid`，无需启用 Wheel。调用方先审阅并接受规划（包括零速穿越问题），再 `start(plan)`；成功的 start 从零时刻重启，失败不覆盖现有播放。`advance(dt)` 只在求值成功时提交参考时间，非法步长、时间不可表示或求值失败不推进；`elapsed()` 不是墙上时钟。`request()` 返回原请求副本而非执行许可。复制对象试算并丢弃副本可以不提交进度，但不能推断硬件或现实时间暂停。`reset()` 不操作硬件，轨迹结束也不自动释放制动。
+
+联合执行包含 `<actuator/wheel/braking/execute_brake.hpp>`，链接 `lunokhod::wheel ctlkit::trapezoid`，调用 `execute_brake(playback, wheel, dt, wheel_speed_per_rad_s)`。比例有限正值，rad/s 使用 `1`，rpm 使用 `60/(2π)`；不自动判断单位或符号。该入口重新检查存储请求，试算下一参考，换算并交给 Wheel 跟随，只有 Wheel 本拍成功时提交播放时间。报告分层保留请求、参考与执行事实，不保证硬件确认；失败不提交播放进度，但已接收的 Wheel 参考和模式重置不回滚。不要同拍另调 `advance()`/`update()`，也不要在失败后无条件执行已保持的参考。轨迹结束继续零参考制动，不自动释放；切换急刹/滑行时停止调用联合执行，否则下一调用显式切回参考跟随。具体语义见 [Wheel](../../actuator/wheel/README.md)。
+
+停稳条件观察包含 `<actuator/wheel/standstill/observe_standstill.hpp>`，只需 core。构造 `StandstillMonitor({speed_tolerance, minimum_duration})`，显式提供同单位的速度容差和秒制持续时间，不采用库内安全阈值；每次用新鲜样本和距上次观察的 dt 调用 `observe()`。第一笔带内样本建立起点，后续连续带内样本间的 dt 记到要求时长；缺测、脏数据、非法时间或带外样本会中断观察。`duration_condition_met_` 只表示配置条件达到，不保证物理停稳，不自动释放制动。Wheel 的 `UpdateReport::measured_speed_` 有值说明本拍读取过原始测量（含被拒绝的 NaN/Inf）；没有读取时为空，滑行也为空。平台仍须保证测量新鲜，不能用缓存 `get_speed()` 填补缺测，详见 [Wheel](../../actuator/wheel/README.md)。
 
 ## 2.x 迁移
 
@@ -110,4 +181,6 @@ Diff、Mecanum、Ackermann 与 Swerve independent_modules 的 `solver.hpp` 改�
 | `families/axle_steered/contracts/request.hpp` | `families/axle_steered/shared/request.hpp` |
 | `families/swerve/contracts/feedback.hpp` | `families/swerve/shared/feedback.hpp` |
 
-消费模式测试覆盖纯数学入口、KinematicsSolver + ControllerCore、单轮控制、限制器和完整旧循环，并检查无关目标与开发产物未泄漏。它不代替真实固件或硬件验收。
+消费模式测试覆盖纯数学入口、KinematicsSolver + ControllerCore、单轮控制、可选规划制动、限制器和完整旧循环，并检查无关目标与开发产物未泄漏。普通 Wheel 仍不编译梯形组件；只有 `wheel_brake` 消费组合额外链接它。它不代替真实固件或硬件验收。
+
+当前外部固定提交可用本地源码验证整个 CI：`python3 scripts/ci_local.py --ctlkit-source /absolute/path/to/ctlkit`。该选项只指定依赖内容，不自动切换版本，不把上游未发布提交变成远端可获取；不带选项时仍验证默认 FetchContent。Wheel 上车前的速度/effort 符号、驱动器制动与滑行、电流/回生、模式切换及整车协调验收清单见 [Wheel](../../actuator/wheel/README.md)。

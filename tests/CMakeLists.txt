@@ -5,7 +5,7 @@ function(lunokhod_test name source target label)
     target_compile_options(${name} PRIVATE
         -Wall -Wextra -Werror -fno-exceptions -fno-rtti)
     add_test(NAME ${name} COMMAND ${name})
-    set_tests_properties(${name} PROPERTIES LABELS ${label})
+    set_tests_properties(${name} PROPERTIES LABELS "${label}")
 endfunction()
 
 foreach(name IN ITEMS kinematics diff_solver mecanum_solver ackermann_kinematics ackermann_solver vel_axis_feedback pos_axis_feedback
@@ -13,6 +13,23 @@ foreach(name IN ITEMS kinematics diff_solver mecanum_solver ackermann_kinematics
     lunokhod_test(test_${name} kinematics/test_${name}.cpp lunokhod::core core)
 endforeach()
 lunokhod_test(test_public_contracts test_public_contracts.cpp lunokhod::core core)
+lunokhod_test(test_brake_request actuator/wheel/test_brake_request.cpp
+              lunokhod::core "wheel;contracts")
+lunokhod_test(test_standstill actuator/wheel/test_standstill.cpp
+              lunokhod::core "wheel;observation")
+# Independent brake planning is optional; component-only Wheel hosts need no trapezoid.
+if(TARGET ctlkit::trapezoid)
+    lunokhod_test(test_brake_plan actuator/wheel/test_brake_plan.cpp
+                  "lunokhod::core;ctlkit::trapezoid" "wheel;planning")
+    lunokhod_test(test_brake_reference actuator/wheel/test_brake_reference.cpp
+                  "lunokhod::core;ctlkit::trapezoid" "wheel;planning")
+    lunokhod_test(test_brake_playback actuator/wheel/test_brake_playback.cpp
+                  "lunokhod::core;ctlkit::trapezoid" "wheel;planning")
+    if(LUNOKHOD_BUILD_WHEEL)
+        lunokhod_test(test_brake_execution actuator/wheel/test_brake_execution.cpp
+                      "lunokhod::wheel;ctlkit::trapezoid" "wheel;planning")
+    endif()
+endif()
 lunokhod_test(test_odometry odometry/test_odometry.cpp lunokhod::core odometry)
 lunokhod_test(example_diff ../examples/kinematics/example.cpp lunokhod::core core)
 lunokhod_test(simulation_demo ../examples/kinematics/simulation_demo.cpp lunokhod::core core)
@@ -23,6 +40,7 @@ target_compile_options(odometry_demo PRIVATE -Wall -Wextra -Werror)
 
 if(LUNOKHOD_BUILD_WHEEL)
     lunokhod_test(test_wheel actuator/wheel/test_wheel.cpp lunokhod::wheel wheel)
+    lunokhod_test(test_coast actuator/wheel/test_coast.cpp lunokhod::wheel wheel)
     lunokhod_test(example_wheel ../examples/actuator/wheel/example_wheel.cpp lunokhod::wheel wheel)
 endif()
 if(LUNOKHOD_BUILD_TWIST_ACC_LIMITER)

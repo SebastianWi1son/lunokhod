@@ -29,8 +29,7 @@ using namespace lunokhod::fixed_wheel;
 using namespace lunokhod::wheel;
 
 
-// P29：wheel 的类型在 `namespace wheel` 里（wheel_set.hpp 内部已用限定名）
-using wheel::PIDConfig;
+// Wheel-specific planning configuration remains in lunokhod::wheel.
 using wheel::SmoothPlannerConfig;
 
 // 容差推导：float 相对 eps = 1.19e-7；本例算术最多 3 次乘除 → 累积 ≈ 3.6e-7
@@ -97,7 +96,7 @@ static ChassisLoopConfig unlimited_cfg() {
 // 执行器组：PID 全 0（轮速由假 IO 直接给）
 static WheelSetConfig neutral_wset_cfg() {
     WheelSetConfig w;
-    w.pid_     = PIDConfig{};
+    w.pid_     = ctl::pid::Config{};
     w.planner_ = SmoothPlannerConfig{};
     return w;
 }
@@ -262,8 +261,8 @@ static void test_targets_actually_reach_wheels() {
     WheelSetConfig wcfg;                              // 执行器组的参数
     wcfg.planner_.max_rate_ = 1.0e6f;                 // Ramp 直通
     wcfg.planner_.Tf_       = 0.0f;                   // LPF 直通（alpha = dt/(Tf+dt) = 1）
-    wcfg.pid_ = PIDConfig{}.kp(1.0f)                  // PWM = 目标（上游链式 API）
-                           .limit_out(1.0e6f)
+    wcfg.pid_ = ctl::pid::Config{}.kp(1.0f)             // PWM = 目标（上游链式 API）
+                           .out_range(1.0e6f)
                            .max_rate_out(0.0f);       // 0 = 输出斜坡关闭
     WheelLoop<fixed_wheel::mecanum::Kinematics> loop(cfg, wset(fixed_wheel::mecanum::Kinematics(0.10f, 0.12f, 0.03f), wcfg));
     ev_reset();
