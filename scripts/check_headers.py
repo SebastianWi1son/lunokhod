@@ -60,6 +60,40 @@ def check_headers(include_flags):
     print(f'{len(headers)} standalone headers passed; contracts, pure math and ControllerCore dependencies isolated')
 
 
+def check_wheel_dependencies(include_flags):
+    # Preserve optional consumption when trajectory stages share one implementation.
+    checks = {
+        'actuator/wheel/wheel.hpp': (
+            '/braking/', '/standstill/', '/planning/trapezoid/',
+        ),
+        'actuator/wheel/braking/trajectory.hpp': (
+            '/wheel/wheel.hpp', '/pid/', '/planning/smooth_planner/', '/standstill/',
+        ),
+        'actuator/wheel/braking/trajectory_types.hpp': (
+            '/check/', '/check_', '/core/planner.hpp', '/trajectory.hpp',
+            '/execute_brake.hpp', '/wheel/wheel.hpp', '/pid/',
+        ),
+        'actuator/wheel/braking/brake_execution_report.hpp': (
+            '/check/', '/check_', '/core/planner.hpp', '/trajectory.hpp',
+            '/execute_brake.hpp', '/wheel/wheel.hpp', '/pid/solver/pid_solver.hpp',
+        ),
+        'actuator/wheel/standstill/observe_standstill.hpp': (
+            '/braking/', '/wheel/wheel.hpp', '/pid/', '/planning/',
+        ),
+    }
+    for path, forbidden in checks.items():
+        source = f'#include <{path}>\n'
+        deps = subprocess.check_output(compiler + flags + include_flags + ['-MM', '-'],
+                                       input=source, text=True)
+        # Upstream include roots may contain pid/..; inspect resolved file paths.
+        paths = shlex.split(deps.replace('\\\n', ''))[1:]
+        resolved = '\n'.join(str(Path(name).resolve()) for name in paths)
+        matches = [name for name in forbidden if name in resolved]
+        if matches:
+            raise SystemExit(f'Unrelated implementation dependency in {path}: {matches}')
+    print('Wheel, trajectory data/implementation and standstill dependencies isolated')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--ctlkit-source', type=Path,
@@ -92,6 +126,7 @@ def main():
             else:
                 index += 1
         check_headers(include_flags)
+        check_wheel_dependencies(include_flags)
 
 
 if __name__ == '__main__':

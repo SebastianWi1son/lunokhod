@@ -56,7 +56,7 @@ target_link_libraries(fw PRIVATE lunokhod::wheel)
 
 ### Wheel 的文件入口
 
-`actuator/wheel/wheel.hpp` 与 `wheel.cpp` 直接位于目录根，头文件门面路径不变。内部共同消费的请求、检查、输出模式与逐拍报告位于 `actuator/wheel/shared/`；制动轨迹、播放和联合执行位于 `actuator/wheel/braking/`；停稳条件观察位于 `actuator/wheel/standstill/`。直接包含原根部子头文件的消费者须更新路径，不提供旧路径转发；文件名、类型、namespace、行为和 CMake target 不变，普通 Wheel 仍不引入梯形依赖。完整文件职责见 [Wheel](../../actuator/wheel/README.md)。
+`actuator/wheel/wheel.hpp` 与 `wheel.cpp` 直接位于目录根，头文件门面路径不变。内部共同消费的请求、检查、输出模式与逐拍报告位于 `actuator/wheel/shared/`；制动轨迹、播放和联合执行位于 `actuator/wheel/braking/`；停稳条件观察位于 `actuator/wheel/standstill/`。轨迹统一包含 `<actuator/wheel/braking/trajectory.hpp>`，只消费规划与参考数据时包含 `trajectory_types.hpp`；原五个轨迹细分头不再保留。直接消费者须更新路径，不提供旧路径转发；类型、namespace、行为和 CMake target 不变，普通 Wheel 仍不引入梯形依赖。完整文件职责见 [Wheel](../../actuator/wheel/README.md)。
 
 ### Wheel 的外部算法依赖
 
@@ -105,7 +105,7 @@ Wheel 已接入 `ImmediateBrakeRequest`：保持请求期间绕过规划器，�
 
 滑行在构造末尾注入可选 `SetCoastFn`，然后调用 `coast()` 接收模式、`update(dt)` 执行；没有回调则明确返回 `CoastRequestStatus::output_unavailable`，不将零 effort 伪装为滑行。平台须实现自由滑行语义，并在后续 effort 输出时恢复驱动。滑行不运行 PID 或读测速；`get_speed()` 与 `effort()` 保留历史值，不是本拍反馈。`release_coast()` 恢复普通零目标，但不立即写硬件；`set_cmd()` 与 `release_brake()` 不解除滑行，有效制动请求可显式切换。报告 `mode_` 区分四种模式，`coast_callback_called_` 与 effort 的 `output_callback_called_` 分开；均不确认硬件动作。`stop()` 在滑行下保持滑行并调用其回调，其他模式保留一次写零行为。Wheel 和报告布局改变，消费者须重编译。
 
-独立规划制动使用 `<actuator/wheel/braking/plan_brake.hpp>`，消费者须提供同一 ctlkit 基线的梯形组件，不要求启用 Wheel：
+独立规划制动使用 `<actuator/wheel/braking/trajectory.hpp>`，消费者须提供同一 ctlkit 基线的梯形组件，不要求启用 Wheel：
 
 ```cmake
 add_subdirectory(path/to/ctlkit external/ctlkit EXCLUDE_FROM_ALL)
@@ -117,11 +117,11 @@ target_link_libraries(fw PRIVATE lunokhod::core ctlkit::trapezoid)
 
 `BrakePlanResult::request_` 为原请求快照：默认构造时为空，调用规划后无论成功或失败均保留输入，包括脏参数与 effort 上限。它不是已验证请求或执行许可；公开结果被修改后也不能用该字段证明轨迹与请求一致。该新增字段改变结果布局，消费者须重编译；字段本身不触发 Wheel 执行。
 
-逐时刻求值包含 `<actuator/wheel/braking/evaluate_brake.hpp>`，使用 `lunokhod::wheel::evaluate_brake(plan, elapsed)`，同样链接 core 与梯形组件。时间为从轨迹开始累计的有限非负秒数，不是本拍 `dt`，由调用方管理；函数不持有计时或推进状态。读取 `BrakeReferenceResult::reference_` 前须确认有值，才能得到角速度、角加速度及角 jerk。求值会检查规划可用性、时间、轨迹结构和数值，不自动拒绝规划的零速穿越问题，也不证明修改后的轨迹仍满足原约束。`profile_finished_` 只表示成功求值时已到达轨迹末尾，不是实车停稳；接口尚未接入 Wheel 执行。
+逐时刻求值也使用 `<actuator/wheel/braking/trajectory.hpp>`，调用 `lunokhod::wheel::evaluate_brake(plan, elapsed)`，同样链接 core 与梯形组件。时间为从轨迹开始累计的有限非负秒数，不是本拍 `dt`，由调用方管理；函数不持有计时或推进状态。读取 `BrakeReferenceResult::reference_` 前须确认有值，才能得到角速度、角加速度及角 jerk。求值会检查规划可用性、时间、轨迹结构和数值，不自动拒绝规划的零速穿越问题，也不证明修改后的轨迹仍满足原约束。`profile_finished_` 只表示成功求值时已到达轨迹末尾，不是实车停稳；独立求值本身不执行 Wheel。
 
 本次提供 add_subdirectory 消费入口，不提供已完成的安装包或 find_package 接口。嵌入式与其他宿主仍须使用自身工具链验证。
 
-需要独立按拍推进参考轨迹时包含 `<actuator/wheel/braking/brake_playback.hpp>`，使用 `lunokhod::wheel::BrakePlayback`，同样链接 core 与 `ctlkit::trapezoid`，无需启用 Wheel。调用方先审阅并接受规划（包括零速穿越问题），再 `start(plan)`；成功的 start 从零时刻重启，失败不覆盖现有播放。`advance(dt)` 只在求值成功时提交参考时间，非法步长、时间不可表示或求值失败不推进；`elapsed()` 不是墙上时钟。`request()` 返回原请求副本而非执行许可。复制对象试算并丢弃副本可以不提交进度，但不能推断硬件或现实时间暂停。`reset()` 不操作硬件，轨迹结束也不自动释放制动。
+需要独立按拍推进参考轨迹时使用同一 `<actuator/wheel/braking/trajectory.hpp>` 中的 `lunokhod::wheel::BrakePlayback`，同样链接 core 与 `ctlkit::trapezoid`，无需启用 Wheel。调用方先审阅并接受规划（包括零速穿越问题），再 `start(plan)`；成功的 start 从零时刻重启，失败不覆盖现有播放。`advance(dt)` 只在求值成功时提交参考时间，非法步长、时间不可表示或求值失败不推进；`elapsed()` 不是墙上时钟。`request()` 返回原请求副本而非执行许可。复制对象试算并丢弃副本可以不提交进度，但不能推断硬件或现实时间暂停。`reset()` 不操作硬件，轨迹结束也不自动释放制动。
 
 联合执行包含 `<actuator/wheel/braking/execute_brake.hpp>`，链接 `lunokhod::wheel ctlkit::trapezoid`，调用 `execute_brake(playback, wheel, dt, wheel_speed_per_rad_s)`。比例有限正值，rad/s 使用 `1`，rpm 使用 `60/(2π)`；不自动判断单位或符号。该入口重新检查存储请求，试算下一参考，换算并交给 Wheel 跟随，只有 Wheel 本拍成功时提交播放时间。报告分层保留请求、参考与执行事实，不保证硬件确认；失败不提交播放进度，但已接收的 Wheel 参考和模式重置不回滚。不要同拍另调 `advance()`/`update()`，也不要在失败后无条件执行已保持的参考。轨迹结束继续零参考制动，不自动释放；切换急刹/滑行时停止调用联合执行，否则下一调用显式切回参考跟随。具体语义见 [Wheel](../../actuator/wheel/README.md)。
 

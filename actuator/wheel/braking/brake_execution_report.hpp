@@ -1,6 +1,6 @@
 #pragma once
 
-#include <actuator/wheel/braking/brake_reference.hpp>
+#include <actuator/wheel/braking/trajectory_types.hpp>
 #include <actuator/wheel/shared/brake_request.hpp>
 #include <actuator/wheel/shared/update_report.hpp>
 

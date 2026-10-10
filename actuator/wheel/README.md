@@ -26,10 +26,10 @@ Wheel 直接消费上游 `solve()` 结果并返回本拍错误。`dt` 必须有�
 `wheel.hpp` 与 `wheel.cpp` 直接位于本目录根，分别提供 Wheel 接口与编译实现，不另设 src 或转发门面。其余文件按职责组织：
 
 - `shared/`：Wheel 内部共同消费的制动请求、请求检查、输出模式和逐拍报告；不提升为全库共享内容。
-- `braking/`：制动轨迹的规划、求值、播放、结果数据与联合执行；只有联合执行入口进一步依赖 Wheel。
+- `braking/`：`trajectory_types.hpp` 保存轨迹规划与参考结果；`trajectory.hpp` 一处实现规划、无状态求值和按拍播放；联合执行及其报告继续独立，只有联合执行入口进一步依赖 Wheel。
 - `standstill/`：独立停稳条件观察与报告，不操作执行器。
 
-文件名、类型与 `lunokhod::wheel` namespace 不变，目录不增设 namespace。Wheel 门面不聚合可选轨迹和停稳观察；数据头即使与实现同目录，也不包含实现。子头文件消费者须更新 include 路径，不提供旧路径兼容壳；构建目标及依赖保持不变。
+类型与 `lunokhod::wheel` namespace 不变，目录不增设 namespace。Wheel 门面不聚合可选轨迹和停稳观察；数据头即使与实现同目录，也不包含实现。轨迹的五个细分头已收敛为数据与实现两个头，直接消费者须更新 include 路径，不提供旧路径兼容壳；构建目标及依赖保持不变。
 
 ## 制动请求参数
 
@@ -49,7 +49,9 @@ Wheel 提供 `brake(ImmediateBrakeRequest)`、`track_brake(BrakeReferenceRequest
 
 ## 独立规划制动轨迹
 
-`braking/brake_plan.hpp` 定义 `BrakePlanResult`，`braking/plan_brake.hpp` 提供 `plan_brake(request, initial_speed, initial_acceleration)`，独立生成减速到零的参考轨迹，不接入 `Wheel::update()`，也不持有运行计时或写出 effort。它直接使用外部 ctlkit 的梯形规划数学与检查；消费者额外链接 `ctlkit::trapezoid`，普通 Wheel 的必要依赖仍只有 PID 与 SmoothPlanner。
+轨迹统一入口为 `<actuator/wheel/braking/trajectory.hpp>`，包含 `plan_brake()`、`evaluate_brake()` 与 `BrakePlayback`；只消费数据时包含 `braking/trajectory_types.hpp`。原 `brake_plan.hpp`、`brake_reference.hpp`、`plan_brake.hpp`、`evaluate_brake.hpp` 与 `brake_playback.hpp` 不再保留。函数、类型、检查顺序和播放提交规则不变，不新增转发层。
+
+`braking/trajectory_types.hpp` 定义 `BrakePlanResult`，`braking/trajectory.hpp` 提供 `plan_brake(request, initial_speed, initial_acceleration)`，独立生成减速到零的参考轨迹，不接入 `Wheel::update()`，也不持有运行计时或写出 effort。它直接使用外部 ctlkit 的梯形规划数学与检查；消费者额外链接 `ctlkit::trapezoid`，普通 Wheel 的必要依赖仍只有 PID 与 SmoothPlanner。
 
 输入初始角速度为 rad/s、初始角加速度为 rad/s²；请求的减速度上限为 rad/s²，jerk 上限为 rad/s³。初始条件描述参考轨迹，不自动取自 Wheel 测量，也不隐含初始加速度为零。上游轨迹中的 `value_`、`rate_`、`accel_` 在这里分别表示角速度、角加速度和角 jerk；`limit_effort_` 参与请求检查，不参与轨迹计算。
 
@@ -57,11 +59,11 @@ Wheel 提供 `brake(ImmediateBrakeRequest)`、`track_brake(BrakeReferenceRequest
 
 报告区分未规划、请求被拒绝、规划失败与轨迹可用，并保留请求状态及原始上游规划错误。对应阶段未执行时，optional 字段为空。`ready` 仅表示已生成并检查轨迹，不表示调用方接受、硬件可跟随或已经停稳。初始加速度可能使轨迹穿越零速；这时保留轨迹并上报 `TargetIssue::insufficient_braking_span`，由调用方决定是否使用，不静默钳到零速。`plan_brake()` 本身不进行运行期的逐拍求值。
 
-`braking/brake_reference.hpp` 定义 `BrakeReferenceResult`，`braking/evaluate_brake.hpp` 提供 `evaluate_brake(plan, elapsed)`，受检读取一个时刻的参考值，依赖同一外部 `ctlkit::trapezoid`。`elapsed` 是从轨迹开始累计的秒数，不是本拍 `dt`；必须有限且非负，零秒合法。函数没有内部计时，允许重复查询或先查后面的时刻再查前面，不推进或修改轨迹。
+`braking/trajectory_types.hpp` 同时定义 `BrakeReferenceResult`，`braking/trajectory.hpp` 中的 `evaluate_brake(plan, elapsed)` 受检读取一个时刻的参考值，依赖同一外部 `ctlkit::trapezoid`。`elapsed` 是从轨迹开始累计的秒数，不是本拍 `dt`；必须有限且非负，零秒合法。函数没有内部计时，允许重复查询或先查后面的时刻再查前面，不推进或修改轨迹。
 
 求值按规划可用性、时间、轨迹结构、该时刻算术、参考值有限性顺序检查。只有成功时 `reference_` 才有值；计划不可用或时间被拒绝时 `evaluation_error_` 为空，其余阶段保留上游错误或 `none`。结构检查不证明轨迹连续、来源可信或仍满足原请求限制；调用方修改公开轨迹字段后，不能沿用原规划的保证。到达或超过末尾时返回存储的末端目标与零加速度、零 jerk，并标记 `profile_finished_`，不是实车停稳。该接口不替调用方拒绝零速穿越问题，不接入 Wheel、PID 或硬件输出。
 
-`braking/brake_playback.hpp` 提供 `BrakePlayback`，独立持有已由调用方审阅并接受的规划副本及参考时间，不接入 Wheel 执行。`start(plan)` 检查零时刻参考，成功后替换轨迹并将进度归零，失败保留原轨迹和进度；它不替调用方判定零速穿越是否可接受，也不重新证明整个轨迹满足原始约束。重复成功的 start 是显式重新开始，不是无状态参数刷新；外部修改原 plan 不改变持有的副本。
+同一 `braking/trajectory.hpp` 中的 `BrakePlayback` 独立持有已由调用方审阅并接受的规划副本及参考时间，不接入 Wheel 执行。`start(plan)` 检查零时刻参考，成功后替换轨迹并将进度归零，失败保留原轨迹和进度；它不替调用方判定零速穿越是否可接受，也不重新证明整个轨迹满足原始约束。重复成功的 start 是显式重新开始，不是无状态参数刷新；外部修改原 plan 不改变持有的副本。
 
 `advance(dt)` 要求有限正步长，成功求值才提交进度；`elapsed()` 返回已提交的参考时间，不是墙上时钟或硬件测量。无规划、非法步长、累计时间溢出或加法精度不足、求值失败均不推进。时间错误分别上报 `dt_rejected`、`elapsed_unrepresentable`，不伪装为合法零参考；未执行上游检查时 `evaluation_error_` 为空。参考已到末尾后仍检查 dt，合法时保持末端参考且不继续累计时间，不自动解除制动或宣称实车停稳。这里不应用 PID 的周期范围；接入执行器时仍须检查执行器的周期要求。`reset()` 只清除播放状态，不操作硬件或释放 Wheel 制动。
 

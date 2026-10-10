@@ -1,6 +1,5 @@
 #include <actuator/wheel/braking/execute_brake.hpp>
 #include <actuator/wheel/standstill/observe_standstill.hpp>
-#include <actuator/wheel/braking/plan_brake.hpp>
 
 using namespace lunokhod::wheel;
 

@@ -1,4 +1,4 @@
-#include <actuator/wheel/braking/plan_brake.hpp>
+#include <actuator/wheel/braking/trajectory.hpp>
 
 #include <cmath>
 #include <cstdio>
