@@ -1,3 +1,4 @@
+#include <families/fixed_wheel/models/omni/solver/kinematics_solver.hpp>
 #include <common/twist_request.hpp>
 #include <families/fixed_wheel/shared/feedback.hpp>
 #include <families/axle_steered/shared/request.hpp>
@@ -15,6 +16,10 @@
 using Swerve = lunokhod::swerve::independent_modules::KinematicsSolver<4>;
 using DiffMath = lunokhod::fixed_wheel::diff::Kinematics;
 using MecanumMath = lunokhod::fixed_wheel::mecanum::Kinematics;
+using OmniSolver = lunokhod::fixed_wheel::omni::KinematicsSolver<5>;
+static_assert(std::is_same_v<OmniSolver::Request, lunokhod::TwistRequest>);
+static_assert(std::is_same_v<OmniSolver::Feedback, lunokhod::fixed_wheel::FixedWheelFeedback<5>>);
+static_assert(std::is_same_v<OmniSolver::Result, lunokhod::fixed_wheel::omni::SolveResult<5>>);
 using OmniMath = lunokhod::fixed_wheel::omni::Kinematics<3>;
 using AckMath = lunokhod::axle_steered::ackermann::Kinematics;
 namespace ack = lunokhod::axle_steered::ackermann;

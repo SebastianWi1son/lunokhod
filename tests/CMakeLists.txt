@@ -8,7 +8,7 @@ function(lunokhod_test name source target label)
     set_tests_properties(${name} PROPERTIES LABELS "${label}")
 endfunction()
 
-foreach(name IN ITEMS kinematics diff_solver mecanum_solver ackermann_kinematics ackermann_solver vel_axis_feedback pos_axis_feedback
+foreach(name IN ITEMS kinematics omni_checks omni_solver diff_solver mecanum_solver ackermann_kinematics ackermann_solver vel_axis_feedback pos_axis_feedback
                       twist_finite positive_lengths fixed_wheel_speeds)
     lunokhod_test(test_${name} kinematics/test_${name}.cpp lunokhod::core core)
 endforeach()
@@ -55,7 +55,8 @@ if(LUNOKHOD_BUILD_CHASSIS_LOOP)
 endif()
 
 # Invalid sizes must fail to compile for their intended static assertion.
-foreach(name IN ITEMS omni_over_capacity omni_under_minimum fixed_wheel_over_capacity)
+foreach(name IN ITEMS omni_over_capacity omni_under_minimum fixed_wheel_over_capacity
+                      omni_solver_over_capacity omni_solver_under_minimum)
     try_compile(compiled_${name}
         ${CMAKE_CURRENT_BINARY_DIR}/compile_fail/${name}
         SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/kinematics/compile_fail/${name}.cpp
@@ -64,6 +65,9 @@ foreach(name IN ITEMS omni_over_capacity omni_under_minimum fixed_wheel_over_cap
         OUTPUT_VARIABLE diagnostics)
     if(compiled_${name})
         message(FATAL_ERROR "Invalid wheel count compiled: ${name}")
+    endif()
+    if(name MATCHES "^omni_solver_" AND NOT diagnostics MATCHES "Omni wheel count must be in")
+        message(FATAL_ERROR "Omni solver failed without its wheel-count assertion: ${name}\n${diagnostics}")
     endif()
     if(NOT diagnostics MATCHES "static assertion failed")
         message(FATAL_ERROR "Negative fixture failed for an unrelated reason: ${name}\n${diagnostics}")

@@ -21,6 +21,18 @@ target_link_libraries(fw PRIVATE lunokhod::core)
 
 Ackermann 也只需 core：纯数学包含 `families/axle_steered/models/ackermann/kinematics/kinematics.hpp`，检查入口包含 `families/axle_steered/models/ackermann/solver/kinematics_solver.hpp`。其 KinematicsSolver 使用 CurvatureRequest 与 AckermannFeedback，并显式接收 ConsistencyTolerance，可直接由 ControllerCore 持有；不依赖 fixed_wheel 或可选编译工具。详见[Ackermann 契约](components/ackermann.md)。
 
+Omni 的检查入口为 `families/fixed_wheel/models/omni/solver/kinematics_solver.hpp`，同样只需 core：
+
+```cpp
+#include <families/fixed_wheel/models/omni/solver/kinematics_solver.hpp>
+namespace omni = lunokhod::fixed_wheel::omni;
+omni::KinematicsSolver<3> solver{{0.5f, 0.0f, 0.125f}};
+// Geometry fields: center radius (m), angle offset (rad), wheel radius (m).
+// Supply all three measured wheel velocities in model index order.
+```
+
+`Request = TwistRequest`、`Feedback = fixed_wheel::FixedWheelFeedback<N>`、`Result = omni::SolveResult<N>`，N 在编译期限定为 3～6；可由 `ControllerCore<omni::KinematicsSolver<N>>` 持有。轮序、报告和数值边界见[固定轮契约](components/kinematics.md)。
+
 ## 三种使用深度与最小摘取
 
 默认获取整个库，再只包含所选模型的入口。纯数学不引入 solver，检查求解不引入宿主循环；无关文件占用磁盘不等于参与编译。泛型数学接口为 `interfaces/kinematics_interface.hpp`，检查求解的泛型消费入口为 `interfaces/kinematics_solver_interface.hpp`；两者不聚合所有模型。具体模型的关联类型不同，替换模型也须提供对应请求与反馈，这不是运行时万能车型对象。
@@ -32,9 +44,10 @@ Ackermann 也只需 core：纯数学包含 `families/axle_steered/models/ackerma
 ```bash
 python3 scripts/check_minimal_consumption.py --model diff --level math --list-files
 python3 scripts/check_minimal_consumption.py --model ackermann --level checked --list-files
+python3 scripts/check_minimal_consumption.py --model omni --level checked --list-files
 ```
 
-将打印的头文件按原相对路径复制到一个空目录，使用该目录作为 include 根并启用 C++17。不能只复制 family 而遗漏 common、shared 或 interfaces。脚本会先将同一文件集合摘到临时目录，再不使用原仓库 include 路径独立编译；列表随实际依赖产生，避免手写清单漂移。它验证头文件消费，不代替固件或硬件验收。Omni 当前只支持 math；Swerve 未实现求解，不提供可运行摘取方案。
+将打印的头文件按原相对路径复制到一个空目录，使用该目录作为 include 根并启用 C++17。不能只复制 family 而遗漏 common、shared 或 interfaces。脚本会先将同一文件集合摘到临时目录，再不使用原仓库 include 路径独立编译；列表随实际依赖产生，避免手写清单漂移。它验证头文件消费，不代替固件或硬件验收。Omni 支持 math 与 checked，摘取示例使用 3 轮实例；Swerve 未实现求解，不提供可运行摘取方案。
 
 ## 可选编译工具
 
@@ -160,7 +173,7 @@ target_link_libraries(fw PRIVATE lunokhod::core ctlkit::trapezoid)
 
 模型目录中的 `kinematic.hpp` 改为 `kinematics.hpp`，`Kinematic` 改为 `Kinematics`（Omni 保留模板参数）。Ackermann 的 `inverse()` / `forward()` 改为 `inverse_kinematics()` / `forward_kinematics()`；Fixed wheel 已有同名方法，数学公式不变。
 
-Diff、Mecanum、Ackermann 与 Swerve independent_modules 的 `solver.hpp` 改为 `kinematics_solver.hpp`，`Solver` 改为 `KinematicsSolver`。配置、Request/Feedback/Result 别名及 `solve(request, feedback, dt)` 不变；ControllerCore 的模板参数改名为 KinematicsSolver，泛型调用行为不变。Swerve 仍只有声明，Omni 仍只有纯数学，不为对称性新增未实现入口。
+Diff、Mecanum、Ackermann 与 Swerve independent_modules 的 `solver.hpp` 改为 `kinematics_solver.hpp`，`Solver` 改为 `KinematicsSolver`。配置、Request/Feedback/Result 别名及 `solve(request, feedback, dt)` 不变；ControllerCore 的模板参数改名为 KinematicsSolver，泛型调用行为不变。Swerve 仍只有声明；Omni 另有新增的 `KinematicsSolver<N>`（3～6 轮），不提供旧求解器路径转发。
 
 原 `families/fixed_wheel/kinematics.hpp` 与 `families/axle_steered/kinematics.hpp` 聚合头已移除。单模型消费者直接包含对应模型，多模型测试或工具分别包含所用模型。原固定轮 Base 已泛化为 `lunokhod::KinematicsBase`，位于 `interfaces/kinematics_interface.hpp`；固定轮 Jacobian 与常量留在 `families/fixed_wheel/shared/jacobian.hpp`。不提供旧名字兼容别名或转发头。
 
