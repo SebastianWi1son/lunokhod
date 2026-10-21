@@ -53,6 +53,32 @@ Mecanum 的 `KinematicsSolver` 持有由其几何配置构造的一份 `mecanum:
 
 项目重组与命名整理改变头文件路径、模型类型名及构建入口；公式和求解行为不变，不保留旧路径或旧名称转发。每个模型的契约和算法放在一起，数学入口为各模型的 `kinematics/kinematics.hpp`，直接包含所需模型，不提供家族聚合头。迁移对照见[集成指南](../INTEGRATION.md)。
 
+## V2 等角间隔全向轮求解入口
+
+`omni/solver/kinematics_solver.hpp` 提供 `omni::KinematicsSolver<N>(omni::Geometry)`，N 在编译期限定为 3～6。配置字段按顺序是 `center_radius_`、`angle_offset_`、`wheel_radius_`：两种半径单位 m，有限且严格为正；角偏移单位 rad，须有限，允许负值。配置非有限优先于非正长度报告，不包裹或修正角度。
+
+模型为等角间隔、同一安装圆、共同轮半径的理想全向轮组。参考点为安装圆中心，车体 +x 向前、+y 向左、+wz 逆时针。第 i 轮（从 0 起）的径向位置角 `theta_i = 2*pi*i/N + angle_offset`，由 +x 向 +y 增大；位置为 `R*(cos(theta_i), sin(theta_i))`，正滚动方向为切向 `(-sin(theta_i), cos(theta_i))`。轮序随 i 增大，不采用 Mecanum 的前左/前右命名。硬件层须统一轮序、符号、单位和本拍反馈归属；不覆盖任意轮位、不同半径或不同安装间隔。
+
+既有纯数学保持以下 float 公式：
+
+```text
+omega_i = (-sin(theta_i)*vx + cos(theta_i)*vy + R*wz) / r
+u_i = r * measured_omega_i
+vx = 2/N * sum(-sin(theta_i)*u_i)
+vy = 2/N * sum( cos(theta_i)*u_i)
+wz = sum(u_i) / (N*R)
+```
+
+`solve(TwistRequest, FixedWheelFeedback<N>, dt)` 返回 `SolveResult<N>`，两条分支独立执行，反馈无需等于新请求。逆解依次保留 `request_status_ → geometry_status_ → numerics_status_ → output_report_ → wheel_speeds_`；正解为 `feedback_report_ → geometry_status_ → numerics_status_ → output_status_ → twist_`。未到达的阶段为空，载荷仅在本分支全部检查通过后存在，失败不交付零替代值。dt 当前不使用也不校验。配置、构造时检查的几何状态和一份 Kinematics 由 solver 自身持有，无重新配置接口，支持复制和赋值。
+
+反馈报告 `FeedbackReport<N>::wheel_[i]` 保留全部 N 轮的缺测/非有限状态；任一轮失败就不继续完整正解，不做缺轮降级。逆解的 `InverseOutputReport` 先检查轮数，再报告首个非有限活动轮及 `wheel_index_`；成功或轮数错误时该索引为空。未使用容量位置不参与输出检查。正解输出有限性复用全库 Twist 检查。
+
+数值阶段针对当前 float 实现：两分支均拒绝角偏移加法使相邻轮位角重合或不再递增；逆解检查切向系数溢出或非零系数完全下溢，以及角速度系数溢出或完全下溢；正解检查 `N*R` 分母、轮线速度乘积的溢出/完全下溢和累加溢出。最终运算产生的非有限输出另外报告。它不保证任意极端值的精度，也不检测所有舍入或下溢；角偏移仍宜用能表达机械安装方向的数值，纯数学调用本身不执行这些检查。
+
+N 大于 3 时，完整但不符合刚体运动的轮速仍按既有等权伪逆得到候选 Twist；当前不提供残差、一致性、打滑或可信度判断。逆解输出是尚未应用执行器约束的理想 rad/s 目标，正解不是地面真值或安全许可。`ControllerCore<omni::KinematicsSolver<N>>` 可直接消费，不引入执行器或控制循环。
+
+`test_omni_checks` 和 `test_omni_solver` 覆盖 3、4、5、6 轮、角偏移、完整反馈状态组合、分支独立性、配置持有、数值极值及失败恢复。预期值由轮点切向约束、独立 double 最小二乘消元和手算锚点生成，不由被测正逆解互相生成。
+
 ## 共享速度轴反馈检查
 
 `common/check_vel_axis_feedback.hpp` 提供 `lunokhod::check::check_vel_axis_feedback(const VelAxisFeedback&)`：

@@ -8,7 +8,7 @@ function(lunokhod_test name source target label)
     set_tests_properties(${name} PROPERTIES LABELS "${label}")
 endfunction()
 
-foreach(name IN ITEMS kinematics omni_checks diff_solver mecanum_solver ackermann_kinematics ackermann_solver vel_axis_feedback pos_axis_feedback
+foreach(name IN ITEMS kinematics omni_checks omni_solver diff_solver mecanum_solver ackermann_kinematics ackermann_solver vel_axis_feedback pos_axis_feedback
                       twist_finite positive_lengths fixed_wheel_speeds)
     lunokhod_test(test_${name} kinematics/test_${name}.cpp lunokhod::core core)
 endforeach()
