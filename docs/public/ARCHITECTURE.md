@@ -47,7 +47,7 @@ lunokhod 是面向单刚体、平面轮式底盘的一个 C++17 库，工具按�
 └── odometry/
 ```
 
-每个模型集中维护，不按全库三层拆散。模型内部 `kinematics/` 保存纯数学与必要的 Geometry、数学输入输出契约；`solver/` 保存测量契约、检查报告、结果、check、solve 和 KinematicsSolver，单向依赖前者。两处 contracts 都只保存数据，不包含算法。Omni 当前只有前者，Swerve 当前只有后者的求解器声明，不新增虚构实现。家族共享内容进入家族 `shared/`，全库共享内容进入根 `common/`，不在这两层再复制 contracts/check/report 目录。
+每个模型集中维护，不按全库三层拆散。模型内部 `kinematics/` 保存纯数学与必要的 Geometry、数学输入输出契约；`solver/` 保存测量契约、检查报告、结果、check、solve 和 KinematicsSolver，单向依赖前者。两处 contracts 都只保存数据，不包含算法。Omni 同样实现两种使用深度（3～6 轮），Swerve 当前只有后者的求解器声明。家族共享内容进入家族 `shared/`，全库共享内容进入根 `common/`，不在这两层再复制 contracts/check/report 目录。
 
 已实现求解器的 `solver/contracts/report/` 按 configuration、inverse、forward 三种使用场景合并小状态与报告定义，枚举仍保持原有类型和粒度；`solver/contracts/result.hpp` 保存两条分支及整拍结果。短检查同样按配置、逆解和正解分组，数值检查及 Ackermann 一致性检查仍独立；`solver/solve/` 继续负责阶段编排。文件合并不改变检查顺序、optional 阶段含义、算法或失败行为，不为某模型补不存在的检查以追求对称。
 
@@ -55,7 +55,7 @@ lunokhod 是面向单刚体、平面轮式底盘的一个 C++17 库，工具按�
 
 namespace 表达家族和模型，不复制纯组织目录 `families/models`：
 
-- `lunokhod::fixed_wheel::diff`、`mecanum`、`omni` 提供各自的 `Kinematics`；Diff/Mecanum 各自提供 `KinematicsSolver`。
+- `lunokhod::fixed_wheel::diff`、`mecanum`、`omni` 提供各自的 `Kinematics`；Diff/Mecanum 各自提供 `KinematicsSolver`，Omni 提供 `KinematicsSolver<N>`（3～6 轮）。
 - `lunokhod::KinematicsBase` 保存全库静态数学转发接口；`lunokhod::fixed_wheel::kinematics` 只保存固定轮共享 Jacobian 等数学设施。
 - `lunokhod::check` 保存全库共享检查；`fixed_wheel::feedback` 保存家族打包函数。
 - `lunokhod::axle_steered::ackermann` 提供 Ackermann 契约、Kinematics 与 KinematicsSolver；`ackermann::check` 提供模型检查；`lunokhod::swerve::independent_modules` 保存当前舵驱 KinematicsSolver 声明。
@@ -92,9 +92,9 @@ namespace 表达家族和模型，不复制纯组织目录 `families/models`：
 
 ## 当前链路与未实现范围
 
-Diff/Mecanum/Ackermann KinematicsSolver 接收调用方已取得的请求与反馈，独立求解请求逆解与反馈正解。几何构造时检查一次；逐拍检查请求、反馈、公式数值条件和输出，失败报告不以合法零值代替。一条分支失败不阻止另一条执行。Ackermann 使用家族曲率请求，完整正解输出还保留两前角，并按显式容差报告转向与滚动一致性；容差配置也在构造时检查，不隐含可信度或故障策略。
+Diff/Mecanum/Omni/Ackermann KinematicsSolver 接收调用方已取得的请求与反馈，独立求解请求逆解与反馈正解。几何构造时检查一次；逐拍检查请求、反馈、公式数值条件和输出，失败报告不以合法零值代替。一条分支失败不阻止另一条执行。Ackermann 使用家族曲率请求，完整正解输出还保留两前角，并按显式容差报告转向与滚动一致性；容差配置也在构造时检查，不隐含可信度或故障策略。
 
-三个已实现模型遵循共同职责骨架：请求经过前置检查、逆解数学和后置检查，返回报告与可选轮端目标；反馈经过前置检查、正解数学和后置检查，返回报告与可选观测。具体检查阶段及结果形状由模型决定，不要求物理契约相同；报告沿途保留，分支失败不静默交付零答案。
+四个已实现模型遵循共同职责骨架：请求经过前置检查、逆解数学和后置检查，返回报告与可选轮端目标；反馈经过前置检查、正解数学和后置检查，返回报告与可选观测。具体检查阶段及结果形状由模型决定，不要求物理契约相同；报告沿途保留，分支失败不静默交付零答案。
 
 `ControllerCore<KinematicsSolver>` 持有任意满足求解接口的求解器，模板参数名不绑定具体车型；它只转发 `step()`，不是已实现的完整 V2 控制内核，也没有硬件副作用。它的头文件不引入具体模型、轮控或里程计。
 

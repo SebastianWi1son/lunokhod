@@ -36,10 +36,11 @@ int main() {{
         header = f'{root}/solver/kinematics_solver.hpp'
         config = ('{{2.0f, 1.0f, 1.0f, 0.25f}, {0.0f, 0.0f, 0.0f, 0.0f}}'
                   if model == 'ackermann' else '{' + geometry + '}')
+        kind = 'KinematicsSolver<3>' if model == 'omni' else 'KinematicsSolver'
         source = f'''#include <interfaces/kinematics_solver_interface.hpp>
 #include <{header}>
 int main() {{
-    using Solver = {scope}::KinematicsSolver;
+    using Solver = {scope}::{kind};
     lunokhod::ControllerCore<Solver> core{{Solver{config}}};
     const auto result = core.step({{}}, {{}}, 0.01f);
     (void)result;
@@ -79,10 +80,6 @@ def main():
     args = parser.parse_args()
     for model in ([args.model] if args.model else MODELS):
         for level in ([args.level] if args.level else ('math', 'checked')):
-            if model == 'omni' and level == 'checked':
-                if args.model and args.level:
-                    parser.error('Omni has no checked solver; only --level math is supported')
-                continue
             check(model, level, args.list_files)
 
 

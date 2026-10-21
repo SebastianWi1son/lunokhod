@@ -87,7 +87,7 @@ N 大于 3 时，完整但不符合刚体运动的轮速仍按既有等权伪逆
 - 已提供 NaN 或 Inf 时返回 `non_finite`；已提供有限值时返回 `finite_measurement`。
 - 不判断测量是否可信、是否属于本拍、是否越过机械范围；本拍归属仍由调用方保证。`not_checked` 仅供尚未检查的报告初始化。
 
-实现来自 Diff 与 Mecanum 原先重复的单轮反馈检查；两种模型仍分别组装左右轮或四轮报告，并保留正解是否继续的原有条件。检查不依赖车型，未来的驱动轴也可复用，但不覆盖位置轴的检查。
+实现来自 Diff 与 Mecanum 原先重复的单轮反馈检查；两种模型仍分别组装左右轮或四轮报告，Omni 按 N 轮索引组装报告，各模型保留自己的正解继续条件。检查不依赖车型，未来的驱动轴也可复用，但不覆盖位置轴的检查。
 
 状态定义来自 `common/vel_axis_feedback_status.hpp` 中的 `lunokhod::VelAxisFeedbackStatus`。`diff::WheelFeedbackStatus` 和 `mecanum::WheelFeedbackStatus` 是该类型的别名，不再是两个不同的枚举；使用两者区分重载或特化的消费方需要迁移。
 
@@ -95,13 +95,13 @@ N 大于 3 时，完整但不符合刚体运动的轮速仍按既有等权伪逆
 
 `families/fixed_wheel/shared/wheel_speeds.hpp` 的 `lunokhod::fixed_wheel::feedback::copy_wheel_speeds()` 按 `fixed_wheel::FixedWheelFeedback<N>` 的数组顺序生成 `WheelSpeeds`，轮数为 N，未使用容量位置为零；N 必须为正且不超过输出容量。它仅复制速度，不检查测量是否提供或有限，不修改输入，不将 NaN/Inf 清成零。
 
-来源是 Diff/Mecanum 正解中的重复打包，归属固定轮家族，实际消费者仅为两种模型的正解。它们只有通过原有前置检查才调用此函数，之后仍调用各自算法与输出检查；报告、轮序及分支独立性不变。直接调用者必须先检查反馈，才能将打包数值解释为测量。该函数不是全库反馈检查或完整车体状态转换器。
+来源是 Diff/Mecanum 正解中的重复打包，归属固定轮家族，实际消费者为 Diff、Mecanum 和 Omni 的正解。它们只有通过前置检查才调用此函数，之后仍调用各自算法与输出检查；报告、轮序及分支独立性不变。直接调用者必须先检查反馈，才能将打包数值解释为测量。该函数不是全库反馈检查或完整车体状态转换器。
 
 ## 跨家族共享正长度检查
 
 `common/check_positive_lengths.hpp` 提供 `lunokhod::check::check_positive_lengths(const std::array<float, N>&)`，要求 `N > 0`，返回全库共享契约 `PositiveLengthsStatus`。全部长度有限且严格为正时返回 `valid`；任何非有限项优先于非正项报告，不修改输入，不检查公式中间量或机械范围。
 
-来源是 Diff 与 Mecanum 的重复几何检查规则；实际消费者现为 Diff、Mecanum 和 Ackermann 的 `check_geometry()`，分别选择各自尺寸字段。三种 KinematicsSolver 均在构造时保存几何检查状态。实现是跨家族正长度职责，不是统一的车辆几何验证器；不同 Geometry 和模型公式保持独立。
+来源是 Diff 与 Mecanum 的重复几何检查规则；实际消费者现为 Diff、Mecanum、Omni 和 Ackermann 的 `check_geometry()`，分别选择各自尺寸字段。四种 KinematicsSolver 均在构造时保存几何检查状态；Omni 另外检查角偏移有限性，并映射为自己的 GeometryStatus。实现是跨家族正长度职责，不是统一的车辆几何验证器；不同 Geometry 和模型公式保持独立。
 
 `diff::GeometryStatus` 与 `mecanum::GeometryStatus` 保留为共享状态别名，依赖原来不同枚举类型区分重载或特化的代码须调整。检查优先级、阶段报告与结果交付条件不变。
 
@@ -114,8 +114,8 @@ N 大于 3 时，完整但不符合刚体运动的轮速仍按既有等权伪逆
 - 按 `vx_`、`vy_`、`wz_` 顺序返回首个非有限分量对应的状态；NaN 与正负 Inf 均不通过。
 - 三个分量均有限时返回 `valid`，不修改输入，也不判断车型兼容、机械可达或观测可信。
 
-状态是全库共享契约，实现是全库跨家族共享职责；来源是 Diff 与 Mecanum 原先重复的正解输出状态与检查。两种固定轮模型的 `check_forward_output()` 已委托给共享函数，正解公式、编排与结果交付条件不变。Ackermann 的完整输出检查也实际复用该 Twist 检查，但另外检查两前角，不合并不同形状的输出契约；行为见[Ackermann 契约](ackermann.md)。Swerve 尚未接入，不能将可复用性视为已完成实现或验收。
+状态是全库共享契约，实现是全库跨家族共享职责；来源是 Diff 与 Mecanum 原先重复的正解输出状态与检查。Diff、Mecanum 和 Omni 的 `check_forward_output()` 已委托给共享函数，正解公式、编排与结果交付条件不变。Ackermann 的完整输出检查也实际复用该 Twist 检查，但另外检查两前角，不合并不同形状的输出契约；行为见[Ackermann 契约](ackermann.md)。Swerve 尚未接入，不能将可复用性视为已完成实现或验收。
 
-请求端也复用该检查，替代两份 `check/request.hpp` 重复的有限性判断。检查失败仍映射为各模型原有的 `RequestStatus::non_finite`，不新增具体分量报告；全部有限后，Diff 仍拒绝非零横移，Mecanum 仍接受有限横移。非有限检查先于模型兼容性检查，`RequestStatus` 仍为两个独立类型，请求检查行为与接口不变。
+请求端也复用该检查，替代两份 `check/request.hpp` 重复的有限性判断。检查失败仍映射为各模型原有的 `RequestStatus::non_finite`，不新增具体分量报告；全部有限后，Diff 仍拒绝非零横移，Mecanum 仍接受有限横移，新增 Omni 同样接受有限横移。非有限检查先于模型兼容性检查，`RequestStatus` 仍由各模型独立定义，请求检查行为与接口不变。
 
-两个模型的 `ForwardOutputStatus` 名称保留为共享类型的别名，不再是两个不同的枚举；按原类型区分重载或特化的代码须迁移。`Twist` 只描述车体坐标系下、模型约定参考点的平面瞬时运动，不包含转向构型或位姿；有限性检查不能替代模型自己的反馈与求解检查。
+三个固定轮模型的 `ForwardOutputStatus` 均为共享类型的别名；依赖 Diff/Mecanum 原有枚举类型差异来区分重载或特化的代码须迁移。`Twist` 只描述车体坐标系下、模型约定参考点的平面瞬时运动，不包含转向构型或位姿；有限性检查不能替代模型自己的反馈与求解检查。
