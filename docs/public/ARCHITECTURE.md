@@ -85,7 +85,7 @@ namespace 表达家族和模型，不复制纯组织目录 `families/models`：
 |---|---|---|
 | `lunokhod::core` | 全库头文件的路径与 C++17 要求 | 无仓内编译目标 |
 | `lunokhod::velocity_axis` | 当前速度轴控制编译实现 | 外部 `ctlkit::pid` / `ctlkit::smooth_planner` |
-| `lunokhod::twist_acc_limiter` | 指令限制器编译实现 | core 中的必要契约 |
+| `lunokhod::twist_acc_limiter` | 指令限制器编译实现 | core 中的必要契约，外部 `ctlkit::ramp` / `ctlkit::lpf` |
 | `lunokhod::chassis_loop` | 现有装配工具 | core / velocity_axis / twist_acc_limiter |
 
 `core` 是 INTERFACE 目标，不会包含或编译全部头文件。消费方按实际需要 include。选择完整控制循环会启用两个必要的编译工具；选择 core 不会注册它们。消费方默认无开发产物，详情见[集成指南](INTEGRATION.md)。

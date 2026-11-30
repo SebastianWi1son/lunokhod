@@ -62,7 +62,7 @@ target_link_libraries(fw PRIVATE lunokhod::velocity_axis)
 开关与目标分别为：
 
 - `LUNOKHOD_BUILD_VELOCITY_AXIS` → `lunokhod::velocity_axis`，传递外部 `ctlkit::pid` 与 `ctlkit::smooth_planner` 的必要依赖。
-- `LUNOKHOD_BUILD_TWIST_ACC_LIMITER` → `lunokhod::twist_acc_limiter`。
+- `LUNOKHOD_BUILD_TWIST_ACC_LIMITER` → `lunokhod::twist_acc_limiter`，传递外部 `ctlkit::ramp` 与 `ctlkit::lpf`。
 - `LUNOKHOD_BUILD_CHASSIS_LOOP` → `lunokhod::chassis_loop`，会启用前两项必要依赖。
 
 可选编译工具在消费模式默认 OFF，在顶层开发模式默认 ON；显式设置会覆盖默认值。只使用 ControllerCore 和模型 KinematicsSolver 时链接 core，不需要打开完整 chassis_loop。
@@ -73,7 +73,7 @@ target_link_libraries(fw PRIVATE lunokhod::velocity_axis)
 
 ### VelocityAxisController 的外部算法依赖
 
-lunokhod 不再包含 ctlkit 的算法副本或 `lunokhod_ctlkit` 编译目标。只有启用 VelocityAxisController（含完整 chassis_loop）时才需要外部 [ctlkit](https://github.com/SebastianWi1son/ctlkit)。默认通过 CMake FetchContent 拉取未发布的 1.0.0 开发基线，固定提交 `d23a42c52b395dd3102107d0a47aaaf3ffcdb0a7`，而不是跟随分支。首次获取需要网络及 Git；下载位于构建目录的 `_deps/`，不是产品源码，可用 `FETCHCONTENT_BASE_DIR` 指向库外缓存。FetchContent 使用 `EXCLUDE_FROM_ALL`，VelocityAxisController 只链接 PID 与 SmoothPlanner；必要的 LPF/Ramp/common 自动传递，默认消费构建不编译无关梯形模块。
+lunokhod 不再包含 ctlkit 的算法副本或 `lunokhod_ctlkit` 编译目标。只有启用 VelocityAxisController、twist_acc_limiter 或完整 chassis_loop 时才需要外部 [ctlkit](https://github.com/SebastianWi1son/ctlkit)。默认通过 CMake FetchContent 拉取未发布的 1.0.0 开发基线，固定提交 `d23a42c52b395dd3102107d0a47aaaf3ffcdb0a7`，而不是跟随分支。首次获取需要网络及 Git；下载位于构建目录的 `_deps/`，不是产品源码，可用 `FETCHCONTENT_BASE_DIR` 指向库外缓存。FetchContent 使用 `EXCLUDE_FROM_ALL`，VelocityAxisController 只链接 PID 与 SmoothPlanner；必要的 LPF/Ramp/common 自动传递，默认消费构建不编译无关梯形模块。只启用 twist_acc_limiter 时只注册上游 `signal/` 下的原语，不注册 PID 或规划器。
 
 已有库外 checkout 时可离线配置：
 
@@ -93,7 +93,7 @@ add_subdirectory(path/to/lunokhod external/lunokhod)
 target_link_libraries(fw PRIVATE lunokhod::velocity_axis)
 ```
 
-已有 `ctlkit::pid` 与 `ctlkit::smooth_planner` 时不会重复拉取或定义上游 target；也可分别 add_subdirectory 上游的 pid 与 planning/smooth_planner 目录，只注册必要组件。若宿主只提供旧聚合目标或不完整的两个组件，配置会明确失败，宿主须补齐同一新版基线的组件。纯数学、检查求解和单独的 twist_acc_limiter 不引入 ctlkit；VelocityAxisController 直接使用上游类型，不保留转发头或算法别名。当前库不提供 ctlkit 的安装包，手工编译者须自行提供上游根 include 路径及 PID 的 core/pid.cpp、solver/pid_solver.cpp，并对这两个实现文件加 `-ffp-contract=off -fsigned-zeros`（上游 CMake 目标自动添加；不得启用 fast-math）。
+已有 `ctlkit::pid` 与 `ctlkit::smooth_planner` 时不会重复拉取或定义上游 target；也可分别 add_subdirectory 上游的 pid 与 planning/smooth_planner 目录，只注册必要组件。若宿主只提供旧聚合目标或不完整的两个组件，配置会明确失败，宿主须补齐同一新版基线的组件。宿主自行注册时，twist_acc_limiter 需要 `ctlkit::ramp` 与 `ctlkit::lpf` 同时存在，只提供其一会明确失败。纯数学与检查求解不引入 ctlkit；VelocityAxisController 直接使用上游类型，不保留转发头或算法别名。当前库不提供 ctlkit 的安装包，手工编译者须自行提供上游根 include 路径及 PID 的 core/pid.cpp、solver/pid_solver.cpp，并对这两个实现文件加 `-ffp-contract=off -fsigned-zeros`（上游 CMake 目标自动添加；不得启用 fast-math）。
 
 原 Wheel 算法转发头与 ctlkit 的 `<ctl/*.hpp>` 入口均已移除，调用方使用实际定义：
 

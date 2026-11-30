@@ -153,7 +153,7 @@ Axis Control        只跟踪参考，不整形
 - **执行器速率约束**：舵机转速依赖本拍舵角，属于 Realizer。Request Shaper 可用曲率变化率限制近似它，但换算依赖当前曲率与速度；近似不足时由 Realizer 报告 `limited`，不静默改写请求。
 - **状态与模式切换**：进入或离开制动、滑行、急停后，Request Shaper 由 `MotionObservation` 注入状态再继续，不从过期指令或零状态跳变；注入由谁触发，与 V2 停止和保持语义一起定义。
 - **V1 迁移**：
-  - `twist_acc_limiter` 是固定轮 Request Shaper 的初版：只认 `Twist`，三个分量独立限速，无平滑，不能注入状态，自带 `ramp()`；不把它扩展成万能层。
+  - `twist_acc_limiter` 是固定轮 Request Shaper 的初版：只认 `Twist`，三个分量独立限速，已改用 ctlkit 的 Ramp，可选两级 LPF 并支持 `set_state`；尚无逐拍输入检查，不把它扩展成万能层。
   - VelocityAxisController 内的 SmoothPlanner 仍对每轮做 Ramp 与两级 LPF，见[开放缺口](GAPS.md)。目标形态是轮层只剩 PID，SmoothPlanner 的算法（Ramp 后接两级 LPF）作用于请求矢量，作为 Request Shaper 的一种实现。
 
 ## 6. 纯运动学与目标可执行化
