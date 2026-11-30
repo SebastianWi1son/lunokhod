@@ -11,7 +11,7 @@ static void effort(uint8_t, int16_t) { driver_coasting = false; }
 static void coast_output(uint8_t) { driver_coasting = true; }
 
 int main() {
-    VelocityAxisController axis(0, {}, ctl::pid::Config{}.kp(100.0f).out_range(1000.0f),
+    VelocityAxisController axis(0, ctl::pid::Config{}.kp(100.0f).out_range(1000.0f),
                 measure, effort, coast_output);
     const auto plan = plan_brake({2.0f, 4.0f, 30.0f}, 4.0f, 0.0f);
     if (plan.status_ != BrakePlanStatus::ready

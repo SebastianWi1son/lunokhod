@@ -28,14 +28,6 @@
 - **完成判据**：按 [VelocityAxisController 实车验收清单](../../actuator/axis/velocity/README.md)验证单位/符号、测量来源、反向 effort、滑行与重新使能、电流/回生、正反转和错误响应，并记录四轮动作与车体反馈；单独适配宿主报告与协调链路，再同步公开支持范围。
 - **依赖或阻塞**：需要下游 Mecanum 试验项目、驱动器能力与用户选择的停稳/故障策略；当前 VelocityAxisController 授权不包含操作硬件或改造整车限制器。
 
-### 起步斜坡尚未只由 twist_acc_limiter 负责
-
-- **缺口**：用户要求起步斜坡只由指令层 twist_acc_limiter 在 Twist 指令上完成，底层不得自行斜坡与其冲突；PID 内置输出斜坡已随 ctlkit `d23a42c` 移除，但 VelocityAxisController 仍经 SmoothPlanner 对每轮速度参考做 Ramp 与两级 LPF。
-- **证据**：`actuator/axis/velocity/velocity_axis_controller.cpp` 普通控制路径调用 `planner_candidate.solve(speed_cmd_, dt)`，默认 `SmoothPlannerConfig::max_rate_ = 1500`；chassis_loop 在限制器之后逐轮调用 `set_cmd()`。用户于 2026-11-30 决定暂时保留 SmoothPlanner。
-- **产品影响**：经 chassis_loop 的起步加速度同时受 Twist 空间限制器和轮速层规划器约束，实际斜率取两者中更严者，参数无法单独由限制器决定；单独使用 VelocityAxisController 的宿主仍依赖 SmoothPlanner 获得平滑参考。
-- **完成判据**：用户确定轮速层的处理方式（移除 SmoothPlanner 或改为不斜坡的契约）并实现；普通控制路径中 PID 参考直接来自 `set_cmd()`，测试证明起步斜率只由限制器参数决定；同步刹车/滑行后限制器状态的协调责任及公开文档。
-- **依赖或阻塞**：移除会改变 VelocityAxisController 构造接口与报告字段，且去掉 S 曲线圆角、需明确制动后限制器 reset 的归属；须用户单独授权。
-
 ### V2 急停与状态注入契约尚未验收
 
 - **缺口**：hotfix 的输出限制、停止和状态注入原语尚未在 V2 模型与宿主边界下验收。

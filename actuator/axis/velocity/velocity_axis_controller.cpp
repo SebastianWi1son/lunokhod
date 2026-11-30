@@ -8,14 +8,13 @@
 namespace lunokhod::actuator::velocity {
 
 VelocityAxisController::VelocityAxisController(uint8_t motor_id,
-    const SmoothPlannerConfig &sp_cfg,
     const ctl::pid::Config &pid,
     MeasureSpeedFn measure_speed,
     SetEffortFn    set_effort,
     SetCoastFn     set_coast)
 
     : motor_id_(motor_id), speed_cmd_(0.0f), speed_cur_(0.0f), effort_(0),
-      planner_(sp_cfg.max_rate_, sp_cfg.Tf_), pid_(pid),
+      pid_(pid),
       measure_speed_(measure_speed), set_effort_(set_effort), set_coast_(set_coast) {}
 
 
@@ -50,7 +49,6 @@ BrakeRequestStatus VelocityAxisController::hold_brake(const BrakeReferenceReques
     if (entering) {
         // Entry or an explicit mode switch discards previous control history.
         speed_cmd_ = 0.0f;
-        planner_.reset();
         pid_.reset();
     }
 
@@ -79,7 +77,6 @@ void VelocityAxisController::release_brake() {
 
     // Resume normal control from zero, never from a stale motion command.
     speed_cmd_ = 0.0f;
-    planner_.reset();
     pid_.reset();
 }
 
@@ -96,7 +93,6 @@ CoastRequestStatus VelocityAxisController::coast() {
         brake_limit_pos_ = false;
         brake_limit_neg_ = false;
         speed_cmd_ = 0.0f;
-        planner_.reset();
         pid_.reset();
         coasting_ = true;
     }
@@ -109,7 +105,6 @@ void VelocityAxisController::release_coast() {
     }
     coasting_ = false;
     speed_cmd_ = 0.0f;
-    planner_.reset();
     pid_.reset();
 }
 
@@ -158,22 +153,18 @@ UpdateReport VelocityAxisController::update(float dt) {
     }
 
     // Commit control history only when this tick can issue a valid effort.
-    auto planner_candidate = planner_;
     auto pid_candidate = pid_;
     float reference = 0.0f;
 
     if (report.braking_) {
         reference = brake_request_->speed_reference_;
     } else {
-        const auto planned = planner_candidate.solve(speed_cmd_, dt);
-        report.planning_error_ = planned.error_;
-
-        if (planned.error_ != ctl::signal::SignalError::none) {
-            report.status_ = UpdateStatus::planning_failed;
+        // The command is tracked unshaped; reject it here rather than as a PID input error.
+        if (!std::isfinite(speed_cmd_)) {
+            report.status_ = UpdateStatus::command_non_finite;
             return report;
         }
-
-        reference = planned.value_;
+        reference = speed_cmd_;
     }
 
     report.speed_reference_ = reference;
@@ -223,7 +214,6 @@ UpdateReport VelocityAxisController::update(float dt) {
         return report;
     }
 
-    planner_ = planner_candidate;
     pid_ = pid_candidate;
     brake_limit_pos_ = next_limit_pos;
     brake_limit_neg_ = next_limit_neg;
@@ -245,7 +235,6 @@ void VelocityAxisController::stop() {
     brake_limit_neg_ = false;
     speed_cmd_ = 0.0f;
     pid_.reset();
-    planner_.reset();
     if (coasting_) {
         // Keep the explicit output mode; zero effort is not a coast command.
         set_coast_(motor_id_);

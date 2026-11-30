@@ -7,7 +7,7 @@ static void effort(uint8_t, int16_t) {}
 static void coast_output(uint8_t) {}
 
 int main() {
-    VelocityAxisController axis{0, {}, ctl::pid::Config{}, measure, effort, coast_output};
+    VelocityAxisController axis{0, ctl::pid::Config{}, measure, effort, coast_output};
     if (axis.update(0.01f).status_ != UpdateStatus::completed
         || axis.brake({30.0f}) != BrakeRequestStatus::valid
         || axis.update(0.01f).mode_ != OutputMode::immediate_brake

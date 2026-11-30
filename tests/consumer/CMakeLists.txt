@@ -36,8 +36,13 @@ if(CONSUMER_PROFILE STREQUAL "limiter" OR CONSUMER_PROFILE STREQUAL "chassis_loo
 endif()
 if(CONSUMER_PROFILE STREQUAL "velocity_axis" OR CONSUMER_PROFILE STREQUAL "velocity_axis_brake"
    OR CONSUMER_PROFILE STREQUAL "chassis_loop")
-    if(NOT TARGET ctlkit::pid OR NOT TARGET ctlkit::smooth_planner OR TARGET lunokhod_ctlkit)
-        message(FATAL_ERROR "VelocityAxisController must link the external upstream PID and SmoothPlanner targets")
+    if(NOT TARGET ctlkit::pid OR TARGET lunokhod_ctlkit)
+        message(FATAL_ERROR "VelocityAxisController must link the external upstream PID target")
+    endif()
+    # The axis tracks commands unshaped; the planner must not be part of its link interface.
+    get_target_property(axis_links lunokhod_velocity_axis INTERFACE_LINK_LIBRARIES)
+    if("ctlkit::smooth_planner" IN_LIST axis_links)
+        message(FATAL_ERROR "VelocityAxisController must not link SmoothPlanner")
     endif()
     foreach(name IN ITEMS smoke_test golden_test pid_basic)
         if(TARGET ${name})

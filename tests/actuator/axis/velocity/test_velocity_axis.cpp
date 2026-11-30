@@ -1,8 +1,6 @@
 // test_wheel.cpp —— 五组件锚点测试 + VelocityAxisController 集成测试
 // 锚点原则：测行为不测数值实现（数值锚点全部来自手算/legacy 参考）
 #include <signal/lpf/core/lpf.hpp>
-#include <signal/ramp/core/ramp.hpp>
-#include <planning/smooth_planner/core/smooth_planner.hpp>
 #include <pid/solver/pid_solver.hpp>
 #include <actuator/axis/velocity/velocity_axis_controller.hpp>
 
@@ -29,34 +27,6 @@ static void test_lpf() {
     CHECK(close(lpf.calc(1.0f, 0.01f), 0.703704f));   // 帧3: 1/3 + 2/3·(5/9)
     lpf.reset();
     CHECK(close(lpf.calc(1.0f, 0.01f), 0.333333f));   // reset 后重新从 0 滤波
-}
-
-// ============ 2. Ramp：max_rate=1500, dt=0.02 → step=30 ============
-static void test_ramp() {
-    ctl::signal::ramp::Ramp ramp(1500.0f);
-    float out = 0.0f;
-    for (int i = 0; i < 33; ++i) out = ramp.calc(1000.0f, 0.02f);
-    CHECK(close(out, 990.0f));                        // 帧33: 33×30 = 990
-    out = ramp.calc(1000.0f, 0.02f);
-    CHECK(close(out, 1000.0f));                       // 帧34: 爬满（0.68s，锚点）
-    CHECK(close(ramp.calc(1000.0f, 0.02f), 1000.0f)); // 端点直通：目标不变输出不变
-    ramp.reset();
-    CHECK(close(ramp.calc(500.0f, 0.02f), 30.0f));    // reset 后重新从 0 爬（每帧最多 30）
-}
-
-// ============ 3. SmoothPlanner：Ramp + 两级 LPF，200 帧收敛 1000 无超调 ============
-static void test_smooth_planner() {
-    ctl::planning::smooth_planner::SmoothPlanner sp(1500.0f, 0.02f);
-    float out = 0.0f, max_out = 0.0f;
-    for (int i = 0; i < 200; ++i) {
-        out = sp.calc(1000.0f, 0.01f);
-        if (out > max_out) max_out = out;
-    }
-    CHECK(close(out, 1000.0f, 1e-1f));   // 200 帧（2s）内收敛
-    CHECK(max_out <= 1000.0f + 1e-1f);   // 无超调（S 曲线平滑性）
-    sp.reset();
-    // reset 后重新爬：ramp 15/帧 → LPF1 (1/3)·15=5 → LPF2 (1/3)·5=1.67（两级滤波衰减）
-    CHECK(close(sp.calc(1000.0f, 0.01f), 1.6667f, 1e-2f));
 }
 
 // ============ 4. PID：8 项行为锚点 ============
@@ -120,24 +90,23 @@ static void test_wheel() {
             .out_range(3600.0f).i_range(1200.0f)
             .thresh_i_sep(20.0f).d_filter_Tf(0.005f);
 
-    SmoothPlannerConfig pc;             // 默认 1500/0.02
-    VelocityAxisController w(0, pc, cfg, fake_measure, fake_set_pwm);
+    VelocityAxisController w(0, cfg, fake_measure, fake_set_pwm);
 
     // 5.1 初始：未输出、速度为 0
     CHECK(g_pwm_calls == 0);
     CHECK(w.get_speed() == 0.0f);
 
-    // 5.2 set_cmd(1000) → 100 帧：PWM 爬坡输出（S 曲线 + PID 生效）
+    // 5.2 set_cmd(1000) → the axis does not shape: every tick tracks 1000 exactly.
+    //     |error| = 1000 > thresh_i_sep = 20 freezes I, so effort = kp·1000 = 3000 each tick.
     w.set_cmd(1000.0f);
-    float prev = -1.0f; bool ramped = false;
+    bool unshaped = true;
     for (int i = 0; i < 100; ++i) {
-        w.update(0.01f);
-        if (g_pwm_calls > 1 && g_pwm_out > prev) ramped = true;
-        prev = g_pwm_out;
+        const auto report = w.update(0.01f);
+        unshaped = unshaped && report.speed_reference_ && *report.speed_reference_ == 1000.0f
+                   && g_pwm_out == 3000;
     }
     CHECK(g_pwm_calls == 100);
-    CHECK(g_pwm_out > 0);
-    CHECK(ramped);
+    CHECK(unshaped);
     CHECK(w.effort() == g_pwm_out);          // 最近一次算出的 effort = 回调收到的值（外部观察者）
 
     // 5.3 测速透传：回调返回值 → get_speed()
@@ -155,7 +124,7 @@ static void test_wheel() {
     CHECK(g_pwm_out == 0);
 
     // 5.5 空回调保护：nullptr 不崩
-    VelocityAxisController w2(1, pc, cfg, nullptr, nullptr);
+    VelocityAxisController w2(1, cfg, nullptr, nullptr);
     w2.set_cmd(100.0f);
     w2.update(0.01f);
     w2.stop();
@@ -163,11 +132,10 @@ static void test_wheel() {
 }
 
 static void test_brake_request_ownership() {
-    // A transparent planner and pure P controller give output = command - measure.
-    const SmoothPlannerConfig planner{1000.0f, 0.0f};
+    // Pure P on the unshaped command gives output = command - measure.
     const auto proportional = ctl::pid::Config{}.kp(1.0f).out_range(1000.0f);
     g_measured = 0.0f;
-    VelocityAxisController wheel(0, planner, proportional, fake_measure, fake_set_pwm);
+    VelocityAxisController wheel(0, proportional, fake_measure, fake_set_pwm);
     CHECK(!wheel.has_brake_request());
 
     wheel.set_cmd(5.0f);
@@ -208,7 +176,7 @@ static void test_brake_request_ownership() {
     // Repeating, updating or rejecting a request must not reset this history.
     const auto integral = ctl::pid::Config{}.ki(1.0f).out_range(1000.0f);
     g_measured = 20000.0f;
-    VelocityAxisController integrating(1, planner, integral, fake_measure, fake_set_pwm);
+    VelocityAxisController integrating(1, integral, fake_measure, fake_set_pwm);
     CHECK(integrating.brake(ImmediateBrakeRequest{1000.0f}) == BrakeRequestStatus::valid);
     integrating.update(0.01f);
     CHECK(close(static_cast<float>(integrating.effort()), -100.0f, 1.0f));
@@ -232,10 +200,9 @@ static void test_brake_request_ownership() {
 
 static void test_immediate_brake_execution() {
     CHECK(UpdateReport{}.status_ == UpdateStatus::not_updated);
-    const SmoothPlannerConfig planner{1000.0f, 0.0f};
     const auto proportional = ctl::pid::Config{}.kp(2.0f).out_range(100000.0f);
     g_measured = 0.0f;
-    VelocityAxisController wheel(0, planner, proportional, fake_measure, fake_set_pwm);
+    VelocityAxisController wheel(0, proportional, fake_measure, fake_set_pwm);
     wheel.set_cmd(5.0f);
     auto report = wheel.update(0.01f);
     CHECK(report.status_ == UpdateStatus::completed);
@@ -277,21 +244,11 @@ static void test_immediate_brake_execution() {
     wheel.release_brake();
     report = wheel.update(0.01f);
     CHECK(!report.braking_ && wheel.effort() == 0);
-
-    // The brake branch does not consume planner configuration.
-    VelocityAxisController bypass(1, {-1.0f, 0.0f}, proportional, fake_measure, fake_set_pwm);
-    CHECK(bypass.brake(ImmediateBrakeRequest{30.0f}) == BrakeRequestStatus::valid);
     g_measured = 10.0f;
-    report = bypass.update(0.01f);
-    CHECK(report.status_ == UpdateStatus::completed && bypass.effort() == -20);
-    bypass.release_brake();
-    report = bypass.update(0.01f);
-    CHECK(report.status_ == UpdateStatus::planning_failed);
-    CHECK(report.planning_error_ == ctl::signal::SignalError::invalid_configuration);
 
     // PID and request saturation describe two distinct constraints.
     const auto limited_pid = ctl::pid::Config{}.kp(2.0f).out_range(10.0f);
-    VelocityAxisController saturated(2, planner, limited_pid, fake_measure, fake_set_pwm);
+    VelocityAxisController saturated(2, limited_pid, fake_measure, fake_set_pwm);
     CHECK(saturated.brake(ImmediateBrakeRequest{5.0f}) == BrakeRequestStatus::valid);
     report = saturated.update(0.01f);
     CHECK(report.status_ == UpdateStatus::completed && saturated.effort() == -5);
@@ -306,10 +263,9 @@ static void test_immediate_brake_execution() {
 }
 
 static void test_wheel_update_failures() {
-    const SmoothPlannerConfig planner{1000.0f, 0.0f};
     const auto proportional = ctl::pid::Config{}.kp(2.0f).out_range(100000.0f);
     g_measured = 0.0f;
-    VelocityAxisController wheel(0, planner, proportional, fake_measure, fake_set_pwm);
+    VelocityAxisController wheel(0, proportional, fake_measure, fake_set_pwm);
     wheel.set_cmd(5.0f);
     CHECK(wheel.update(0.01f).status_ == UpdateStatus::completed);
     const int calls_before = g_pwm_calls;
@@ -344,9 +300,8 @@ static void test_wheel_update_failures() {
                                    std::numeric_limits<float>::infinity()}) {
         wheel.set_cmd(bad_command);
         const auto report = wheel.update(0.01f);
-        CHECK(report.status_ == UpdateStatus::planning_failed);
-        CHECK(!report.speed_reference_);
-        CHECK(report.planning_error_ == ctl::signal::SignalError::invalid_input);
+        CHECK(report.status_ == UpdateStatus::command_non_finite);
+        CHECK(!report.speed_reference_ && report.pid_error_ == ctl::pid::Error::none);
         CHECK(!report.output_callback_called_ && !report.pid_status_);
         CHECK(g_pwm_calls == calls_before && wheel.effort() == 10);
     }
@@ -362,11 +317,11 @@ static void test_wheel_update_failures() {
     }
 
     const int calls_before_missing = g_pwm_calls;
-    VelocityAxisController no_measure(1, planner, proportional, nullptr, fake_set_pwm);
+    VelocityAxisController no_measure(1, proportional, nullptr, fake_set_pwm);
     const auto missing_measure = no_measure.update(0.01f);
     CHECK(missing_measure.status_ == UpdateStatus::measurement_unavailable);
     CHECK(!missing_measure.speed_reference_);
-    VelocityAxisController no_output(1, planner, proportional, fake_measure, nullptr);
+    VelocityAxisController no_output(1, proportional, fake_measure, nullptr);
     const auto missing_output = no_output.update(0.01f);
     CHECK(missing_output.status_ == UpdateStatus::output_unavailable);
     CHECK(!missing_output.speed_reference_);
@@ -374,7 +329,7 @@ static void test_wheel_update_failures() {
 
     const auto invalid_pid = ctl::pid::Config{}
         .kp(std::numeric_limits<float>::quiet_NaN());
-    VelocityAxisController bad_pid(1, planner, invalid_pid, fake_measure, fake_set_pwm);
+    VelocityAxisController bad_pid(1, invalid_pid, fake_measure, fake_set_pwm);
     auto report = bad_pid.update(0.01f);
     CHECK(report.status_ == UpdateStatus::pid_failed);
     CHECK(report.pid_error_ == ctl::pid::Error::invalid_configuration);
@@ -382,7 +337,7 @@ static void test_wheel_update_failures() {
 
     const auto overflowing_pid = ctl::pid::Config{}
         .kp(std::numeric_limits<float>::max()).out_range(ctl::pid::LimitMode::unlimited);
-    VelocityAxisController numerical(1, planner, overflowing_pid, fake_measure, fake_set_pwm);
+    VelocityAxisController numerical(1, overflowing_pid, fake_measure, fake_set_pwm);
     CHECK(numerical.brake(ImmediateBrakeRequest{30.0f}) == BrakeRequestStatus::valid);
     g_measured = std::numeric_limits<float>::max();
     report = numerical.update(0.01f);
@@ -395,20 +350,20 @@ static void test_wheel_update_failures() {
 static void test_wheel_speed_reference_report() {
     CHECK(!UpdateReport{}.speed_reference_);
     const auto proportional = ctl::pid::Config{}.kp(1.0f);
-    VelocityAxisController wheel(0, {}, proportional, fake_measure, fake_set_pwm);
+    VelocityAxisController wheel(0, proportional, fake_measure, fake_set_pwm);
     wheel.set_cmd(1000.0f);
     g_measured = 20.0f;
     auto report = wheel.update(0.01f);
     CHECK(report.status_ == UpdateStatus::completed);
     CHECK(report.speed_reference_.has_value());
-    // Independent first step: ramp=15; LPF1=5; LPF2=5/3.
-    if (report.speed_reference_) CHECK(close(*report.speed_reference_, 5.0f / 3.0f));
+    // The command is the reference, unshaped.
+    CHECK(report.speed_reference_ == 1000.0f);
     CHECK(wheel.get_speed() == 20.0f);
-    CHECK(wheel.effort() == -18);  // P error = 5/3 - 20, truncated toward zero.
+    CHECK(wheel.effort() == 980);  // P error = 1000 - 20.
 
     wheel.set_cmd(std::numeric_limits<float>::quiet_NaN());
     report = wheel.update(0.01f);
-    CHECK(report.status_ == UpdateStatus::planning_failed);
+    CHECK(report.status_ == UpdateStatus::command_non_finite);
     CHECK(!report.speed_reference_);  // Never reuse the previous tick's reference.
     CHECK(wheel.brake(ImmediateBrakeRequest{30.0f}) == BrakeRequestStatus::valid);
     report = wheel.update(0.01f);
@@ -420,13 +375,13 @@ static void test_wheel_speed_reference_report() {
     // A valid reference survives a downstream PID rejection, without output.
     const auto bad_config = ctl::pid::Config{}
         .kp(std::numeric_limits<float>::quiet_NaN());
-    VelocityAxisController bad_pid(1, {}, bad_config, fake_measure, fake_set_pwm);
+    VelocityAxisController bad_pid(1, bad_config, fake_measure, fake_set_pwm);
     bad_pid.set_cmd(1000.0f);
     const int before_failure = g_pwm_calls;
     report = bad_pid.update(0.01f);
     CHECK(report.status_ == UpdateStatus::pid_failed);
     CHECK(report.speed_reference_.has_value());
-    if (report.speed_reference_) CHECK(close(*report.speed_reference_, 5.0f / 3.0f));
+    CHECK(report.speed_reference_ == 1000.0f);
     CHECK(!report.pid_status_ && !report.output_callback_called_);
     CHECK(g_pwm_calls == before_failure && bad_pid.effort() == 0);
 
@@ -436,14 +391,14 @@ static void test_wheel_speed_reference_report() {
     CHECK(report.speed_reference_ && *report.speed_reference_ == 0.0f);
     CHECK(g_pwm_calls == before_failure);
 
-    // Reporting a trial reference must not commit a failed planner candidate.
-    VelocityAxisController overflow(2, {}, ctl::pid::Config{}.kp(1e8f), fake_measure, fake_set_pwm);
+    // Reporting a trial reference must not commit a failed PID candidate.
+    VelocityAxisController overflow(2, ctl::pid::Config{}.kp(1e8f), fake_measure, fake_set_pwm);
     overflow.set_cmd(1000.0f);
     for (int tick = 0; tick < 2; ++tick) {
         report = overflow.update(0.01f);
         CHECK(report.status_ == UpdateStatus::effort_out_of_range);
         CHECK(report.speed_reference_.has_value());
-        if (report.speed_reference_) CHECK(close(*report.speed_reference_, 5.0f / 3.0f));
+        CHECK(report.speed_reference_ == 1000.0f);
         CHECK(report.pid_status_ && !report.output_callback_called_);
         CHECK(g_pwm_calls == before_failure && overflow.effort() == 0);
     }
@@ -452,21 +407,21 @@ static void test_wheel_speed_reference_report() {
 static void test_axis_failed_tick_history() {
     g_measured = 0.0f;
     const auto proportional = ctl::pid::Config{}.kp(4000.0f).out_range(100000.0f);
-    VelocityAxisController planner_history(0, {1000.0f, 0.0f}, proportional, fake_measure, fake_set_pwm);
-    planner_history.set_cmd(1000.0f);
+    VelocityAxisController command_history(0, proportional, fake_measure, fake_set_pwm);
+    command_history.set_cmd(10.0f);
     const int calls_before = g_pwm_calls;
-    auto report = planner_history.update(0.01f);
-    // Ramp candidate = 10; pure P output = 40000, outside int16_t.
+    auto report = command_history.update(0.01f);
+    // Pure P output = 40000, outside int16_t.
     CHECK(report.status_ == UpdateStatus::effort_out_of_range);
     CHECK(report.pid_status_ && !report.output_callback_called_);
-    CHECK(g_pwm_calls == calls_before && planner_history.effort() == 0);
-    planner_history.set_cmd(0.0f);
-    // A leaked ramp state of 10 would produce 9 here, not zero.
-    report = planner_history.update(0.001f);
-    CHECK(report.status_ == UpdateStatus::completed && planner_history.effort() == 0);
+    CHECK(g_pwm_calls == calls_before && command_history.effort() == 0);
+    command_history.set_cmd(0.0f);
+    // No shaping state carries the rejected command into the next tick.
+    report = command_history.update(0.001f);
+    CHECK(report.status_ == UpdateStatus::completed && command_history.effort() == 0);
 
     const auto integral = ctl::pid::Config{}.ki(1000.0f).out_range(100000.0f);
-    VelocityAxisController pid_history(1, {1e7f, 0.0f}, integral, fake_measure, fake_set_pwm);
+    VelocityAxisController pid_history(1, integral, fake_measure, fake_set_pwm);
     pid_history.set_cmd(10000.0f);
     report = pid_history.update(0.01f);
     // First integral candidate = 1000 * .01 * (10000 + 0) / 2 = 50000.
@@ -476,7 +431,7 @@ static void test_axis_failed_tick_history() {
     CHECK(report.status_ == UpdateStatus::completed && pid_history.effort() == 0);
 
     const auto identity = ctl::pid::Config{}.kp(1.0f).out_range(100000.0f);
-    VelocityAxisController conversion(2, {1e9f, 0.0f}, identity, fake_measure, fake_set_pwm);
+    VelocityAxisController conversion(2, identity, fake_measure, fake_set_pwm);
     for (const float value : {32767.0f, -32768.0f}) {
         conversion.set_cmd(value);
         report = conversion.update(0.01f);
@@ -494,11 +449,10 @@ static void test_axis_failed_tick_history() {
 }
 
 static void test_brake_integral_feedback() {
-    const SmoothPlannerConfig planner{1e7f, 0.0f};
     const auto integral = ctl::pid::Config{}.ki(1.0f).out_range(100000.0f)
         .conditional_integration(true);
     g_measured = 10000.0f;
-    VelocityAxisController wheel(0, planner, integral, fake_measure, fake_set_pwm);
+    VelocityAxisController wheel(0, integral, fake_measure, fake_set_pwm);
     CHECK(wheel.brake(ImmediateBrakeRequest{30.0f}) == BrakeRequestStatus::valid);
 
     // First I = .01 * (-10000 + 0) / 2 = -50; effort is constrained to -30.
@@ -563,7 +517,6 @@ static void test_brake_integral_feedback() {
 }
 
 static void test_brake_integral_directions() {
-    const SmoothPlannerConfig planner{1e7f, 0.0f};
     // Isolate external direction feedback from PID's internal output range.
     const auto integral = ctl::pid::Config{}.ki(1.0f)
         .out_range(ctl::pid::LimitMode::unlimited).conditional_integration(true);
@@ -572,7 +525,7 @@ static void test_brake_integral_directions() {
             auto config = integral;
             config.ki(ki);
             g_measured = speed;
-            VelocityAxisController wheel(0, planner, config, fake_measure, fake_set_pwm);
+            VelocityAxisController wheel(0, config, fake_measure, fake_set_pwm);
             CHECK(wheel.brake(ImmediateBrakeRequest{30.0f}) == BrakeRequestStatus::valid);
             const int expected = ki * speed > 0.0f ? -30 : 30;
             auto report = wheel.update(0.01f);
@@ -587,7 +540,7 @@ static void test_brake_integral_directions() {
 
     // An increment that unwinds negative I remains accepted.
     g_measured = 10000.0f;
-    VelocityAxisController unwind(1, planner, integral, fake_measure, fake_set_pwm);
+    VelocityAxisController unwind(1, integral, fake_measure, fake_set_pwm);
     CHECK(unwind.brake(ImmediateBrakeRequest{30.0f}) == BrakeRequestStatus::valid);
     CHECK(unwind.update(0.01f).status_ == UpdateStatus::completed);
     auto report = unwind.update(0.01f);
@@ -604,7 +557,7 @@ static void test_brake_integral_directions() {
 
     // At the exact bound no clamp occurs, but the next increment is restricted.
     g_measured = 6000.0f;
-    VelocityAxisController boundary(2, planner, integral, fake_measure, fake_set_pwm);
+    VelocityAxisController boundary(2, integral, fake_measure, fake_set_pwm);
     CHECK(boundary.brake(ImmediateBrakeRequest{30.0f}) == BrakeRequestStatus::valid);
     report = boundary.update(0.01f);
     CHECK(!report.brake_effort_limited_ && boundary.effort() == -30);
@@ -616,7 +569,7 @@ static void test_brake_integral_directions() {
     auto disabled = integral;
     disabled.conditional_integration(false);
     g_measured = 10000.0f;
-    VelocityAxisController off(3, planner, disabled, fake_measure, fake_set_pwm);
+    VelocityAxisController off(3, disabled, fake_measure, fake_set_pwm);
     CHECK(off.brake(ImmediateBrakeRequest{30.0f}) == BrakeRequestStatus::valid);
     CHECK(off.update(0.01f).status_ == UpdateStatus::completed);
     report = off.update(0.01f);
@@ -631,8 +584,8 @@ static void test_brake_integral_directions() {
 static void test_external_brake_reference() {
     const auto proportional = ctl::pid::Config{}.kp(1.0f).out_range(1000.0f);
     g_measured = 10.0f;
-    // A slow planner must be bypassed: P=(7-10)=-3, request clamp=-2.
-    VelocityAxisController wheel(0, {1.0f, .02f}, proportional, fake_measure, fake_set_pwm);
+    // The brake reference replaces the command: P=(7-10)=-3, request clamp=-2.
+    VelocityAxisController wheel(0, proportional, fake_measure, fake_set_pwm);
     const int before = g_pwm_calls;
     CHECK(wheel.track_brake({7.0f, 2.0f}) == BrakeRequestStatus::valid);
     CHECK(wheel.has_brake_request() && g_pwm_calls == before);
@@ -674,7 +627,7 @@ static void test_external_brake_reference() {
     CHECK(!report.braking_ && report.speed_reference_ == 0.0f && wheel.effort() == -10);
 
     g_measured = 0.0f;
-    VelocityAxisController normal(1, {1000.0f, 0.0f}, proportional, fake_measure, fake_set_pwm);
+    VelocityAxisController normal(1, proportional, fake_measure, fake_set_pwm);
     normal.set_cmd(5.0f);
     CHECK(normal.track_brake({nan, 30.0f}) == BrakeRequestStatus::speed_reference_non_finite);
     CHECK(!normal.has_brake_request());
@@ -684,7 +637,7 @@ static void test_external_brake_reference() {
 static void test_reference_brake_history_and_switches() {
     const auto integral = ctl::pid::Config{}.ki(100.0f).out_range(1000.0f);
     g_measured = 10.0f;
-    VelocityAxisController wheel(0, {1.0f, .02f}, integral, fake_measure, fake_set_pwm);
+    VelocityAxisController wheel(0, integral, fake_measure, fake_set_pwm);
     CHECK(wheel.track_brake({12.0f, 100.0f}) == BrakeRequestStatus::valid);
     // I=100*.1*(2+0)/2=10.
     CHECK(wheel.update(.1f).status_ == UpdateStatus::completed && wheel.effort() == 10);
@@ -716,7 +669,7 @@ static void test_reference_brake_history_and_switches() {
     g_measured = 0.0f;
     const auto huge_gain = ctl::pid::Config{}.kp(std::numeric_limits<float>::max())
         .out_range(ctl::pid::LimitMode::unlimited);
-    VelocityAxisController numerical(1, {1.0f, .02f}, huge_gain, fake_measure, fake_set_pwm);
+    VelocityAxisController numerical(1, huge_gain, fake_measure, fake_set_pwm);
     CHECK(numerical.track_brake({2.0f, 20.0f}) == BrakeRequestStatus::valid);
     const int before_pid = g_pwm_calls;
     report = numerical.update(.1f);  // Finite reference, but P overflows.
@@ -729,7 +682,7 @@ static void test_reference_brake_limit_feedback() {
     const auto integral = ctl::pid::Config{}.ki(1.0f)
         .out_range(ctl::pid::LimitMode::unlimited).conditional_integration(true);
     g_measured = 0.0f;
-    VelocityAxisController wheel(0, {1.0f, .02f}, integral, fake_measure, fake_set_pwm);
+    VelocityAxisController wheel(0, integral, fake_measure, fake_set_pwm);
     CHECK(wheel.track_brake({-10000.0f, 30.0f}) == BrakeRequestStatus::valid);
     auto report = wheel.update(.01f);  // I=-50, clamped to -30.
     CHECK(report.brake_effort_limited_ && wheel.effort() == -30);
@@ -749,8 +702,6 @@ static void test_reference_brake_limit_feedback() {
 
 int main() {
     test_lpf();
-    test_ramp();
-    test_smooth_planner();
     test_pid();
     test_wheel();
     test_brake_request_ownership();

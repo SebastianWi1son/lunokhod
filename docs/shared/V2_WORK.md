@@ -76,7 +76,7 @@ Vehicle Actuator Set
 └── AckermannActuatorSet
 ```
 
-轴按控制量区分，不按有刷、无刷或步进分类；控制方式与硬件驱动独立选择。当前 `actuator/axis/velocity/` 只实现 SmoothPlanner + PID 速度轴控制，独立停稳观察位于 `actuator/observation/`。不为单速度轴再包 Wheel 壳，也不提前创建位置轴或机械模块空实现。
+轴按控制量区分，不按有刷、无刷或步进分类；控制方式与硬件驱动独立选择。当前 `actuator/axis/velocity/` 只实现 PID 速度轴跟踪控制（不对命令整形），独立停稳观察位于 `actuator/observation/`。不为单速度轴再包 Wheel 壳，也不提前创建位置轴或机械模块空实现。
 
 Ackermann 理想模型的左右轮角不是电机数量：独立转向可用两个位置轴，单舵机连杆则需映射为一个位置轴目标并报告可达性。舵机命令不能冒充反馈；连杆推算轮角与直接测量应区分。位置轴保持当前位置不是零角目标，也不直接复用速度轴的零速制动策略。
 
@@ -154,7 +154,7 @@ Axis Control        只跟踪参考，不整形
 - **状态与模式切换**：进入或离开制动、滑行、急停后，Request Shaper 由 `MotionObservation` 注入状态再继续，不从过期指令或零状态跳变；注入由谁触发，与 V2 停止和保持语义一起定义。
 - **V1 迁移**：
   - `twist_acc_limiter` 是固定轮 Request Shaper 的初版：只认 `Twist`，三个分量独立限速，已改用 ctlkit 的 Ramp，可选两级 LPF 并支持 `set_state`；尚无逐拍输入检查，不把它扩展成万能层。
-  - VelocityAxisController 内的 SmoothPlanner 仍对每轮做 Ramp 与两级 LPF，见[开放缺口](GAPS.md)。目标形态是轮层只剩 PID，SmoothPlanner 的算法（Ramp 后接两级 LPF）作用于请求矢量，作为 Request Shaper 的一种实现。
+  - VelocityAxisController 已移除 SmoothPlanner，轮层只剩 PID；chassis_loop 中原轮级两级 LPF 由限制器的 `filter_tf`（默认 0.02 s）在 `Twist` 上承担，并有独立复算的等价测试。宿主在循环外停轮后经 `set_limiter_state()` 注入状态；V2 停止语义确定后再决定是否由库触发。
 
 ## 6. 纯运动学与目标可执行化
 

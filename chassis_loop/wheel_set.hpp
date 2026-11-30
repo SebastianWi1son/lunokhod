@@ -9,8 +9,7 @@ namespace lunokhod::chassis_loop {
 
 
 struct WheelSetConfig {
-    ctl::pid::Config           pid_{};        // Upstream ctlkit PID configuration.
-    actuator::velocity::SmoothPlannerConfig planner_{};
+    ctl::pid::Config pid_{};   // Upstream ctlkit PID configuration.
 };
 
 template <typename Chassis>
@@ -21,12 +20,12 @@ public:
              actuator::velocity::MeasureSpeedFn measure_speed, actuator::velocity::SetEffortFn set_effort)
         : chassis_(chassis),
           wheels_{
-               {actuator::velocity::VelocityAxisController(0, cfg.planner_, cfg.pid_, measure_speed, set_effort),
-                  actuator::velocity::VelocityAxisController(1, cfg.planner_, cfg.pid_, measure_speed, set_effort),
-                  actuator::velocity::VelocityAxisController(2, cfg.planner_, cfg.pid_, measure_speed, set_effort),
-                  actuator::velocity::VelocityAxisController(3, cfg.planner_, cfg.pid_, measure_speed, set_effort),
-                  actuator::velocity::VelocityAxisController(4, cfg.planner_, cfg.pid_, measure_speed, set_effort),
-                  actuator::velocity::VelocityAxisController(5, cfg.planner_, cfg.pid_, measure_speed, set_effort)}
+               {actuator::velocity::VelocityAxisController(0, cfg.pid_, measure_speed, set_effort),
+                  actuator::velocity::VelocityAxisController(1, cfg.pid_, measure_speed, set_effort),
+                  actuator::velocity::VelocityAxisController(2, cfg.pid_, measure_speed, set_effort),
+                  actuator::velocity::VelocityAxisController(3, cfg.pid_, measure_speed, set_effort),
+                  actuator::velocity::VelocityAxisController(4, cfg.pid_, measure_speed, set_effort),
+                  actuator::velocity::VelocityAxisController(5, cfg.pid_, measure_speed, set_effort)}
           } {}
 
     // --- twist -> wheelspeeds ---
