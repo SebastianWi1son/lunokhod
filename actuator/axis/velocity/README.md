@@ -17,7 +17,7 @@ VelocityAxisController、Playback 和观察器由调用方串行访问；回调�
 
 `VelocityAxisController::update(dt)` 返回 `UpdateReport`。普通模式每拍按测量、受检规划、受检 PID、输出回调的顺序执行；急刹模式绕过规划器，直接以零速度为 PID 目标，外部参考跟随同样绕过规划器，以已接受的参考为 PID 目标。构造时传入 `ctl::pid::Config`，VelocityAxisController 自己的规划配置仍是 `lunokhod::actuator::velocity::SmoothPlannerConfig`。输出须有限且落在 `int16_t` 可表示范围后才收窄；普通模式的越界输出被拒绝，不静默限幅。整数转换向零截断，小于 1 的 effort 幅值可能写为零。
 
-此前的 ctlkit 迁移更新了上游头路径、实际类型和限幅设置器；正值 `limit_out(m)` / `limit_i(m)` 改为 `out_range(m)` / `i_range(m)`。旧零/负值关闭限幅须显式使用 `ctl::pid::LimitMode::unlimited`，新版数字零表示钳死到零。规划器默认参数、正常输入回归与控制顺序保持；错误输入行为以固定上游契约为准。ctlkit 1.0 基线移除了 PID 内置输出斜坡 `max_rate_out`：原先设为 0 的配置删除该设置即可，逐拍结果不变；依赖它抑制输出跳变的整定须重新验证，速度目标整形由本控制器的 SmoothPlanner 完成。
+此前的 ctlkit 迁移更新了上游头路径、实际类型和限幅设置器；正值 `limit_out(m)` / `limit_i(m)` 改为 `out_range(m)` / `i_range(m)`。旧零/负值关闭限幅须显式使用 `ctl::pid::LimitMode::unlimited`，新版数字零表示钳死到零。规划器默认参数、正常输入回归与控制顺序保持；错误输入行为以固定上游契约为准。ctlkit 1.0 基线移除了 PID 内置输出斜坡 `max_rate_out`：原先设为 0 的配置删除该设置即可，逐拍结果不变；依赖它抑制输出跳变的整定须重新验证。起步加速度限制由指令层 twist_acc_limiter 负责；本控制器的 SmoothPlanner 暂时保留并仍对速度目标做斜坡与滤波，见[开放缺口](../../../docs/shared/GAPS.md)。
 
 VelocityAxisController 直接消费上游 `solve()` 结果并返回本拍错误。`dt` 必须有限且在 `[1e-9, 0.5]` 秒内；超范围时拒绝本拍，不使用 PID 的 1 ms 周期替换，避免规划与 PID 采用不同的时间步长。新头路径与类型映射见[集成指南](../../../docs/public/INTEGRATION.md)。
 
@@ -41,11 +41,11 @@ VelocityAxisController 提供 `brake(ImmediateBrakeRequest)`、`track_brake(Brak
 
 `BrakeReferenceRequest::speed_reference_` 要求有限，允许正数、负数和零，非有限值上报 `speed_reference_non_finite`；先检查 effort，再检查参考。单位必须与 VelocityAxisController 命令和测量一致，没有自动 rad/s 或 rpm 转换。`track_brake()` 只接受并保持参考与 effort 上限，随后由 `update()` 跟随；未刷新时保持最后接受的参考。VelocityAxisController 不验证参考轨迹的零速目标、减速度或 jerk，有限参考也可能要求加速；请求有效不证明物理减速。该入口复用已有 PID、制动限幅和方向反馈，不引入梯形依赖，也不持有或推进 Playback。
 
-持有急刹请求时，`update()` 使用零速度目标，外部参考跟随使用持有的参考；两者均将有限的 PID 结果限制在请求的 `±limit_effort_` 内，再检查整数表示范围。VelocityAxisController 将上一成功制动拍到达上限的方向送入 PID 的 `Ports::limit_pos_` / `limit_neg_`；调用方须显式启用 `Config::conditional_integration(true)` 才会阻止继续向受限方向积累积分。默认关闭时保留原积分行为，不自动改写用户配置。PID 自身的输出斜坡仍有效；不保证每拍 effort 都与转速反向，也不保证物理瞬时停止。VelocityAxisController 不直接持有 `PlannedBrakeRequest`，规划执行通过下述 `execute_brake()` 编排；滑行通过独立回调执行，不提供物理停稳结论，库内测试不替代实车验收。参数检查可以在不开启 `LUNOKHOD_BUILD_VELOCITY_AXIS` 时独立消费和测试。
+持有急刹请求时，`update()` 使用零速度目标，外部参考跟随使用持有的参考；两者均将有限的 PID 结果限制在请求的 `±limit_effort_` 内，再检查整数表示范围。VelocityAxisController 将上一成功制动拍到达上限的方向送入 PID 的 `Ports::limit_pos_` / `limit_neg_`；调用方须显式启用 `Config::conditional_integration(true)` 才会阻止继续向受限方向积累积分。默认关闭时保留原积分行为，不自动改写用户配置。PID 不提供输出斜坡；不保证每拍 effort 都与转速反向，也不保证物理瞬时停止。VelocityAxisController 不直接持有 `PlannedBrakeRequest`，规划执行通过下述 `execute_brake()` 编排；滑行通过独立回调执行，不提供物理停稳结论，库内测试不替代实车验收。参数检查可以在不开启 `LUNOKHOD_BUILD_VELOCITY_AXIS` 时独立消费和测试。
 
 方向反馈只描述软件制动上限，不是车轮方向或驱动器测量，且在整数转换前产生。恰好到达边界也会提供反馈，但不一定触发 `brake_effort_limited_`。反馈只在成功拍提交，错误拍和无效请求保留原反馈；首次进入、模式切换、上限改变、释放或 `stop()` 时清除，同一模式、同一上限的参考刷新不清除。上限改变仅清除旧方向事实，不额外重置 PID 历史。
 
-该反馈有一成功拍延迟，首次跨界或上限变化后的一拍仍可能接受积分增量；条件积分不回算已有过量积分，也不覆盖 PID 输出斜坡、整数截断或硬件限幅。`pid_status_->i_blocked_` 表示本拍增量被条件积分阻止，是内部限制和外部反馈的综合结果，不单独标识触发来源；读取前须确认 `pid_status_` 有值。
+该反馈有一成功拍延迟，首次跨界或上限变化后的一拍仍可能接受积分增量；条件积分不回算已有过量积分，也不覆盖整数截断或硬件限幅。`pid_status_->i_blocked_` 表示本拍增量被条件积分阻止，是内部限制和外部反馈的综合结果，不单独标识触发来源；读取前须确认 `pid_status_` 有值。
 
 ## 独立规划制动轨迹
 
@@ -127,7 +127,7 @@ python3 scripts/ci_local.py --ctlkit-source /absolute/path/to/ctlkit
 
 - 速度单位、轮向/effort 符号、编码器新鲜度、实际采样 dt，以及规划初始速度/加速度的来源；不能无依据将初始加速度设零。
 - 驱动器是否能接受反向 effort 主动制动，零输出与自由滑行的电路区别，以及退出滑行后的重新使能；检查电流与回生限制。
-- 正反转下的急刹、规划减速和滑行，低速整数截断、软件/硬件饱和、PID 积分与输出斜坡、轨迹穿零问题；记录实际速度、电流和停止时间，不只观察目标值。
+- 正反转下的急刹、规划减速和滑行，低速整数截断、软件/硬件饱和、PID 积分、轨迹穿零问题；记录实际速度、电流和停止时间，不只观察目标值。
 - 模式切换和解除不会恢复旧命令，停止执行联合规划后不会被旧 Playback 意外重新选回；参数/测量错误、回调缺失和超周期的宿主故障响应。
 - 四轮停止动作的时间协调、底盘偏移/偏航、附着与载荷差异；单轮轨迹不证明整车运动稳定，未改造的 chassis_loop 也不会自动传播这些报告。
 
