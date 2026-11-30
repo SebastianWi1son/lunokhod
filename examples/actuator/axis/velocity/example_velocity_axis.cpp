@@ -42,7 +42,8 @@ int main() {
     // 注意：不是 legacy 出厂值——legacy 参数配本文档的电机模型会因积分分离冻结在纯 P 静差（714rpm），
     // 真实系统参数与电机增益匹配，此处为演示闭环收敛而调校。
     const ctl::pid::Config cfg = ctl::pid::Config{}
-            .kp(4.0f).ki(10.0f).kd(0.15f)
+            // No derivative term: without a PID output ramp, kd near 0.25 already sustains oscillation in this model.
+            .kp(2.0f).ki(12.0f).kd(0.0f)
             .out_range(3600.0f).i_range(1200.0f)
             .thresh_i_sep(0.0f)                  // 关闭积分分离（启动即积分，避免纯 P 静差）
             .d_filter_Tf(0.005f);

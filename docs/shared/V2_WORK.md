@@ -122,7 +122,41 @@ Ackermann 提供两种入口：原生的车辆构型请求，以及面向 ROS �
 适配器只转换 `Twist` 可表达的子集，并报告信息丢失、横移、原地旋转、奇点和机械边界；
 不得静默丢弃或夹成合法输入。零速预转向只能通过原生入口表达。
 
-## 5. 纯运动学与目标可执行化
+## 5. 请求整形与单层整形
+
+目标：全链路只有一层主动整形。指令与逆解执行之间的处理按坐标空间分为两层，夹在纯运动学两侧；策略留在宿主。
+
+```text
+上层请求
+  │  宿主：指令源仲裁、超时、急停与降级策略（不进核心）
+  ▼
+Request Shaper      模型原生请求空间：校验、限速、平滑；有状态，支持 reset / 状态注入
+  ▼
+Pure Kinematics
+  ▼
+Setpoint Realizer   执行器空间：可达性、舵角与转向速率、饱和；依赖本拍反馈，只约束并报告
+  ▼
+Axis Control        只跟踪参考，不整形
+```
+
+- **单层整形**：正常运动路径上，限速与平滑只在 Request Shaper 做一次。Realizer 的物理约束只做检查与饱和并报告 `limited`，正常工况下不应起作用，也不得再做一层斜坡。轴层 PID 的 effort 上限属于执行器饱和，制动轨迹属于独立模式，二者都不算起步整形。
+- **通用的是协议，不是内容**：阶段接口（请求、本拍反馈、`dt` → 整形后请求 + 报告，以及 `reset` / `set_state`）和 ctlkit 原语（Ramp、LPF）全库共用；在哪些坐标上限速、分量之间如何耦合，由模型家族随共享请求类型一起定义。
+- **在原生请求坐标上整形**：
+  - 固定轮：在 `Twist` 上整形；平移部分按矢量模长统一限速以保持方向，不对 vx、vy 各自独立限速。
+  - Swerve：在 `Twist` 上整形；线性滤波等价于对各模块速度矢量滤波，并避开舵角 ±π 跳变。
+  - Ackermann：在 `speed + curvature` 上整形，每拍目标都满足同一转向中心；逐轮整形会在过渡中破坏 Ackermann 几何。
+- **LPF 上移的等价性**：
+  - Ramp 是非线性的；逐轮 Ramp 使各轮到达目标的时刻不同，过渡中破坏轮间运动学一致性。
+  - ctlkit LPF 每拍取输入与上拍输出的凸组合，是线性的，不放大上游的变化率上限。
+  - 固定轮逆解是线性矩阵：各轮 Tf 相同、重置时机一致时，LPF 放在 `Twist` 上与放在轮速上严格等价。
+  - Ackermann 逆解非线性，上移后不等价，但每拍目标仍满足 Ackermann 几何，物理上更正确。
+- **执行器速率约束**：舵机转速依赖本拍舵角，属于 Realizer。Request Shaper 可用曲率变化率限制近似它，但换算依赖当前曲率与速度；近似不足时由 Realizer 报告 `limited`，不静默改写请求。
+- **状态与模式切换**：进入或离开制动、滑行、急停后，Request Shaper 由 `MotionObservation` 注入状态再继续，不从过期指令或零状态跳变；注入由谁触发，与 V2 停止和保持语义一起定义。
+- **V1 迁移**：
+  - `twist_acc_limiter` 是固定轮 Request Shaper 的初版：只认 `Twist`，三个分量独立限速，无平滑，不能注入状态，自带 `ramp()`；不把它扩展成万能层。
+  - VelocityAxisController 内的 SmoothPlanner 仍对每轮做 Ramp 与两级 LPF，见[开放缺口](GAPS.md)。目标形态是轮层只剩 PID，SmoothPlanner 的算法（Ramp 后接两级 LPF）作用于请求矢量，作为 Request Shaper 的一种实现。
+
+## 6. 纯运动学与目标可执行化
 
 ```text
 Request + Geometry
@@ -150,7 +184,7 @@ Executable Setpoint + RealizationReport
 
 固定轮的 realizer 可以是恒等映射。Swerve 的模块优化属于 realizer，不属于纯运动学。
 
-## 6. 正解与事实输出
+## 7. 正解与事实输出
 
 逆解与正解都不得只交一个裸结果：
 
@@ -182,11 +216,11 @@ struct MotionObservation {
 
 `residual_` 与 `rank_` 暴露轮间不一致、打滑、传感缺失和观测退化；处置策略留在库外。
 
-## 7. 控制内核与双宿主
+## 8. 控制内核与双宿主
 
 ```text
 ControllerCore::step(Request, ActuatorFeedback, dt)
-    ① 校验并整形请求
+    ① 校验并整形请求（Request Shaper，见第 5 节）
     ② Pure Kinematics → RawTarget
     ③ Setpoint Realizer → RealizationResult
     ④ Forward Kinematics → MotionObservation
@@ -206,7 +240,7 @@ ros2_control Host: state interfaces → core.step → command interfaces
 telemetry/sink 记录，避免里程计依赖执行器类型。ROS 宿主同时暴露标准生态接口和 Lunokhod
 增强报告，既不破坏互操作，也不抹掉差异化信息。
 
-## 8. 三类底盘的数据流
+## 9. 三类底盘的数据流
 
 ```text
 固定轮
@@ -223,7 +257,7 @@ AckermannRequest → AckermannKinematics → AckermannRawTarget
 
 三类反馈都经各自正解收敛到 `MotionObservation`，再统一进入里程计与融合层。
 
-## 9. V1 迁移原则
+## 10. V1 迁移原则
 
 - 保留已验收的固定轮公式与 oracle，只用适配器接入 V2 协议。
 - `WheelSpeeds` 不扩成万能执行器状态。
@@ -231,12 +265,13 @@ AckermannRequest → AckermannKinematics → AckermannRawTarget
 - 不使用虚函数、RTTI、动态分配或运行期类型标签。
 - 新公共契约必须通过四轮转向与动力脚轮的纸面扩展：只新增模型与执行器组，不修改既有公共协议。
 
-## 10. 架构验收
+## 11. 架构验收
 
 V2 公共契约只有同时满足以下条件才可冻结：
 
 - 固定轮、Swerve、Ackermann 三条链可独立构建和测试；
 - 不可达、受限、多解、奇点、反馈不一致均可检出；
+- 正常运动路径只有 Request Shaper 一层主动整形，测试可证明起步斜率只由其参数决定；
 - 零速 Ackermann 曲率和零速 Swerve 朝向不会被 `Twist{}` 抹掉；
 - 四轮转向与动力脚轮可通过新增强类型模型接入，不改公共处理阶段；
 - 同一核心测试向量在 MCU 与 Linux 构建中得到等价结果；
