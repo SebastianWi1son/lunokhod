@@ -18,13 +18,26 @@ struct ShapeResult {
     bool is_wz_lim_ = false;
 };
 
+// Rate limit of each component, in units per second. 0 freezes the component, +inf leaves it free.
+struct RateLimits {
+    float vx_ = 0.0f;
+    float vy_ = 0.0f;
+    float wz_ = 0.0f;
+};
+
 // Translation (vx, vy) is rate limited as one vector: each tick its change stays inside the
-// ellipse with semi-axes acc_vx·dt and acc_vy·dt, keeping the requested direction. Equal limits
+// ellipse with semi-axes rate_vx·dt and rate_vy·dt, keeping the requested direction. Equal limits
 // therefore bound the magnitude of the acceleration vector. wz is rate limited on its own.
+//
+// A component moving towards zero uses its deceleration limit, otherwise its acceleration limit.
+// A change that crosses zero within one tick decelerates to zero first and accelerates for the
+// remaining time, so a reversal is not held at zero for an extra tick.
 class TwistShaper {
 public:
+    // Deceleration limits equal the acceleration limits: the change is limited symmetrically.
     // filter_tf == 0 disables smoothing; one time constant keeps the filter linear across components.
     TwistShaper(float acc_vx, float acc_vy, float acc_wz, float filter_tf = 0.0f);
+    TwistShaper(RateLimits acc, RateLimits dec, float filter_tf = 0.0f);
     ShapeResult shape(const Twist& t_cmd, float dt);
     void reset();                       // restart every stage from zero
     void set_state(const Twist& state); // continue every stage from state without a jump
@@ -42,12 +55,15 @@ private:
     };
 
     void limit_translation(const Twist& t_cmd, float dt, ShapeResult& r);
+    float limit_wz(float cmd, float dt);
 
-    float acc_vx_;
-    float acc_vy_;
+    RateLimits acc_;
+    RateLimits dec_;
     float vx_prev_ = 0.0f;              // translation rate-limit state
     float vy_prev_ = 0.0f;
-    ctl::signal::ramp::Ramp wz_ramp_;
+    float wz_prev_ = 0.0f;              // wz rate-limit state shared by both ramps
+    ctl::signal::ramp::Ramp wz_acc_ramp_;
+    ctl::signal::ramp::Ramp wz_dec_ramp_;
     Smoother vx_filter_;
     Smoother vy_filter_;
     Smoother wz_filter_;
