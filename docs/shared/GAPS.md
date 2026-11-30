@@ -12,14 +12,6 @@
 
 ## 仍开放的缺口
 
-### ctlkit 新开发基线尚未发布到依赖远端
-
-- **缺口**：VelocityAxisController 已迁移到 ctlkit 新组件接口，但当前固定的开发基线尚未上传到上游远端，默认 FetchContent 暂不可用。
-- **证据**：2026-10-08 默认下载验证无法检出[集成指南](../public/INTEGRATION.md)中的固定提交；本地已提交快照下的完整 CI 通过。
-- **产品影响**：当前 VelocityAxisController 消费需要通过 `FETCHCONTENT_SOURCE_DIR_CTLKIT` 提供该基线的本地源码，或由宿主先提供 PID/SmoothPlanner 组件目标；仅消费 core/限制器不受影响。
-- **完成判据**：上游发布该固定提交，默认 FetchContent 的全新构建和相关消费验证通过，再删除本项。
-- **依赖或阻塞**：上游推送需要用户单独授权；本库同步与本地合并不授权操作上游远端。
-
 ### Ackermann 实车联动适配与验收尚未完成
 
 - **缺口**：轮级理想目标尚无单舵机连杆映射、执行器约束或实车验收。

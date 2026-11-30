@@ -2,7 +2,7 @@
 
 #include <actuator/axis/velocity/braking/trajectory_types.hpp>
 #include <actuator/axis/velocity/shared/check_brake_request.hpp>
-#include <planning/trapezoid/core/planner.hpp>
+#include <planning/trapezoid/core/trapezoid.hpp>
 #include <planning/trapezoid/solver/check/braking_span.hpp>
 #include <planning/trapezoid/solver/check/evaluate.hpp>
 #include <planning/trapezoid/solver/check/evaluate_numerics.hpp>

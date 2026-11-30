@@ -4,7 +4,7 @@
 
 公共头文件为 `<actuator/axis/velocity/velocity_axis_controller.hpp>`，namespace 为 `lunokhod::actuator::velocity`。启用 `LUNOKHOD_BUILD_VELOCITY_AXIS` 后链接 `lunokhod::velocity_axis`，target 通过外部 `ctlkit::pid` 与 `ctlkit::smooth_planner` 传递必要头文件和编译依赖，不引入模型 Solver 或里程计。VelocityAxisController 直接使用 `ctl::pid::PID`、`ctl::pid::Config` 与 `ctl::planning::smooth_planner::Solver`，不提供 ctlkit 转发头或算法别名。
 
-默认通过 CMake FetchContent 获取 [ctlkit](https://github.com/SebastianWi1son/ctlkit) 未发布的 1.0.0 开发基线，固定提交 `2b42d6ee45c104a27854c310886c877d9349364d`；源码作为构建依赖下载，不存入 lunokhod 的产品源码。离线可用 `FETCHCONTENT_SOURCE_DIR_CTLKIT` 指向库外 checkout；宿主也可先提供上述两个组件目标，VelocityAxisController 不再重复拉取。替换上游版本时由调用方确认兼容性。
+默认通过 CMake FetchContent 获取 [ctlkit](https://github.com/SebastianWi1son/ctlkit) 未发布的 1.0.0 开发基线，固定提交 `d23a42c52b395dd3102107d0a47aaaf3ffcdb0a7`；源码作为构建依赖下载，不存入 lunokhod 的产品源码。离线可用 `FETCHCONTENT_SOURCE_DIR_CTLKIT` 指向库外 checkout；宿主也可先提供上述两个组件目标，VelocityAxisController 不再重复拉取。替换上游版本时由调用方确认兼容性。
 
 平台提供：
 
@@ -17,7 +17,7 @@ VelocityAxisController、Playback 和观察器由调用方串行访问；回调�
 
 `VelocityAxisController::update(dt)` 返回 `UpdateReport`。普通模式每拍按测量、受检规划、受检 PID、输出回调的顺序执行；急刹模式绕过规划器，直接以零速度为 PID 目标，外部参考跟随同样绕过规划器，以已接受的参考为 PID 目标。构造时传入 `ctl::pid::Config`，VelocityAxisController 自己的规划配置仍是 `lunokhod::actuator::velocity::SmoothPlannerConfig`。输出须有限且落在 `int16_t` 可表示范围后才收窄；普通模式的越界输出被拒绝，不静默限幅。整数转换向零截断，小于 1 的 effort 幅值可能写为零。
 
-此前的 ctlkit 迁移更新了上游头路径、实际类型和限幅设置器；正值 `limit_out(m)` / `limit_i(m)` 改为 `out_range(m)` / `i_range(m)`。旧零/负值关闭限幅须显式使用 `ctl::pid::LimitMode::unlimited`，新版数字零表示钳死到零。规划器默认参数、正常输入回归与控制顺序保持；错误输入行为以固定上游契约为准。
+此前的 ctlkit 迁移更新了上游头路径、实际类型和限幅设置器；正值 `limit_out(m)` / `limit_i(m)` 改为 `out_range(m)` / `i_range(m)`。旧零/负值关闭限幅须显式使用 `ctl::pid::LimitMode::unlimited`，新版数字零表示钳死到零。规划器默认参数、正常输入回归与控制顺序保持；错误输入行为以固定上游契约为准。ctlkit 1.0 基线移除了 PID 内置输出斜坡 `max_rate_out`：原先设为 0 的配置删除该设置即可，逐拍结果不变；依赖它抑制输出跳变的整定须重新验证，速度目标整形由本控制器的 SmoothPlanner 完成。
 
 VelocityAxisController 直接消费上游 `solve()` 结果并返回本拍错误。`dt` 必须有限且在 `[1e-9, 0.5]` 秒内；超范围时拒绝本拍，不使用 PID 的 1 ms 周期替换，避免规划与 PID 采用不同的时间步长。新头路径与类型映射见[集成指南](../../../docs/public/INTEGRATION.md)。
 

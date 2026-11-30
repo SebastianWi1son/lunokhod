@@ -21,7 +21,7 @@ if(LUNOKHOD_BUILD_VELOCITY_AXIS)
         include(FetchContent)
         FetchContent_Declare(ctlkit
             GIT_REPOSITORY https://github.com/SebastianWi1son/ctlkit.git
-            GIT_TAG 2b42d6ee45c104a27854c310886c877d9349364d
+            GIT_TAG d23a42c52b395dd3102107d0a47aaaf3ffcdb0a7
             EXCLUDE_FROM_ALL)
         FetchContent_MakeAvailable(ctlkit)
     endif()

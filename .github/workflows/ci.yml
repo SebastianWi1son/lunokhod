@@ -94,8 +94,9 @@ jobs:
       - run: |
           build-consumer/consumer_math
           build-consumer/consumer_app
-          leaked=$(find build-consumer -type f -executable \
-            \( -name 'test_*' -o -name 'example_*' -o -name 'odometry_demo' \))
+          # Downloaded dependency sources are not build outputs; their build trees are still scanned.
+          leaked=$(find build-consumer -path 'build-consumer/_deps/*-src' -prune -o -type f -executable \
+            \( -name 'test_*' -o -name 'example_*' -o -name 'odometry_demo' \) -print)
           test -z "$leaked"
           unrelated=$(find build-consumer -type f -name 'libctl_trapezoid.a')
           if [[ "${{ matrix.profile }}" == velocity_axis_brake ]]; then

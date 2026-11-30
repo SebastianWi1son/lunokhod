@@ -70,11 +70,11 @@ def check_actuator_dependencies(include_flags):
             '/velocity/velocity_axis_controller.hpp', '/pid/', '/planning/smooth_planner/', '/observation/',
         ),
         'actuator/axis/velocity/braking/trajectory_types.hpp': (
-            '/check/', '/check_', '/core/planner.hpp', '/trajectory.hpp',
+            '/check/', '/check_', '/core/trapezoid.hpp', '/trajectory.hpp',
             '/execute_brake.hpp', '/velocity/velocity_axis_controller.hpp', '/pid/',
         ),
         'actuator/axis/velocity/braking/brake_execution_report.hpp': (
-            '/check/', '/check_', '/core/planner.hpp', '/trajectory.hpp',
+            '/check/', '/check_', '/core/trapezoid.hpp', '/trajectory.hpp',
             '/execute_brake.hpp', '/velocity/velocity_axis_controller.hpp', '/pid/solver/pid_solver.hpp',
         ),
         'actuator/observation/standstill.hpp': (

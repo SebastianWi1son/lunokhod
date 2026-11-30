@@ -93,16 +93,10 @@ static void test_pid() {
     CHECK(close(p5.calc(0.0f, 0.0f, 0.01f), 0.0f));   // 首拍 error=0 → 输出 0（建立 measure_prev_）
     CHECK(close(p5.calc(100.0f, 0.0f, 0.01f), 0.0f));
 
-    // 4.6 输出斜坡开关：max_rate=0 → 直通
-    const ctl::pid::Config c6 = ctl::pid::Config{}.kp(1.0f).max_rate_out(0.0f).out_range(1e6f);
+    // 4.6 无输出斜坡：上游 1.0 移除内置斜坡，阶跃误差在首拍直接输出 kp × error
+    const ctl::pid::Config c6 = ctl::pid::Config{}.kp(1.0f).out_range(1e6f);
     ctl::pid::PID p6(c6);
     CHECK(close(p6.calc(100.0f, 0.0f, 0.01f), 100.0f));
-
-    // 4.7 输出斜坡：1000/s × 0.01 = 10/帧
-    const ctl::pid::Config c7 = ctl::pid::Config{}.kp(1.0f).max_rate_out(1000.0f).out_range(1e6f);
-    ctl::pid::PID p7(c7);
-    CHECK(close(p7.calc(100.0f, 0.0f, 0.01f), 10.0f));
-    CHECK(close(p7.calc(100.0f, 0.0f, 0.01f), 20.0f));
 
     // 4.8 reset：积分清零，重新从 0.05 爬
     ctl::pid::PID p8(c3);
@@ -124,7 +118,7 @@ static void test_wheel() {
     const ctl::pid::Config cfg = ctl::pid::Config{}
             .kp(3.0f).ki(1.0f).kd(0.0f)
             .out_range(3600.0f).i_range(1200.0f)
-            .thresh_i_sep(20.0f).max_rate_out(10000.0f).d_filter_Tf(0.005f);
+            .thresh_i_sep(20.0f).d_filter_Tf(0.005f);
 
     SmoothPlannerConfig pc;             // 默认 1500/0.02
     VelocityAxisController w(0, pc, cfg, fake_measure, fake_set_pwm);
