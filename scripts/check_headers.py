@@ -112,7 +112,7 @@ def main():
         command = ['cmake', '-S', str(ROOT), '-B', directory,
                    '-DCMAKE_EXPORT_COMPILE_COMMANDS=ON',
                    '-DLUNOKHOD_DEV_BUILD=OFF', '-DLUNOKHOD_BUILD_VELOCITY_AXIS=ON',
-                   '-DLUNOKHOD_BUILD_TWIST_ACC_LIMITER=OFF',
+                   '-DLUNOKHOD_BUILD_TWIST_SHAPER=OFF',
                    '-DLUNOKHOD_BUILD_CHASSIS_LOOP=OFF']
         if args.ctlkit_source:
             command.append(f'-DFETCHCONTENT_SOURCE_DIR_CTLKIT={args.ctlkit_source.resolve()}')

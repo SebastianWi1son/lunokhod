@@ -153,8 +153,8 @@ Axis Control        只跟踪参考，不整形
 - **执行器速率约束**：舵机转速依赖本拍舵角，属于 Realizer。Request Shaper 可用曲率变化率限制近似它，但换算依赖当前曲率与速度；近似不足时由 Realizer 报告 `limited`，不静默改写请求。
 - **状态与模式切换**：进入或离开制动、滑行、急停后，Request Shaper 由 `MotionObservation` 注入状态再继续，不从过期指令或零状态跳变；注入由谁触发，与 V2 停止和保持语义一起定义。
 - **V1 迁移**：
-  - `twist_acc_limiter` 是固定轮 Request Shaper 的初版：只认 `Twist`，三个分量独立限速，已改用 ctlkit 的 Ramp，可选两级 LPF 并支持 `set_state`；尚无逐拍输入检查，不把它扩展成万能层。
-  - VelocityAxisController 已移除 SmoothPlanner，轮层只剩 PID；chassis_loop 中原轮级两级 LPF 由限制器的 `filter_tf`（默认 0.02 s）在 `Twist` 上承担，并有独立复算的等价测试。宿主在循环外停轮后经 `set_limiter_state()` 注入状态；V2 停止语义确定后再决定是否由库触发。
+  - `twist_shaper` 是固定轮 Request Shaper 的初版：只认 `Twist`，平移按椭圆模长统一限速（限值相等即矢量模长），wz 用 ctlkit 的 Ramp，可选两级 LPF 并支持 `set_state`；尚无逐拍输入检查，不把它扩展成万能层。
+  - VelocityAxisController 已移除 SmoothPlanner，轮层只剩 PID；chassis_loop 中原轮级两级 LPF 由整形器的 `filter_tf`（默认 0.02 s）在 `Twist` 上承担，并有独立复算的等价测试。宿主在循环外停轮后经 `set_shaper_state()` 注入状态；V2 停止语义确定后再决定是否由库触发。
 
 ## 6. 纯运动学与目标可执行化
 

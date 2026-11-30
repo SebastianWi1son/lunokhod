@@ -6,7 +6,7 @@
 set_cmd → 加速度限幅 → 逆运动学 → apply → measure → 正运动学 → 里程计积分
 ```
 
-限幅与可选平滑（`ChassisLoopConfig::filter_tf_`，默认 0.02 s）都在 Twist 上完成，是循环里唯一的整形层；`WheelSet` 的速度轴只跟踪轮目标，不再自行斜坡或滤波。宿主在循环外让车轮停下后，须用 `set_limiter_state()` 把限制器同步到实际 Twist。
+限幅与可选平滑（`ChassisLoopConfig::filter_tf_`，默认 0.02 s）都在 Twist 上完成，是循环里唯一的整形层；`WheelSet` 的速度轴只跟踪轮目标，不再自行斜坡或滤波。宿主在循环外让车轮停下后，须用 `set_shaper_state()` 把整形器同步到实际 Twist。
 
 `ActuatorSet` 需要提供 `inverse(Twist)`、`apply(WheelSpeeds, dt)`、`measure(WheelSpeeds)`、`forward(WheelSpeeds)` 和 `effort(index)`。仓内的 `WheelSet<Chassis>` 是一个可直接使用的实现，并通过 `WheelLoop` 别名接入。
 

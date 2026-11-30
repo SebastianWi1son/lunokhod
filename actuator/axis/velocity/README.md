@@ -1,6 +1,6 @@
 # 速度轴控制
 
-当前速度轴控制器接收速度目标，通过回调读取实测速度，直接以该目标为 PID 参考计算并写出 `int16_t` effort；它只跟踪，不对目标做斜坡或滤波，请求整形属于上游（chassis_loop 中为 twist_acc_limiter）。它不依赖轮半径或底盘模型，也不实现电机驱动、换相或总线访问；不同电机是否能接入取决于下游回调与控制契约，不是改名后自动支持所有硬件。
+当前速度轴控制器接收速度目标，通过回调读取实测速度，直接以该目标为 PID 参考计算并写出 `int16_t` effort；它只跟踪，不对目标做斜坡或滤波，请求整形属于上游（chassis_loop 中为 twist_shaper）。它不依赖轮半径或底盘模型，也不实现电机驱动、换相或总线访问；不同电机是否能接入取决于下游回调与控制契约，不是改名后自动支持所有硬件。
 
 公共头文件为 `<actuator/axis/velocity/velocity_axis_controller.hpp>`，namespace 为 `lunokhod::actuator::velocity`。启用 `LUNOKHOD_BUILD_VELOCITY_AXIS` 后链接 `lunokhod::velocity_axis`，target 通过外部 `ctlkit::pid` 传递必要头文件和编译依赖，不链接 SmoothPlanner，不引入模型 Solver 或里程计。VelocityAxisController 直接使用 `ctl::pid::PID` 与 `ctl::pid::Config`，不提供 ctlkit 转发头或算法别名。
 

@@ -43,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: [core, velocity_axis, limiter, chassis_loop]
+        profile: [core, velocity_axis, twist_shaper, chassis_loop]
     steps:
       - uses: actions/checkout@v4
       - name: Configure selected tools
@@ -56,11 +56,11 @@ jobs:
           case "${{ matrix.profile }}" in
             core) ;;
             velocity_axis) extra=(-DLUNOKHOD_BUILD_VELOCITY_AXIS=ON) ;;
-            limiter) extra=(-DLUNOKHOD_BUILD_TWIST_ACC_LIMITER=ON) ;;
+            twist_shaper) extra=(-DLUNOKHOD_BUILD_TWIST_SHAPER=ON) ;;
             chassis_loop) extra=(-DLUNOKHOD_BUILD_CHASSIS_LOOP=ON) ;;
           esac
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DLUNOKHOD_DEV_BUILD=ON \
-            -DLUNOKHOD_BUILD_VELOCITY_AXIS=OFF -DLUNOKHOD_BUILD_TWIST_ACC_LIMITER=OFF \
+            -DLUNOKHOD_BUILD_VELOCITY_AXIS=OFF -DLUNOKHOD_BUILD_TWIST_SHAPER=OFF \
             -DLUNOKHOD_BUILD_CHASSIS_LOOP=OFF "${extra[@]}" "${ctlkit_args[@]}"
       - run: cmake --build build -j"$(nproc)"
       - name: Check registration and run tests
@@ -68,7 +68,7 @@ jobs:
           case "${{ matrix.profile }}" in
             core) want=18 ;;
             velocity_axis) want=25 ;;
-            limiter) want=20 ;;
+            twist_shaper) want=20 ;;
             chassis_loop) want=28 ;;
           esac
           got=$(ctest --test-dir build -N | grep -cE '^ *Test +#')
@@ -81,7 +81,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: [core, velocity_axis, velocity_axis_brake, limiter, chassis_loop]
+        profile: [core, velocity_axis, velocity_axis_brake, twist_shaper, chassis_loop]
     steps:
       - uses: actions/checkout@v4
       - run: |

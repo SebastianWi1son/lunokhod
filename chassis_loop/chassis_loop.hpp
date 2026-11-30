@@ -2,13 +2,13 @@
 
 #include <common/types.hpp>
 #include <odometry/odometry.hpp>
-#include <command/twist_acc_limiter/twist_acc_limiter.hpp>
+#include <command/twist_shaper/twist_shaper.hpp>
 #include <cstdint>
 namespace lunokhod::chassis_loop {
 
 
 struct ChassisLoopConfig {
-    // --- Twist Acc limiter ---
+    // --- Twist shaper ---
     float acc_vx_ = 1.5f;
     float acc_vy_ = 1.5f;
     float acc_wz_ = 4.0f;
@@ -23,19 +23,19 @@ template <typename ActuatorSet>
 class ChassisLoop {
 public:
     ChassisLoop(const ChassisLoopConfig& cfg, const ActuatorSet& actuators)
-        : actuators_(actuators), limiter_(cfg.acc_vx_, cfg.acc_vy_, cfg.acc_wz_, cfg.filter_tf_), odom_(cfg.twist_scale_) {}
+        : actuators_(actuators), shaper_(cfg.acc_vx_, cfg.acc_vy_, cfg.acc_wz_, cfg.filter_tf_), odom_(cfg.twist_scale_) {}
 
     // ----- upstream interface -----
     void set_cmd(const Twist& cmd) { t_cmd_in_ = cmd; }
     // Continue shaping from state without a jump, e.g. after the host stopped the wheels.
-    void set_limiter_state(const Twist& state) { limiter_.set_state(state); }
+    void set_shaper_state(const Twist& state) { shaper_.set_state(state); }
     // ----- odom record sink -----
     void set_sink(odometry::SampleSink sink, void* ctx = nullptr) { odom_.set_sink(sink, ctx); }
     // ----- heartbeat tick -----
     void tick(float dt, uint32_t now) {
-        // --- limiter ---
-        lim_res_ = limiter_.limit(t_cmd_in_, dt);
-        t_cmd_final_ = lim_res_.out_;
+        // --- shaper ---
+        shape_res_ = shaper_.shape(t_cmd_in_, dt);
+        t_cmd_final_ = shape_res_.out_;
         // --- inverse to ws ---
         ws_target_ = actuators_.inverse(t_cmd_final_);
         // --- push down + execute ---
@@ -53,15 +53,15 @@ public:
     float yaw_odo() const { return odom_.yaw_ref(); }
     Twist twist() const { return twist_meas_; }
     Twist cmd() const { return t_cmd_final_; }
-    twist_acc_limiter::LimitResult limit_result() const { return lim_res_; }
+    twist_shaper::ShapeResult shape_result() const { return shape_res_; }
     float wheel_speed(uint8_t i) const { return ws_meas_.values_[i]; }
     float wheel_target(uint8_t i) const { return ws_target_.values_[i]; }
     int16_t wheel_effort(uint8_t i) const { return actuators_.effort(i); }  // 最近一次 tick() 后该轮算出的 effort
 
 private:
     ActuatorSet actuators_;
-    twist_acc_limiter::TwistAccLimiter limiter_;
-    twist_acc_limiter::LimitResult lim_res_{};       ///< 带 {}：默认初始化也要是"零值"，不是脏值
+    twist_shaper::TwistShaper shaper_;
+    twist_shaper::ShapeResult shape_res_{};       ///< 带 {}：默认初始化也要是"零值"，不是脏值
     odometry::Odometry odom_;
 
     Twist t_cmd_in_{ 0.0f, 0.0f, 0.0f };            ///< upstream cmd

@@ -8,7 +8,7 @@ target_compile_features(lunokhod_core INTERFACE cxx_std_17)
 # The existing complete loop needs both compiled tools.
 if(LUNOKHOD_BUILD_CHASSIS_LOOP)
     set(LUNOKHOD_BUILD_VELOCITY_AXIS ON)
-    set(LUNOKHOD_BUILD_TWIST_ACC_LIMITER ON)
+    set(LUNOKHOD_BUILD_TWIST_SHAPER ON)
 endif()
 
 # One pinned upstream baseline for every tool that consumes ctlkit.
@@ -42,12 +42,12 @@ if(LUNOKHOD_BUILD_VELOCITY_AXIS)
     target_compile_options(lunokhod_velocity_axis PRIVATE -Wall -Wextra -Werror)
 endif()
 
-if(LUNOKHOD_BUILD_TWIST_ACC_LIMITER)
+if(LUNOKHOD_BUILD_TWIST_SHAPER)
     # Reuse host components; alone, register only ctlkit's signal primitives, not PID or planning.
     if(NOT TARGET ctlkit::ramp OR NOT TARGET ctlkit::lpf)
         if(TARGET ctlkit::ramp OR TARGET ctlkit::lpf)
             message(FATAL_ERROR
-                "TwistAccLimiter requires both ctlkit::ramp and ctlkit::lpf from the pinned ctlkit API")
+                "TwistShaper requires both ctlkit::ramp and ctlkit::lpf from the pinned ctlkit API")
         endif()
         include(FetchContent)
         FetchContent_Declare(ctlkit
@@ -62,16 +62,16 @@ if(LUNOKHOD_BUILD_TWIST_ACC_LIMITER)
             "The supplied ctlkit source must provide ctlkit::ramp and ctlkit::lpf")
     endif()
 
-    add_library(lunokhod_twist_acc_limiter STATIC
-        command/twist_acc_limiter/src/twist_acc_limiter.cpp)
-    add_library(lunokhod::twist_acc_limiter ALIAS lunokhod_twist_acc_limiter)
-    target_link_libraries(lunokhod_twist_acc_limiter PUBLIC lunokhod::core ctlkit::ramp ctlkit::lpf)
-    target_compile_options(lunokhod_twist_acc_limiter PRIVATE -Wall -Wextra -Werror)
+    add_library(lunokhod_twist_shaper STATIC
+        command/twist_shaper/src/twist_shaper.cpp)
+    add_library(lunokhod::twist_shaper ALIAS lunokhod_twist_shaper)
+    target_link_libraries(lunokhod_twist_shaper PUBLIC lunokhod::core ctlkit::ramp ctlkit::lpf)
+    target_compile_options(lunokhod_twist_shaper PRIVATE -Wall -Wextra -Werror)
 endif()
 
 if(LUNOKHOD_BUILD_CHASSIS_LOOP)
     add_library(lunokhod_chassis_loop INTERFACE)
     add_library(lunokhod::chassis_loop ALIAS lunokhod_chassis_loop)
     target_link_libraries(lunokhod_chassis_loop INTERFACE
-        lunokhod::core lunokhod::velocity_axis lunokhod::twist_acc_limiter)
+        lunokhod::core lunokhod::velocity_axis lunokhod::twist_shaper)
 endif()

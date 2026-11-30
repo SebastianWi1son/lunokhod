@@ -45,11 +45,11 @@ if(LUNOKHOD_BUILD_VELOCITY_AXIS)
     lunokhod_test(example_velocity_axis ../examples/actuator/axis/velocity/example_velocity_axis.cpp
                   "lunokhod::velocity_axis;ctlkit::smooth_planner" velocity_axis)
 endif()
-if(LUNOKHOD_BUILD_TWIST_ACC_LIMITER)
-    lunokhod_test(test_twist_acc_limiter command/twist_acc_limiter/test_twist_acc_limiter.cpp
-                 lunokhod::twist_acc_limiter limiter)
-    lunokhod_test(example_twist_acc_limiter ../examples/command/twist_acc_limiter/example_twist_acc_limiter.cpp
-                 lunokhod::twist_acc_limiter limiter)
+if(LUNOKHOD_BUILD_TWIST_SHAPER)
+    lunokhod_test(test_twist_shaper command/twist_shaper/test_twist_shaper.cpp
+                 lunokhod::twist_shaper twist_shaper)
+    lunokhod_test(example_twist_shaper ../examples/command/twist_shaper/example_twist_shaper.cpp
+                 lunokhod::twist_shaper twist_shaper)
 endif()
 if(LUNOKHOD_BUILD_CHASSIS_LOOP)
     lunokhod_test(test_chassis_loop chassis_loop/test_chassis_loop.cpp

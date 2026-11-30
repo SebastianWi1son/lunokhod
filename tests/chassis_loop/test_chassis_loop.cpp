@@ -152,7 +152,7 @@ static void test_acc_limit_property_and_tick_count() {
         prev = v;
         ++k;
     }
-    // 手算：ceil(1.0 / 0.015) = 67 拍（限幅器状态跨拍保持；每拍清零的话永远到不了）
+    // 手算：ceil(1.0 / 0.015) = 67 拍（整形器状态跨拍保持；每拍清零的话永远到不了）
     CHECK(k == 67);
     CHECK(loop.cmd().vx_ == 1.0f);
 }
@@ -243,7 +243,7 @@ static void test_dt_and_now_passthrough() {
 
 // ============ 7. 逆解结果必须真的下发到轮子（专抓"忘了 set_cmd"）========
 // 让"目标 → PWM"完全可手算：
-//   轮级不整形 → PID 参考 = 轮目标（限制器在 unlimited_cfg 下也不滤波）
+//   轮级不整形 → PID 参考 = 轮目标（整形器在 unlimited_cfg 下也不滤波）
 //   kp = 1 → PWM = 目标转速（截断到 int16）
 static int16_t last_pwm(uint8_t id) {
     for (int e = g_ev_n - 1; e >= 0; --e) {
@@ -401,39 +401,39 @@ static void test_actuator_seam() {
 }
 
 // ============ 10. 限幅结果暴露（P25）：饱和标志与限幅后输出都拿得到 ============
-// 契约：`limit_result()` 返回**上一拍 tick()** 的限幅结果；
-// 首次 tick() 之前必须是**确定零值**（`LimitResult` 有默认成员初始化器），不是脏值。
-static void test_limit_result_exposed() {
+// 契约：`shape_result()` 返回**上一拍 tick()** 的限幅结果；
+// 首次 tick() 之前必须是**确定零值**（`ShapeResult` 有默认成员初始化器），不是脏值。
+static void test_shape_result_exposed() {
     zero_meas();
     ChassisLoopConfig cfg;                        // 默认 acc_vx = 1.5、acc_vy = 1.5、acc_wz = 4.0
     cfg.filter_tf_ = 0.0f;                        // isolate the rate limit; smoothing has test 12
     cfg.twist_scale_ = 1.0f;
     WheelLoop<fixed_wheel::mecanum::Kinematics> loop(cfg, wset(fixed_wheel::mecanum::Kinematics(0.10f, 0.12f, 0.03f)));
 
-    // 10.1 首次 tick() 之前：零值（不是垃圾）—— 这一条就是为 `lim_res_{}` 立的行为锚
-    CHECK(loop.limit_result().out_.vx_ == 0.0f);
-    CHECK(loop.limit_result().out_.vy_ == 0.0f);
-    CHECK(loop.limit_result().out_.wz_ == 0.0f);
-    CHECK(loop.limit_result().is_vx_lim_ == false);
-    CHECK(loop.limit_result().is_vy_lim_ == false);
-    CHECK(loop.limit_result().is_wz_lim_ == false);
+    // 10.1 首次 tick() 之前：零值（不是垃圾）—— 这一条就是为 `shape_res_{}` 立的行为锚
+    CHECK(loop.shape_result().out_.vx_ == 0.0f);
+    CHECK(loop.shape_result().out_.vy_ == 0.0f);
+    CHECK(loop.shape_result().out_.wz_ == 0.0f);
+    CHECK(loop.shape_result().is_vx_lim_ == false);
+    CHECK(loop.shape_result().is_vy_lim_ == false);
+    CHECK(loop.shape_result().is_wz_lim_ == false);
 
     // 10.2 阶跃 → 第一拍必被限：增量 = acc_vx × dt = 1.5 × 0.01 = 0.015（手算）
     const float dt = 0.01f;
     loop.set_cmd(Twist{1.0f, 0.0f, 0.0f});
     loop.tick(dt, 1000u);
-    CHECK(loop.limit_result().is_vx_lim_ == true);
-    CHECK(close(loop.limit_result().out_.vx_, 0.015f, 1e-6f));
-    CHECK(loop.limit_result().is_vy_lim_ == false);      // 该通道没在动 → 不饱和
-    CHECK(loop.limit_result().is_wz_lim_ == false);
-    // 一致性（两条独立路径给同一事实）：limit_result().out_ == cmd()
-    CHECK(loop.limit_result().out_.vx_ == loop.cmd().vx_);
-    CHECK(loop.limit_result().out_.vy_ == loop.cmd().vy_);
-    CHECK(loop.limit_result().out_.wz_ == loop.cmd().wz_);
+    CHECK(loop.shape_result().is_vx_lim_ == true);
+    CHECK(close(loop.shape_result().out_.vx_, 0.015f, 1e-6f));
+    CHECK(loop.shape_result().is_vy_lim_ == false);      // 该通道没在动 → 不饱和
+    CHECK(loop.shape_result().is_wz_lim_ == false);
+    // 一致性（两条独立路径给同一事实）：shape_result().out_ == cmd()
+    CHECK(loop.shape_result().out_.vx_ == loop.cmd().vx_);
+    CHECK(loop.shape_result().out_.vy_ == loop.cmd().vy_);
+    CHECK(loop.shape_result().out_.wz_ == loop.cmd().wz_);
 
     // 10.3 爬满之后不再饱和：1.0 / 0.015 ≈ 67 拍 → 给 70 拍
     for (int i = 0; i < 70; ++i) { loop.tick(dt, 1000u); }
-    CHECK(loop.limit_result().is_vx_lim_ == false);
+    CHECK(loop.shape_result().is_vx_lim_ == false);
     CHECK(close(loop.cmd().vx_, 1.0f, 1e-5f));
 }
 
@@ -476,9 +476,9 @@ static void test_unused_slots_are_zeroed_contract() {
 }
 
 // ============ 12. 单层整形：Twist 空间两级 LPF ≡ 逐轮两级 LPF（固定轮线性逆解）============
-// oracle：独立逐分量斜坡 + 手推 Mecanum 逆解，再在【每个轮子】上做两级 LPF（旧轮级规划器的
-//   滤波位置）。逆解线性且三通道共用一个 Tf，所以两种放置等价；被测对象只在 Twist 上滤一次。
-// 同时：kp = 1、实测 0 → PWM = 轮目标截断，证明轮级不再另外整形，起步斜率只由限制器参数决定。
+// oracle：独立的平移矢量斜坡（|Δv| ≤ acc·dt，vx/vy 限值相等）与 wz 斜坡 + 手推 Mecanum 逆解，
+//   再在【每个轮子】上做两级 LPF（旧轮级规划器的滤波位置）。逆解线性且三通道共用一个 Tf，所以两种放置等价；被测对象只在 Twist 上滤一次。
+// 同时：kp = 1、实测 0 → PWM = 轮目标截断，证明轮级不再另外整形，起步斜率只由整形器参数决定。
 // 容差推导：轮目标 ≤ (0.8+0.4+0.22×1.2)/0.03 ≈ 49；两路运算顺序不同，每拍约 10 次 float 运算
 //          ≈ 10 × 6e-8 × 49 ≈ 3e-5；LPF 收缩（1-alpha = 2/3）把累积限制在 1/alpha = 3 倍内 ≈ 1e-4 → 取 2e-4。
 static void test_twist_filter_matches_per_wheel_filter() {
@@ -504,10 +504,13 @@ static void test_twist_filter_matches_per_wheel_filter() {
     for (int k = 0; k < 150; ++k) {
         ev_reset();
         loop.tick(dt, 1000u + 10u * static_cast<uint32_t>(k));
-        for (int c = 0; c < 3; ++c) {
-            const float step = acc[c] * dt;
-            ramp[c] = std::fmin(std::fmax(goal[c], ramp[c] - step), ramp[c] + step);
-        }
+        const float dvx = goal[0] - ramp[0], dvy = goal[1] - ramp[1];
+        const float dv = std::sqrt(dvx * dvx + dvy * dvy);
+        const float scale = dv > acc[0] * dt ? acc[0] * dt / dv : 1.0f;
+        ramp[0] += dvx * scale;
+        ramp[1] += dvy * scale;
+        const float wz_step = acc[2] * dt;
+        ramp[2] = std::fmin(std::fmax(goal[2], ramp[2] - wz_step), ramp[2] + wz_step);
         const float wheel[4] = {
             (ramp[0] - ramp[1] - l * ramp[2]) / r,
             (ramp[0] + ramp[1] + l * ramp[2]) / r,
@@ -523,12 +526,12 @@ static void test_twist_filter_matches_per_wheel_filter() {
     }
     CHECK(worst <= 2e-4f);
     CHECK(tracked);
-    // 150 拍后（斜坡 0.8/1.5 ≈ 0.54 s 内到位，余下 ≥ 30 个 Tf）稳态 = 手算逆解
+    // 150 拍后（平移 |Δv| = 0.894/1.5 ≈ 0.6 s 内到位，余下 ≥ 40 个 Tf）稳态 = 手算逆解
     CHECK(close(loop.wheel_target(1), (0.8f - 0.4f + l * 1.2f) / r, 1e-3f));
 }
 
-// ============ 13. 限制器状态注入：宿主停轮后从给定状态无冲击继续 ============
-static void test_limiter_state_injection() {
+// ============ 13. 整形器状态注入：宿主停轮后从给定状态无冲击继续 ============
+static void test_shaper_state_injection() {
     zero_meas();
     ChassisLoopConfig cfg;                        // filter on (default)
     WheelLoop<fixed_wheel::mecanum::Kinematics> loop(cfg, wset(fixed_wheel::mecanum::Kinematics(0.10f, 0.12f, 0.03f)));
@@ -537,17 +540,17 @@ static void test_limiter_state_injection() {
     CHECK(loop.cmd().vx_ > 0.0f);
 
     // Host stopped the wheels: every stage restarts at zero, so a zero command stays exactly zero.
-    loop.set_limiter_state(Twist{0.0f, 0.0f, 0.0f});
+    loop.set_shaper_state(Twist{0.0f, 0.0f, 0.0f});
     loop.set_cmd(Twist{0.0f, 0.0f, 0.0f});
     loop.tick(0.01f, 1000u);
     CHECK(loop.cmd().vx_ == 0.0f);
 
     // Injected state equal to the command continues without a jump.
-    loop.set_limiter_state(Twist{0.3f, 0.0f, 0.0f});
+    loop.set_shaper_state(Twist{0.3f, 0.0f, 0.0f});
     loop.set_cmd(Twist{0.3f, 0.0f, 0.0f});
     loop.tick(0.01f, 1000u);
     CHECK(loop.cmd().vx_ == 0.3f);
-    CHECK(!loop.limit_result().is_vx_lim_);
+    CHECK(!loop.shape_result().is_vx_lim_);
 }
 
 int main() {
@@ -560,10 +563,10 @@ int main() {
     test_targets_actually_reach_wheels();
     test_omni_boundary_wheel_counts();
     test_actuator_seam();
-    test_limit_result_exposed();
+    test_shape_result_exposed();
     test_unused_slots_are_zeroed_contract();
     test_twist_filter_matches_per_wheel_filter();
-    test_limiter_state_injection();
+    test_shaper_state_injection();
 
     if (g_fails == 0) { printf("ALL PASS\n"); return 0; }
     printf("%d FAILED\n", g_fails);
