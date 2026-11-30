@@ -476,8 +476,8 @@ static void test_unused_slots_are_zeroed_contract() {
 }
 
 // ============ 12. 单层整形：Twist 空间两级 LPF ≡ 逐轮两级 LPF（固定轮线性逆解）============
-// oracle：独立逐分量斜坡 + 手推 Mecanum 逆解，再在【每个轮子】上做两级 LPF（旧轮级规划器的
-//   滤波位置）。逆解线性且三通道共用一个 Tf，所以两种放置等价；被测对象只在 Twist 上滤一次。
+// oracle：独立的平移矢量斜坡（|Δv| ≤ acc·dt，vx/vy 限值相等）与 wz 斜坡 + 手推 Mecanum 逆解，
+//   再在【每个轮子】上做两级 LPF（旧轮级规划器的滤波位置）。逆解线性且三通道共用一个 Tf，所以两种放置等价；被测对象只在 Twist 上滤一次。
 // 同时：kp = 1、实测 0 → PWM = 轮目标截断，证明轮级不再另外整形，起步斜率只由限制器参数决定。
 // 容差推导：轮目标 ≤ (0.8+0.4+0.22×1.2)/0.03 ≈ 49；两路运算顺序不同，每拍约 10 次 float 运算
 //          ≈ 10 × 6e-8 × 49 ≈ 3e-5；LPF 收缩（1-alpha = 2/3）把累积限制在 1/alpha = 3 倍内 ≈ 1e-4 → 取 2e-4。
@@ -504,10 +504,13 @@ static void test_twist_filter_matches_per_wheel_filter() {
     for (int k = 0; k < 150; ++k) {
         ev_reset();
         loop.tick(dt, 1000u + 10u * static_cast<uint32_t>(k));
-        for (int c = 0; c < 3; ++c) {
-            const float step = acc[c] * dt;
-            ramp[c] = std::fmin(std::fmax(goal[c], ramp[c] - step), ramp[c] + step);
-        }
+        const float dvx = goal[0] - ramp[0], dvy = goal[1] - ramp[1];
+        const float dv = std::sqrt(dvx * dvx + dvy * dvy);
+        const float scale = dv > acc[0] * dt ? acc[0] * dt / dv : 1.0f;
+        ramp[0] += dvx * scale;
+        ramp[1] += dvy * scale;
+        const float wz_step = acc[2] * dt;
+        ramp[2] = std::fmin(std::fmax(goal[2], ramp[2] - wz_step), ramp[2] + wz_step);
         const float wheel[4] = {
             (ramp[0] - ramp[1] - l * ramp[2]) / r,
             (ramp[0] + ramp[1] + l * ramp[2]) / r,
@@ -523,7 +526,7 @@ static void test_twist_filter_matches_per_wheel_filter() {
     }
     CHECK(worst <= 2e-4f);
     CHECK(tracked);
-    // 150 拍后（斜坡 0.8/1.5 ≈ 0.54 s 内到位，余下 ≥ 30 个 Tf）稳态 = 手算逆解
+    // 150 拍后（平移 |Δv| = 0.894/1.5 ≈ 0.6 s 内到位，余下 ≥ 40 个 Tf）稳态 = 手算逆解
     CHECK(close(loop.wheel_target(1), (0.8f - 0.4f + l * 1.2f) / r, 1e-3f));
 }
 

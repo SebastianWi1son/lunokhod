@@ -18,6 +18,9 @@ struct LimitResult {
     bool is_wz_lim_ = false;
 };
 
+// Translation (vx, vy) is rate limited as one vector: each tick its change stays inside the
+// ellipse with semi-axes acc_vx·dt and acc_vy·dt, keeping the requested direction. Equal limits
+// therefore bound the magnitude of the acceleration vector. wz is rate limited on its own.
 class TwistAccLimiter {
 public:
     // filter_tf == 0 disables smoothing; one time constant keeps the filter linear across components.
@@ -27,21 +30,27 @@ public:
     void set_state(const Twist& state); // continue every stage from state without a jump
 
 private:
-    // One Twist component: rate limit, then optional two-stage smoothing.
-    struct Channel {
-        Channel(float acc, float filter_tf);
-        float shape(float cmd, float dt, bool filtered, bool& is_lim);
+    // Two-stage smoothing of one component after the rate limit.
+    struct Smoother {
+        explicit Smoother(float filter_tf);
+        float calc(float value, float dt);
         void reset();
         void set_state(float value);
 
-        ctl::signal::ramp::Ramp ramp_;
         ctl::signal::lpf::LPF first_;
         ctl::signal::lpf::LPF second_;
     };
 
-    Channel vx_;
-    Channel vy_;
-    Channel wz_;
+    void limit_translation(const Twist& t_cmd, float dt, LimitResult& r);
+
+    float acc_vx_;
+    float acc_vy_;
+    float vx_prev_ = 0.0f;              // translation rate-limit state
+    float vy_prev_ = 0.0f;
+    ctl::signal::ramp::Ramp wz_ramp_;
+    Smoother vx_filter_;
+    Smoother vy_filter_;
+    Smoother wz_filter_;
     bool filtered_;
 };
 

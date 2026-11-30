@@ -1,5 +1,5 @@
 // 链式演示：指令阶跃 → TwistAccLimiter 平滑 → lunokhod::fixed_wheel::diff::Kinematics 逆解 → 轮速
-// 展示：限幅器把阶跃指令变成平滑斜坡，轮速单调爬升无跳变
+// 展示：限幅器把阶跃指令变成平滑斜坡，平移 (vx, vy) 按矢量限幅并保持方向，轮速单调爬升无跳变
 #include <command/twist_acc_limiter/twist_acc_limiter.hpp>
 #include <families/fixed_wheel/models/diff/kinematics/kinematics.hpp>
 #include <cstdio>
