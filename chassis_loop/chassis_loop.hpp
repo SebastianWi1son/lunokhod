@@ -12,6 +12,9 @@ struct ChassisLoopConfig {
     float acc_vx_ = 1.5f;
     float acc_vy_ = 1.5f;
     float acc_wz_ = 4.0f;
+    // Two-stage smoothing after the rate limit; 0 disables it. The default keeps the
+    // rounding the wheel-level planner used to add, now as the only shaping stage.
+    float filter_tf_ = 0.02f;
     // --- odometry ---
     float twist_scale_ = 1.0f;
 };
@@ -20,10 +23,12 @@ template <typename ActuatorSet>
 class ChassisLoop {
 public:
     ChassisLoop(const ChassisLoopConfig& cfg, const ActuatorSet& actuators)
-        : actuators_(actuators), limiter_(cfg.acc_vx_, cfg.acc_vy_, cfg.acc_wz_), odom_(cfg.twist_scale_) {}
+        : actuators_(actuators), limiter_(cfg.acc_vx_, cfg.acc_vy_, cfg.acc_wz_, cfg.filter_tf_), odom_(cfg.twist_scale_) {}
 
     // ----- upstream interface -----
     void set_cmd(const Twist& cmd) { t_cmd_in_ = cmd; }
+    // Continue shaping from state without a jump, e.g. after the host stopped the wheels.
+    void set_limiter_state(const Twist& state) { limiter_.set_state(state); }
     // ----- odom record sink -----
     void set_sink(odometry::SampleSink sink, void* ctx = nullptr) { odom_.set_sink(sink, ctx); }
     // ----- heartbeat tick -----

@@ -61,8 +61,8 @@ target_link_libraries(fw PRIVATE lunokhod::velocity_axis)
 
 开关与目标分别为：
 
-- `LUNOKHOD_BUILD_VELOCITY_AXIS` → `lunokhod::velocity_axis`，传递外部 `ctlkit::pid` 与 `ctlkit::smooth_planner` 的必要依赖。
-- `LUNOKHOD_BUILD_TWIST_ACC_LIMITER` → `lunokhod::twist_acc_limiter`。
+- `LUNOKHOD_BUILD_VELOCITY_AXIS` → `lunokhod::velocity_axis`，传递外部 `ctlkit::pid` 的必要依赖。
+- `LUNOKHOD_BUILD_TWIST_ACC_LIMITER` → `lunokhod::twist_acc_limiter`，传递外部 `ctlkit::ramp` 与 `ctlkit::lpf`。
 - `LUNOKHOD_BUILD_CHASSIS_LOOP` → `lunokhod::chassis_loop`，会启用前两项必要依赖。
 
 可选编译工具在消费模式默认 OFF，在顶层开发模式默认 ON；显式设置会覆盖默认值。只使用 ControllerCore 和模型 KinematicsSolver 时链接 core，不需要打开完整 chassis_loop。
@@ -73,7 +73,7 @@ target_link_libraries(fw PRIVATE lunokhod::velocity_axis)
 
 ### VelocityAxisController 的外部算法依赖
 
-lunokhod 不再包含 ctlkit 的算法副本或 `lunokhod_ctlkit` 编译目标。只有启用 VelocityAxisController（含完整 chassis_loop）时才需要外部 [ctlkit](https://github.com/SebastianWi1son/ctlkit)。默认通过 CMake FetchContent 拉取未发布的 1.0.0 开发基线，固定提交 `d23a42c52b395dd3102107d0a47aaaf3ffcdb0a7`，而不是跟随分支。首次获取需要网络及 Git；下载位于构建目录的 `_deps/`，不是产品源码，可用 `FETCHCONTENT_BASE_DIR` 指向库外缓存。FetchContent 使用 `EXCLUDE_FROM_ALL`，VelocityAxisController 只链接 PID 与 SmoothPlanner；必要的 LPF/Ramp/common 自动传递，默认消费构建不编译无关梯形模块。
+lunokhod 不再包含 ctlkit 的算法副本或 `lunokhod_ctlkit` 编译目标。只有启用 VelocityAxisController、twist_acc_limiter 或完整 chassis_loop 时才需要外部 [ctlkit](https://github.com/SebastianWi1son/ctlkit)。默认通过 CMake FetchContent 拉取未发布的 1.0.0 开发基线，固定提交 `d23a42c52b395dd3102107d0a47aaaf3ffcdb0a7`，而不是跟随分支。首次获取需要网络及 Git；下载位于构建目录的 `_deps/`，不是产品源码，可用 `FETCHCONTENT_BASE_DIR` 指向库外缓存。FetchContent 使用 `EXCLUDE_FROM_ALL`，VelocityAxisController 只链接 PID；必要的 LPF/common 自动传递，默认消费构建不编译无关梯形模块。只启用 twist_acc_limiter 时只注册上游 `signal/` 下的原语，不注册 PID 或规划器。
 
 已有库外 checkout 时可离线配置：
 
@@ -93,7 +93,7 @@ add_subdirectory(path/to/lunokhod external/lunokhod)
 target_link_libraries(fw PRIVATE lunokhod::velocity_axis)
 ```
 
-已有 `ctlkit::pid` 与 `ctlkit::smooth_planner` 时不会重复拉取或定义上游 target；也可分别 add_subdirectory 上游的 pid 与 planning/smooth_planner 目录，只注册必要组件。若宿主只提供旧聚合目标或不完整的两个组件，配置会明确失败，宿主须补齐同一新版基线的组件。纯数学、检查求解和单独的 twist_acc_limiter 不引入 ctlkit；VelocityAxisController 直接使用上游类型，不保留转发头或算法别名。当前库不提供 ctlkit 的安装包，手工编译者须自行提供上游根 include 路径及 PID 的 core/pid.cpp、solver/pid_solver.cpp，并对这两个实现文件加 `-ffp-contract=off -fsigned-zeros`（上游 CMake 目标自动添加；不得启用 fast-math）。
+已有 `ctlkit::pid` 时不会重复拉取或定义上游 target；也可只 add_subdirectory 上游的 pid 目录。若宿主只提供旧聚合目标，配置会明确失败，宿主须补齐同一新版基线的组件。宿主自行注册时，twist_acc_limiter 需要 `ctlkit::ramp` 与 `ctlkit::lpf` 同时存在，只提供其一会明确失败。纯数学与检查求解不引入 ctlkit；VelocityAxisController 直接使用上游类型，不保留转发头或算法别名。当前库不提供 ctlkit 的安装包，手工编译者须自行提供上游根 include 路径及 PID 的 core/pid.cpp、solver/pid_solver.cpp，并对这两个实现文件加 `-ffp-contract=off -fsigned-zeros`（上游 CMake 目标自动添加；不得启用 fast-math）。
 
 原 Wheel 算法转发头与 ctlkit 的 `<ctl/*.hpp>` 入口均已移除，调用方使用实际定义：
 
@@ -103,18 +103,17 @@ target_link_libraries(fw PRIVATE lunokhod::velocity_axis)
 | `ctl::pid::PID` | `<pid/solver/pid_solver.hpp>` |
 | `ctl::signal::lpf::LPF` | `<signal/lpf/core/lpf.hpp>` |
 | `ctl::signal::ramp::Ramp` | `<signal/ramp/core/ramp.hpp>` |
-| `ctl::planning::smooth_planner::SmoothPlanner` | `<planning/smooth_planner/core/smooth_planner.hpp>` |
-| `ctl::planning::smooth_planner::Solver` | `<planning/smooth_planner/solver/smooth_planner_solver.hpp>` |
+| `ctl::planning::smooth_planner::SmoothPlanner`（宿主自行整形时） | `<planning/smooth_planner/core/smooth_planner.hpp>` |
 
-VelocityAxisController 构造参数与 `WheelSetConfig::pid_` 直接声明为 `ctl::pid::Config`；规划参数块 `lunokhod::actuator::velocity::SmoothPlannerConfig` 仍属于 VelocityAxisController。正值 `limit_out(m)` / `limit_i(m)` 改为 `out_range(m)` / `i_range(m)`；旧零/负值关闭限幅改为对应的 `range(ctl::pid::LimitMode::unlimited)`，新版数字零表示钳死到零。直接字段配置须改用 gains_/limits_/tunings_ 分组和 LimitRange，消费方需重编译。
+VelocityAxisController 构造参数与 `WheelSetConfig::pid_` 直接声明为 `ctl::pid::Config`。正值 `limit_out(m)` / `limit_i(m)` 改为 `out_range(m)` / `i_range(m)`；旧零/负值关闭限幅改为对应的 `range(ctl::pid::LimitMode::unlimited)`，新版数字零表示钳死到零。直接字段配置须改用 gains_/limits_/tunings_ 分组和 LimitRange，消费方需重编译。
 
-VelocityAxisController 直接使用受检 SmoothPlanner Solver 与 PID 的 `solve()`，默认规划参数与普通模式的数学链路不变。`VelocityAxisController::update(dt)` 从 void 改为返回 `UpdateReport`；普通调用可以继续忽略结果，但调用方应读取错误、成功试算的 PID 状态和输出回调调用事实。保存旧成员函数指针类型等调用方须适配并重编译。`dt` 必须有限且在 `[1e-9, 0.5]` 秒内，不沿用 PID 的周期替换。失败不提交算法历史或写出 effort，既不自动输出零，也不表示断电；硬件可能继续保持上一条输出。完整 chassis_loop 尚未传播报告，不应由其正常输入回归推断已处理这些故障。
+VelocityAxisController 直接使用 PID 的受检 `solve()`，并以速度命令本身为参考，不再内置 SmoothPlanner。V2 删除了 `SmoothPlannerConfig` 构造参数、`WheelSetConfig::planner_`、`UpdateStatus::planning_failed` 与 `UpdateReport::planning_error_`，新增 `UpdateStatus::command_non_finite`；整形改由请求层负责：chassis_loop 用 `ChassisLoopConfig::filter_tf_`（默认 0.02 s）在限速后对 Twist 做两级 LPF，单独使用控制器的宿主在 `set_cmd()` 前自行整形，例如链接 `ctlkit::smooth_planner` 后每拍调用 `SmoothPlanner::calc()`。迁移须重编译；原轮级 1500/s 斜坡不再存在，经 chassis_loop 的起步斜率只由限制器加速度决定。宿主在循环外停轮后用 `ChassisLoop::set_limiter_state()` 同步限制器状态。`VelocityAxisController::update(dt)` 从 void 改为返回 `UpdateReport`；普通调用可以继续忽略结果，但调用方应读取错误、成功试算的 PID 状态和输出回调调用事实。保存旧成员函数指针类型等调用方须适配并重编译。`dt` 必须有限且在 `[1e-9, 0.5]` 秒内，不沿用 PID 的周期替换。失败不提交算法历史或写出 effort，既不自动输出零，也不表示断电；硬件可能继续保持上一条输出。完整 chassis_loop 尚未传播报告，不应由其正常输入回归推断已处理这些故障。
 
-`UpdateReport::speed_reference_` 为 optional，本拍得到有效参考并交给 PID 时有值：普通控制是规划后的速度，急刹是零。得到参考前失败时为空；PID 或后续输出检查失败仍保留本拍参考，不证明执行成功。单位与 VelocityAxisController 的速度命令、测量一致，无自动换算；读取前须确认有值。报告布局已增加字段，消费者须重编译。
+`UpdateReport::speed_reference_` 为 optional，本拍得到有效参考并交给 PID 时有值：普通控制是本拍速度命令，急刹是零。得到参考前失败时为空；PID 或后续输出检查失败仍保留本拍参考，不证明执行成功。单位与 VelocityAxisController 的速度命令、测量一致，无自动换算；读取前须确认有值。报告布局已增加字段，消费者须重编译。
 
-VelocityAxisController 已接入 `ImmediateBrakeRequest`：保持请求期间绕过规划器，以零速度为 PID 目标，将有限结果限制在请求的 effort 上限内，再检查整数转换范围。VelocityAxisController 将上一成功制动拍的方向限制反馈给 PID；须由调用方显式配置 `conditional_integration(true)` 才参与条件积分，默认不启用。该反馈有一成功拍延迟，不回算已有过量积分，也不覆盖硬件限幅。规划制动参考轨迹可独立生成，再通过 `execute_brake()` 联合执行；滑行使用独立回调。物理停稳判定由调用方负责，实车尚未验收。请求 valid、报告 completed 或回调被调用都不能证明轮子已经停止，详见 [VelocityAxisController](../../actuator/axis/velocity/README.md)。
+VelocityAxisController 已接入 `ImmediateBrakeRequest`：保持请求期间以零速度为 PID 目标，将有限结果限制在请求的 effort 上限内，再检查整数转换范围。VelocityAxisController 将上一成功制动拍的方向限制反馈给 PID；须由调用方显式配置 `conditional_integration(true)` 才参与条件积分，默认不启用。该反馈有一成功拍延迟，不回算已有过量积分，也不覆盖硬件限幅。规划制动参考轨迹可独立生成，再通过 `execute_brake()` 联合执行；滑行使用独立回调。物理停稳判定由调用方负责，实车尚未验收。请求 valid、报告 completed 或回调被调用都不能证明轮子已经停止，详见 [VelocityAxisController](../../actuator/axis/velocity/README.md)。
 
-外部参考使用 `VelocityAxisController::track_brake(BrakeReferenceRequest{speed_reference, limit_effort})`，检查通过后由 `update(dt)` 跟随，绕过 SmoothPlanner 并复用制动 effort 上限与方向反馈；普通 VelocityAxisController 不新增梯形依赖。参考须有限且与 VelocityAxisController 命令和测量同单位，没有自动 rad/s 与 rpm 转换，也不验证轨迹约束。请求先检查 effort 再检查参考，失败保留旧请求；同一模式刷新参考不重置 PID，急刹与外部参考跟随之间显式切换会重置。请求接收本身不写输出，执行失败也不撤销已接受的请求或模式重置；未刷新时保持最后参考，须由调用方按分别返回的报告处理故障，不能把旧参考当作新求值。`stop()` 保留制动但把参考归零，释放制动后恢复普通零目标。`UpdateReport::braking_` 现在覆盖两种主动制动来源，`speed_reference_` 仍记录本拍交给 PID 的有效参考。VelocityAxisController 布局有变化，消费者须重编译并核对新增请求状态，完整语义见 [VelocityAxisController](../../actuator/axis/velocity/README.md)。
+外部参考使用 `VelocityAxisController::track_brake(BrakeReferenceRequest{speed_reference, limit_effort})`，检查通过后由 `update(dt)` 跟随，替代速度命令并复用制动 effort 上限与方向反馈；普通 VelocityAxisController 不新增梯形依赖。参考须有限且与 VelocityAxisController 命令和测量同单位，没有自动 rad/s 与 rpm 转换，也不验证轨迹约束。请求先检查 effort 再检查参考，失败保留旧请求；同一模式刷新参考不重置 PID，急刹与外部参考跟随之间显式切换会重置。请求接收本身不写输出，执行失败也不撤销已接受的请求或模式重置；未刷新时保持最后参考，须由调用方按分别返回的报告处理故障，不能把旧参考当作新求值。`stop()` 保留制动但把参考归零，释放制动后恢复普通零目标。`UpdateReport::braking_` 现在覆盖两种主动制动来源，`speed_reference_` 仍记录本拍交给 PID 的有效参考。VelocityAxisController 布局有变化，消费者须重编译并核对新增请求状态，完整语义见 [VelocityAxisController](../../actuator/axis/velocity/README.md)。
 
 滑行在构造末尾注入可选 `SetCoastFn`，然后调用 `coast()` 接收模式、`update(dt)` 执行；没有回调则明确返回 `CoastRequestStatus::output_unavailable`，不将零 effort 伪装为滑行。平台须实现自由滑行语义，并在后续 effort 输出时恢复驱动。滑行不运行 PID 或读测速；`get_speed()` 与 `effort()` 保留历史值，不是本拍反馈。`release_coast()` 恢复普通零目标，但不立即写硬件；`set_cmd()` 与 `release_brake()` 不解除滑行，有效制动请求可显式切换。报告 `mode_` 区分四种模式，`coast_callback_called_` 与 effort 的 `output_callback_called_` 分开；均不确认硬件动作。`stop()` 在滑行下保持滑行并调用其回调，其他模式保留一次写零行为。VelocityAxisController 和报告布局改变，消费者须重编译。
 

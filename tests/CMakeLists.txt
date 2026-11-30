@@ -41,7 +41,9 @@ target_compile_options(odometry_demo PRIVATE -Wall -Wextra -Werror)
 if(LUNOKHOD_BUILD_VELOCITY_AXIS)
     lunokhod_test(test_velocity_axis actuator/axis/velocity/test_velocity_axis.cpp lunokhod::velocity_axis velocity_axis)
     lunokhod_test(test_coast actuator/axis/velocity/test_coast.cpp lunokhod::velocity_axis velocity_axis)
-    lunokhod_test(example_velocity_axis ../examples/actuator/axis/velocity/example_velocity_axis.cpp lunokhod::velocity_axis velocity_axis)
+    # The standalone example shapes its own command, as hosts without a request shaper must.
+    lunokhod_test(example_velocity_axis ../examples/actuator/axis/velocity/example_velocity_axis.cpp
+                  "lunokhod::velocity_axis;ctlkit::smooth_planner" velocity_axis)
 endif()
 if(LUNOKHOD_BUILD_TWIST_ACC_LIMITER)
     lunokhod_test(test_twist_acc_limiter command/twist_acc_limiter/test_twist_acc_limiter.cpp

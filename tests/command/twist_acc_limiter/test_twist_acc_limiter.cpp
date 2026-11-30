@@ -1,7 +1,10 @@
 // 锚点测试 T1~T6 + 防御 + 回跳回归（L1 修复验证）
 // 编译: g++ -std=c++17 -Wall -Wextra -Werror -Iinc test/test_twist_acc_limiter.cpp src/twist_acc_limiter.cpp -o /tmp/tal && /tmp/tal
 #include <command/twist_acc_limiter/twist_acc_limiter.hpp>
+#include <cmath>
+#include <cstdint>
 #include <cstdio>
+#include <cstring>
 
 // 命名空间（2026-09-17）：全仓类型收进 lunokhod::（规则见 AGENTS.md §3）
 using namespace lunokhod::twist_acc_limiter;
@@ -106,6 +109,120 @@ static void test_reset() {
     CHECK(!r.is_vy_lim_ && !r.is_wz_lim_);
 }
 
+// ============ Ramp migration: same bits as the previous inline ramp ============
+// Independent oracle: the formula the limiter used before delegating to ctl::signal::ramp::Ramp.
+static float oracle_ramp(float cmd, float prev, float acc, float dt, bool& is_lim) {
+    const float max_step = acc * dt;
+    const float lo = prev - max_step;
+    const float hi = prev + max_step;
+    is_lim = (cmd < lo) || (cmd > hi);
+    if (cmd < lo) { return lo; }
+    if (cmd > hi) { return hi; }
+    return cmd;
+}
+
+static bool same_bits(float a, float b) { return std::memcmp(&a, &b, sizeof a) == 0; }
+
+static void test_matches_inline_ramp_bits() {
+    // Positive limits, varied dt (including invalid ones), boundary hits and non-finite commands.
+    const float acc[3] = {1.0f, 0.37f, 2.5f};
+    TwistAccLimiter lim(acc[0], acc[1], acc[2]);
+    float prev[3] = {0.0f, 0.0f, 0.0f};
+    uint32_t seed = 12345u;
+    auto next = [&seed]() { seed = seed * 1664525u + 1013904223u; return seed; };
+    int mismatches = 0;
+    for (int i = 0; i < 20000; ++i) {
+        float cmd[3];
+        for (int k = 0; k < 3; ++k) {
+            const uint32_t pick = next() % 16u;
+            if (pick == 0u) { cmd[k] = prev[k] + acc[k] * 0.01f; }        // exactly on the bound
+            else if (pick == 1u) { cmd[k] = INFINITY; }
+            else if (pick == 2u) { cmd[k] = -INFINITY; }
+            else if (pick == 3u) { cmd[k] = NAN; }
+            else { cmd[k] = (static_cast<float>(next() % 20001u) - 10000.0f) * 1e-4f; }
+        }
+        const uint32_t dt_pick = next() % 32u;
+        const float dt = dt_pick == 0u ? 0.0f : (dt_pick == 1u ? -0.01f : 0.01f);
+        const auto r = lim.limit({cmd[0], cmd[1], cmd[2]}, dt);
+        const float out[3] = {r.out_.vx_, r.out_.vy_, r.out_.wz_};
+        const bool flags[3] = {r.is_vx_lim_, r.is_vy_lim_, r.is_wz_lim_};
+        for (int k = 0; k < 3; ++k) {
+            bool expect_lim = false;
+            float expect = cmd[k];
+            if (dt > 0.0f) { expect = oracle_ramp(cmd[k], prev[k], acc[k], dt, expect_lim); }
+            if (!same_bits(out[k], expect) || flags[k] != expect_lim) { ++mismatches; }
+            prev[k] = expect;
+        }
+    }
+    CHECK(mismatches == 0);
+}
+
+static void test_unfiltered_recovers_after_nan() {
+    // As before migration: a NaN command passes through and the next finite command is not poisoned.
+    TwistAccLimiter lim(1.0f, 1.0f, 1.0f);
+    const auto bad = lim.limit({NAN, 0.0f, 0.0f}, 0.1f);
+    CHECK(std::isnan(bad.out_.vx_) && !bad.is_vx_lim_);
+    const auto good = lim.limit({0.05f, 0.0f, 0.0f}, 0.1f);
+    CHECK(close(good.out_.vx_, 0.05f));
+}
+
+// ============ Optional two-stage smoothing after the rate limit ============
+static void test_filter_follows_ramp() {
+    // dt = Tf gives alpha = 0.5; expectations recompute two first-order stages over the ramp output.
+    const float dt = 0.1f;
+    TwistAccLimiter lim(1.0f, 1.0f, 1.0f, 0.1f);
+    float ramp = 0.0f, first = 0.0f, second = 0.0f, last = 0.0f;
+    bool monotonic = true, bounded = true, within_rate = true;
+    for (int i = 0; i < 60; ++i) {
+        const auto r = lim.limit({0.5f, 0.0f, 0.0f}, dt);
+        ramp = ramp + 0.1f < 0.5f ? ramp + 0.1f : 0.5f;
+        first = 0.5f * ramp + 0.5f * first;
+        second = 0.5f * first + 0.5f * second;
+        CHECK(close(r.out_.vx_, second));
+        CHECK(r.is_vx_lim_ == (i < 4));                 // flags describe the rate limit stage
+        monotonic = monotonic && r.out_.vx_ >= last;
+        bounded = bounded && r.out_.vx_ <= 0.5f;        // no overshoot
+        within_rate = within_rate && r.out_.vx_ - last <= 1.0f * dt + 1e-6f;  // never faster than acc
+        last = r.out_.vx_;
+    }
+    CHECK(monotonic && bounded && within_rate);
+    CHECK(close(last, 0.5f));
+}
+
+static void test_set_state_is_bumpless() {
+    // Injected state continues without a jump in every stage, filtered or not.
+    const float time_constants[2] = {0.0f, 0.05f};
+    for (float tf : time_constants) {
+        TwistAccLimiter lim(1.0f, 1.0f, 1.0f, tf);
+        lim.set_state({0.4f, -0.2f, 0.3f});
+        const auto hold = lim.limit({0.4f, -0.2f, 0.3f}, 0.1f);
+        CHECK(same_bits(hold.out_.vx_, 0.4f) && same_bits(hold.out_.vy_, -0.2f)
+              && same_bits(hold.out_.wz_, 0.3f));
+        CHECK(!hold.is_vx_lim_ && !hold.is_vy_lim_ && !hold.is_wz_lim_);
+        const auto rise = lim.limit({1.0f, -0.2f, 0.3f}, 0.1f);
+        CHECK(rise.is_vx_lim_ && rise.out_.vx_ > 0.4f && rise.out_.vx_ <= 0.5f + 1e-6f);
+    }
+}
+
+static void test_reset_clears_filter() {
+    // After reset the first sample restarts from zero in both stages: 0.1 -> 0.05 -> 0.025.
+    TwistAccLimiter lim(1.0f, 1.0f, 1.0f, 0.1f);
+    for (int i = 0; i < 30; ++i) lim.limit({0.5f, 0.0f, 0.0f}, 0.1f);
+    lim.reset();
+    const auto r = lim.limit({0.5f, 0.0f, 0.0f}, 0.1f);
+    CHECK(close(r.out_.vx_, 0.025f));
+}
+
+static void test_invalid_dt_syncs_filter() {
+    // Invalid dt still passes the command through and syncs the filter, so the next tick does not jump back.
+    TwistAccLimiter lim(1.0f, 1.0f, 1.0f, 0.1f);
+    for (int i = 0; i < 30; ++i) lim.limit({0.5f, 0.0f, 0.0f}, 0.1f);
+    const auto bad = lim.limit({0.3f, 0.0f, 0.0f}, 0.0f);
+    CHECK(same_bits(bad.out_.vx_, 0.3f) && !bad.is_vx_lim_);
+    const auto good = lim.limit({0.3f, 0.0f, 0.0f}, 0.1f);
+    CHECK(same_bits(good.out_.vx_, 0.3f) && !good.is_vx_lim_);
+}
+
 int main() {
     test_t1_ramp_up();
     test_t2_ramp_down();
@@ -115,6 +232,12 @@ int main() {
     test_t6_hold();
     test_defense();
     test_reset();
+    test_matches_inline_ramp_bits();
+    test_unfiltered_recovers_after_nan();
+    test_filter_follows_ramp();
+    test_set_state_is_bumpless();
+    test_reset_clears_filter();
+    test_invalid_dt_syncs_filter();
     if (fails == 0) printf("ALL PASS ✅\n");
     else printf("%d FAILS ❌\n", fails);
     return fails == 0 ? 0 : 1;

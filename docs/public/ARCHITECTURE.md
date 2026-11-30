@@ -65,7 +65,7 @@ namespace 表达家族和模型，不复制纯组织目录 `families/models`：
 
 泛型接口集中在 interfaces，不自动包含具体模型。用户直接包含所选模型；可见的内部 `solver/check/`、`solver/solve/` 不因此成为稳定公共接口。现有 chassis_loop 仍在原目录，不通过空壳入口宣称新循环已适配。
 
-`actuator/` 按轴控制、机械模块编排与独立观察划分职责。轴按控制量区分速度轴和位置轴，不按有刷、无刷或步进电机划分；控制算法与硬件驱动是另外两个维度。当前只实现速度轴的 SmoothPlanner + PID 控制器 `VelocityAxisController`，位于 `axis/velocity/velocity_axis_controller.hpp` 与 `.cpp`，namespace 为 `lunokhod::actuator::velocity`。不另设 src、Wheel 转发壳或运行期万能执行器基类。请求、检查、输出模式和逐拍报告在同级 `shared/`，不因此成为所有轴共有契约。
+`actuator/` 按轴控制、机械模块编排与独立观察划分职责。轴按控制量区分速度轴和位置轴，不按有刷、无刷或步进电机划分；控制算法与硬件驱动是另外两个维度。当前只实现速度轴的 PID 跟踪控制器 `VelocityAxisController`（不对命令整形），位于 `axis/velocity/velocity_axis_controller.hpp` 与 `.cpp`，namespace 为 `lunokhod::actuator::velocity`。不另设 src、Wheel 转发壳或运行期万能执行器基类。请求、检查、输出模式和逐拍报告在同级 `shared/`，不因此成为所有轴共有契约。
 
 速度轴可选制动位于 `axis/velocity/braking/`：`trajectory_types.hpp` 保存规划与参考数据，`trajectory.hpp` 实现规划、求值和播放，联合执行及其报告独立保留。普通控制器不依赖轨迹或停稳观察，只有联合执行组合控制器与播放。`observation/standstill.hpp` 与 `standstill_types.hpp` 使用 `lunokhod::actuator::observation`，仅消费样本和时间，不引入 ctlkit 或操作输出；数据头不包含检查或算法实现。详见[速度轴控制](../../actuator/axis/velocity/README.md)。
 
@@ -84,8 +84,8 @@ namespace 表达家族和模型，不复制纯组织目录 `families/models`：
 | target | 内容 | target 依赖 |
 |---|---|---|
 | `lunokhod::core` | 全库头文件的路径与 C++17 要求 | 无仓内编译目标 |
-| `lunokhod::velocity_axis` | 当前速度轴控制编译实现 | 外部 `ctlkit::pid` / `ctlkit::smooth_planner` |
-| `lunokhod::twist_acc_limiter` | 指令限制器编译实现 | core 中的必要契约 |
+| `lunokhod::velocity_axis` | 当前速度轴控制编译实现 | 外部 `ctlkit::pid` |
+| `lunokhod::twist_acc_limiter` | 指令限制器编译实现 | core 中的必要契约，外部 `ctlkit::ramp` / `ctlkit::lpf` |
 | `lunokhod::chassis_loop` | 现有装配工具 | core / velocity_axis / twist_acc_limiter |
 
 `core` 是 INTERFACE 目标，不会包含或编译全部头文件。消费方按实际需要 include。选择完整控制循环会启用两个必要的编译工具；选择 core 不会注册它们。消费方默认无开发产物，详情见[集成指南](INTEGRATION.md)。

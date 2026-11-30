@@ -1,12 +1,13 @@
 // example_wheel.cpp —— 电机模型闭环仿真（L3 级验证，"看得见"的部分）
 //
-// 链路：VelocityAxisController.set_cmd(1000) → update → measure_speed 回调读 MotorModel
+// 链路：宿主 SmoothPlanner 整形 1000 → VelocityAxisController.set_cmd → update → measure_speed 回调读 MotorModel
 //       → PID 输出 effort → set_effort 回调喂回 MotorModel（一阶惯性）
 // 锚点：0.7s 内收敛 ±5%（950~1050），无超调
 //
 // 单位说明：本示例数值单位 = rpm（legacy 参考单位）；VelocityAxisController 接口本身单位无关。
 #include <actuator/axis/velocity/velocity_axis_controller.hpp>
 #include <pid/solver/pid_solver.hpp>
+#include <planning/smooth_planner/core/smooth_planner.hpp>
 
 #include <cstdio>
 
@@ -48,13 +49,12 @@ int main() {
             .thresh_i_sep(0.0f)                  // 关闭积分分离（启动即积分，避免纯 P 静差）
             .d_filter_Tf(0.005f);
 
-    SmoothPlannerConfig pc;
-    pc.max_rate_ = 5000.0f;      // 加速爬满（0.2s），电机惯性 T=0.1s 是主要滞后
-    pc.Tf_       = 0.02f;
-    VelocityAxisController w(0, pc, cfg, measure_speed, set_effort);
+    // The axis tracks its command unshaped, so this standalone host shapes the step itself.
+    ctl::planning::smooth_planner::SmoothPlanner shaper(5000.0f, 0.02f);   // 0.2 s ramp; motor lag T=0.1 s dominates
+    VelocityAxisController w(0, cfg, measure_speed, set_effort);
 
     const float DT = 0.01f;               // 1kHz 控制周期
-    w.set_cmd(1000.0f);                   // 目标 1000 rpm
+    const float target = 1000.0f;         // 目标 1000 rpm
 
     printf("t(s)     rpm  effort\n");
     printf("------ ------- -------\n");
@@ -62,6 +62,7 @@ int main() {
     float max_rpm = -1e9f;
 
     for (int i = 1; i <= 200; ++i) {      // 2 秒仿真
+        w.set_cmd(shaper.calc(target, DT));
         w.update(DT);
         float rpm = g_motor.rpm;
         if (rpm > max_rpm) max_rpm = rpm;

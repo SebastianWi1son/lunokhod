@@ -24,7 +24,7 @@ void freewheel(uint8_t id) { last_id = id; ++coasts; }
 
 void held_coast_and_release() {
     measured = 0.0f;
-    VelocityAxisController wheel(42, {1000.0f, 0.0f}, ctl::pid::Config{}.kp(1.0f), measure, set, freewheel);
+    VelocityAxisController wheel(42, ctl::pid::Config{}.kp(1.0f), measure, set, freewheel);
     wheel.set_cmd(7.0f);
     CHECK(wheel.update(.01f).status_ == UpdateStatus::completed);
     CHECK(wheel.effort() == 7);
@@ -73,14 +73,14 @@ void held_coast_and_release() {
 
 void missing_output_is_not_faked() {
     measured = 0.0f;
-    VelocityAxisController legacy(1, {}, ctl::pid::Config{}.kp(1.0f), measure, set);
+    VelocityAxisController legacy(1, ctl::pid::Config{}.kp(1.0f), measure, set);
     CHECK(legacy.track_brake({5.0f, 30.0f}) == BrakeRequestStatus::valid);
     CHECK(legacy.coast() == CoastRequestStatus::output_unavailable);
     CHECK(legacy.mode() == OutputMode::brake_reference && legacy.has_brake_request());
     const auto report = legacy.update(.01f);
     CHECK(report.speed_reference_ == 5.0f && output == 5);
     CHECK(!report.coast_callback_called_);
-    VelocityAxisController coast_only(2, {}, ctl::pid::Config{}, nullptr, nullptr, freewheel);
+    VelocityAxisController coast_only(2, ctl::pid::Config{}, nullptr, nullptr, freewheel);
     CHECK(coast_only.coast() == CoastRequestStatus::accepted);
     const int before = coasts;
     CHECK(coast_only.update(.01f).status_ == UpdateStatus::completed);
@@ -94,7 +94,7 @@ void all_mode_transitions() {
                             OutputMode::brake_reference, OutputMode::coast}) {
         for (OutputMode to : {OutputMode::speed_control, OutputMode::immediate_brake,
                               OutputMode::brake_reference, OutputMode::coast}) {
-            VelocityAxisController wheel(3, {1000.0f, 0.0f}, ctl::pid::Config{}.kp(1.0f), measure, set, freewheel);
+            VelocityAxisController wheel(3, ctl::pid::Config{}.kp(1.0f), measure, set, freewheel);
             measured = 2.0f;
             const auto select = [&](OutputMode mode) {
                 switch (mode) {
@@ -134,7 +134,7 @@ void all_mode_transitions() {
                 CHECK(!report.speed_reference_ && !report.pid_status_ && !report.braking_);
             } else {
                 CHECK(writes == old_writes + 1 && coasts == old_coasts);
-                // Pure P, transparent planner: output = selected reference - 2.
+                // Pure P on the unshaped reference: output = selected reference - 2.
                 const int expected = to == OutputMode::speed_control ? 4
                                    : to == OutputMode::immediate_brake ? -2 : 3;
                 CHECK(output == expected);
@@ -146,7 +146,7 @@ void all_mode_transitions() {
 void history_does_not_survive_coast() {
     measured = 0.0f;
     const auto integral = ctl::pid::Config{}.ki(100.0f).out_range(1000.0f);
-    VelocityAxisController wheel(4, {}, integral, measure, set, freewheel);
+    VelocityAxisController wheel(4, integral, measure, set, freewheel);
     CHECK(wheel.track_brake({10.0f, 100.0f}) == BrakeRequestStatus::valid);
     CHECK(wheel.update(.01f).status_ == UpdateStatus::completed && output == 5);
     CHECK(wheel.update(.01f).status_ == UpdateStatus::completed && output == 15);

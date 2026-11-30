@@ -24,7 +24,7 @@ const float inf = std::numeric_limits<float>::infinity();
 
 void anchors_and_progress() {
     const auto plan = plan_brake({2.0f, 4.0f, 30.0f}, 4.0f, 0.0f);
-    VelocityAxisController wheel(0, {1.0f, .02f}, ctl::pid::Config{}.kp(100.0f).out_range(1000.0f),
+    VelocityAxisController wheel(0, ctl::pid::Config{}.kp(100.0f).out_range(1000.0f),
                 measure, set);
     BrakePlayback playback;
     const int before = writes;
@@ -88,7 +88,7 @@ void anchors_and_progress() {
 
 void rejected_inputs_and_conversion() {
     const auto plan = plan_brake({2.0f, 4.0f, 30.0f}, 4.0f, 0.0f);
-    VelocityAxisController wheel(0, {}, ctl::pid::Config{}.kp(1.0f), measure, set);
+    VelocityAxisController wheel(0, ctl::pid::Config{}.kp(1.0f), measure, set);
     BrakePlayback playback;
     CHECK(playback.start(plan).status_ == BrakeReferenceStatus::ready);
     const int before = writes;
@@ -149,18 +149,18 @@ void missing_callbacks_and_pid_failure() {
     const auto plan = plan_brake({2.0f, 4.0f, 30.0f}, 4.0f, 0.0f);
     BrakePlayback playback;
     CHECK(playback.start(plan).status_ == BrakeReferenceStatus::ready);
-    VelocityAxisController no_measure(0, {}, ctl::pid::Config{}, nullptr, set);
+    VelocityAxisController no_measure(0, ctl::pid::Config{}, nullptr, set);
     const int before = writes;
     const auto missing = execute_brake(playback, no_measure, .25f, 1.0f);
     CHECK(missing.status_ == BrakeExecutionStatus::axis_failed);
     CHECK(missing.axis_report_->status_ == UpdateStatus::measurement_unavailable);
     CHECK(!missing.axis_report_->measured_speed_);
-    VelocityAxisController no_output(0, {}, ctl::pid::Config{}, measure, nullptr);
+    VelocityAxisController no_output(0, ctl::pid::Config{}, measure, nullptr);
     const auto absent = execute_brake(playback, no_output, .25f, 1.0f);
     CHECK(absent.status_ == BrakeExecutionStatus::axis_failed);
     CHECK(absent.axis_report_->status_ == UpdateStatus::output_unavailable);
     CHECK(!absent.axis_report_->measured_speed_);
-    VelocityAxisController overflow(0, {}, ctl::pid::Config{}.kp(std::numeric_limits<float>::max())
+    VelocityAxisController overflow(0, ctl::pid::Config{}.kp(std::numeric_limits<float>::max())
                       .out_range(ctl::pid::LimitMode::unlimited), measure, set);
     measured = -4.0f;
     const auto failed = execute_brake(playback, overflow, .25f, 1.0f);
@@ -175,7 +175,7 @@ void missing_callbacks_and_pid_failure() {
 
 void signed_references_and_caller_acceptance() {
     BrakePlayback playback;
-    VelocityAxisController wheel(0, {}, ctl::pid::Config{}.kp(100.0f).out_range(1000.0f), measure, set);
+    VelocityAxisController wheel(0, ctl::pid::Config{}.kp(100.0f).out_range(1000.0f), measure, set);
     const auto negative = plan_brake({2.0f, 4.0f, 30.0f}, -4.0f, 0.0f);
     CHECK(playback.start(negative).status_ == BrakeReferenceStatus::ready);
     measured = -4.0f;

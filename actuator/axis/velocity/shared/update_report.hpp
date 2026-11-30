@@ -3,7 +3,6 @@
 #include <actuator/axis/velocity/shared/output_mode.hpp>
 
 #include <pid/solver/contracts/result.hpp>
-#include <signal/shared/error.hpp>
 
 #include <optional>
 
@@ -16,7 +15,7 @@ enum class UpdateStatus {
     measurement_unavailable,
     output_unavailable,
     measurement_non_finite,
-    planning_failed,
+    command_non_finite,
     pid_failed,
     effort_non_finite,
     effort_out_of_range,
@@ -32,8 +31,6 @@ struct UpdateReport {
     // Raw value read in this tick, including rejected NaN/Inf; absent if not read.
     std::optional<float> measured_speed_;
 
-    ctl::signal::SignalError planning_error_ =
-        ctl::signal::SignalError::none;
     ctl::pid::Error pid_error_ = ctl::pid::Error::none;
 
     // Present only when this tick has a valid reference passed to PID.
