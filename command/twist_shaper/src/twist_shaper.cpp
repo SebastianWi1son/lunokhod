@@ -1,8 +1,8 @@
-#include <command/twist_acc_limiter/twist_acc_limiter.hpp>
+#include <command/twist_shaper/twist_shaper.hpp>
 
 #include <cmath>
 
-namespace lunokhod::twist_acc_limiter {
+namespace lunokhod::twist_shaper {
 
 namespace {
 
@@ -16,7 +16,7 @@ float normalised(float delta, float step) {
 }  // namespace
 
 
-TwistAccLimiter::TwistAccLimiter(float acc_vx, float acc_vy, float acc_wz, float filter_tf)
+TwistShaper::TwistShaper(float acc_vx, float acc_vy, float acc_wz, float filter_tf)
         : acc_vx_(acc_vx), acc_vy_(acc_vy), wz_ramp_(acc_wz),
           vx_filter_(filter_tf), vy_filter_(filter_tf), wz_filter_(filter_tf),
           // Only an exact zero disables the filter; other values are used as given.
@@ -24,12 +24,12 @@ TwistAccLimiter::TwistAccLimiter(float acc_vx, float acc_vy, float acc_wz, float
 
 
 
-LimitResult TwistAccLimiter::limit(const Twist& t_cmd, float dt) {       // time decoupling, need dt injected
+ShapeResult TwistShaper::shape(const Twist& t_cmd, float dt) {       // time decoupling, need dt injected
     if (dt <= 0.0f) {       // against invalid dt injected
         set_state(t_cmd);
         return {t_cmd, false, false, false};
     }
-    LimitResult r;
+    ShapeResult r;
     limit_translation(t_cmd, dt, r);
     r.out_.wz_ = wz_ramp_.calc(t_cmd.wz_, dt);
     // NaN never compares equal, so it would otherwise always read as limited.
@@ -42,7 +42,7 @@ LimitResult TwistAccLimiter::limit(const Twist& t_cmd, float dt) {       // time
     return r;
 }
 
-void TwistAccLimiter::limit_translation(const Twist& t_cmd, float dt, LimitResult& r) {
+void TwistShaper::limit_translation(const Twist& t_cmd, float dt, ShapeResult& r) {
     const float step_x = acc_vx_ * dt;
     const float step_y = acc_vy_ * dt;
     float ux = normalised(t_cmd.vx_ - vx_prev_, step_x);
@@ -80,7 +80,7 @@ void TwistAccLimiter::limit_translation(const Twist& t_cmd, float dt, LimitResul
     vy_prev_ = r.out_.vy_;
 }
 
-void TwistAccLimiter::reset() {
+void TwistShaper::reset() {
     vx_prev_ = 0.0f;
     vy_prev_ = 0.0f;
     wz_ramp_.reset();
@@ -89,7 +89,7 @@ void TwistAccLimiter::reset() {
     wz_filter_.reset();
 }
 
-void TwistAccLimiter::set_state(const Twist& state) {
+void TwistShaper::set_state(const Twist& state) {
     vx_prev_ = state.vx_;
     vy_prev_ = state.vy_;
     wz_ramp_.set_state(state.wz_);
@@ -100,20 +100,20 @@ void TwistAccLimiter::set_state(const Twist& state) {
 
 
 
-TwistAccLimiter::Smoother::Smoother(float filter_tf) : first_(filter_tf), second_(filter_tf) {}
+TwistShaper::Smoother::Smoother(float filter_tf) : first_(filter_tf), second_(filter_tf) {}
 
-float TwistAccLimiter::Smoother::calc(float value, float dt) {
+float TwistShaper::Smoother::calc(float value, float dt) {
     return second_.calc(first_.calc(value, dt), dt);
 }
 
-void TwistAccLimiter::Smoother::reset() {
+void TwistShaper::Smoother::reset() {
     first_.reset();
     second_.reset();
 }
 
-void TwistAccLimiter::Smoother::set_state(float value) {
+void TwistShaper::Smoother::set_state(float value) {
     first_.set_state(value);
     second_.set_state(value);
 }
 
-}  // namespace lunokhod::twist_acc_limiter
+}  // namespace lunokhod::twist_shaper

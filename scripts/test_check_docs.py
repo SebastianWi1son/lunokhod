@@ -20,7 +20,7 @@ COMPONENTS = (
     "odometry",
     "actuator/axis/velocity",
     "actuator/module/swerve",
-    "command/twist_acc_limiter",
+    "command/twist_shaper",
     "chassis_loop",
 )
 REQUIRED = (

@@ -5,12 +5,12 @@
 #include <signal/lpf/core/lpf.hpp>
 #include <signal/ramp/core/ramp.hpp>
 
-namespace lunokhod::twist_acc_limiter {
+namespace lunokhod::twist_shaper {
 
 
-// Twist acc limiter Result
-struct LimitResult {
-    // 默认成员初始化器（2026-09-17 补）：任何 `LimitResult x;` 都是**确定值**，
+// Twist shaper result
+struct ShapeResult {
+    // 默认成员初始化器（2026-09-17 补）：任何 `ShapeResult x;` 都是**确定值**，
     // 不会因"忘了初始化"读到垃圾（铁律 §2.5 不静默吞错）。
     Twist out_{};                                  // limited (and optionally smoothed) output
     bool is_vx_lim_ = false;                       // the rate limit changed this component
@@ -21,11 +21,11 @@ struct LimitResult {
 // Translation (vx, vy) is rate limited as one vector: each tick its change stays inside the
 // ellipse with semi-axes acc_vx·dt and acc_vy·dt, keeping the requested direction. Equal limits
 // therefore bound the magnitude of the acceleration vector. wz is rate limited on its own.
-class TwistAccLimiter {
+class TwistShaper {
 public:
     // filter_tf == 0 disables smoothing; one time constant keeps the filter linear across components.
-    TwistAccLimiter(float acc_vx, float acc_vy, float acc_wz, float filter_tf = 0.0f);
-    LimitResult limit(const Twist& t_cmd, float dt);
+    TwistShaper(float acc_vx, float acc_vy, float acc_wz, float filter_tf = 0.0f);
+    ShapeResult shape(const Twist& t_cmd, float dt);
     void reset();                       // restart every stage from zero
     void set_state(const Twist& state); // continue every stage from state without a jump
 
@@ -41,7 +41,7 @@ private:
         ctl::signal::lpf::LPF second_;
     };
 
-    void limit_translation(const Twist& t_cmd, float dt, LimitResult& r);
+    void limit_translation(const Twist& t_cmd, float dt, ShapeResult& r);
 
     float acc_vx_;
     float acc_vy_;
@@ -54,4 +54,4 @@ private:
     bool filtered_;
 };
 
-}  // namespace lunokhod::twist_acc_limiter
+}  // namespace lunokhod::twist_shaper
