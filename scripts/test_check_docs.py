@@ -21,6 +21,7 @@ COMPONENTS = (
     "actuator/axis/velocity",
     "actuator/module/swerve",
     "command/twist_shaper",
+    "command/field_frame",
     "chassis_loop",
 )
 REQUIRED = (

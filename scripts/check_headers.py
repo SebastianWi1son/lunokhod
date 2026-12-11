@@ -102,6 +102,28 @@ def check_actuator_dependencies(include_flags):
                    text=True, check=True)
 
 
+def check_command_dependencies():
+    # Field-frame data stays free of the rotation and checks; neither needs ctlkit.
+    checks = {
+        'command/field_frame/field_frame_types.hpp': (
+            '/check/', '/check_', '/field_frame.hpp', '/twist_shaper/',
+        ),
+        'command/field_frame/field_frame.hpp': (
+            '/twist_shaper/', '/families/', '/actuator/', '/chassis_loop/',
+        ),
+    }
+    for path, forbidden in checks.items():
+        # No upstream include path: these headers must compile from the repository alone.
+        source = f'#include <{path}>\n'
+        deps = subprocess.check_output(compiler + flags + ['-MM', '-'], input=source, text=True)
+        paths = shlex.split(deps.replace('\\\n', ''))[1:]
+        resolved = '\n'.join(str(Path(name).resolve()) for name in paths)
+        matches = [name for name in forbidden if name in resolved]
+        if matches:
+            raise SystemExit(f'Unrelated implementation dependency in {path}: {matches}')
+    print('Field-frame data and rotation dependencies isolated')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--ctlkit-source', type=Path,
@@ -137,6 +159,7 @@ def main():
                 index += 1
         check_headers(include_flags)
         check_actuator_dependencies(include_flags)
+        check_command_dependencies()
 
 
 if __name__ == '__main__':
