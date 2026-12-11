@@ -128,8 +128,8 @@ jobs:
           python-version: '3.12'
       - name: Pinned oracle dependencies
         run: |
-          if ! python3 -c 'import numpy, scipy, sympy; assert (numpy.__version__, scipy.__version__, sympy.__version__) == ("1.26.4", "1.11.4", "1.12")'; then
-            python3 -m pip install numpy==1.26.4 scipy==1.11.4 sympy==1.12
+          if ! python3 -c 'import numpy, scipy, sympy; assert (numpy.__version__, scipy.__version__, sympy.__version__) == ("2.5.5", "1.18.1", "1.14.0")'; then
+            python3 -m pip install numpy==2.5.5 scipy==1.18.1 sympy==1.14.0
           fi
       - name: Reproduce without changing expected data
         run: |
