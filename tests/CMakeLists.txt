@@ -31,6 +31,9 @@ if(TARGET ctlkit::trapezoid)
     endif()
 endif()
 lunokhod_test(test_odometry odometry/test_odometry.cpp lunokhod::core odometry)
+# Header-only rotation with no external dependency, so it ships with core.
+lunokhod_test(test_field_frame command/field_frame/test_field_frame.cpp
+              lunokhod::core "command;field_frame")
 lunokhod_test(example_diff ../examples/kinematics/example.cpp lunokhod::core core)
 lunokhod_test(simulation_demo ../examples/kinematics/simulation_demo.cpp lunokhod::core core)
 
