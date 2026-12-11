@@ -289,6 +289,155 @@ static void test_invalid_dt_syncs_filter() {
     CHECK(same_bits(good.out_.vx_, 0.3f) && !good.is_vx_lim_);
 }
 
+// ============ Separate deceleration limits ============
+// Independent oracle in time: head towards zero at dec until zero or the request is reached,
+// then move away from zero at acc for the time left.
+static double oracle_scalar(double prev, double cmd, double acc, double dec, double dt) {
+    double v = prev;
+    double t = dt;
+    if (v == cmd) { return v; }
+    if ((v > 0.0 && cmd < v) || (v < 0.0 && cmd > v)) {
+        const double stop = v > 0.0 ? (cmd > 0.0 ? cmd : 0.0) : (cmd < 0.0 ? cmd : 0.0);
+        const double need = std::fabs(v - stop) / dec;
+        if (need >= t) { return v - std::copysign(dec * t, v); }
+        v = stop;
+        t -= need;
+        if (v == cmd) { return v; }
+    }
+    const double need = std::fabs(cmd - v) / acc;
+    if (need <= t) { return cmd; }
+    return v + std::copysign(acc * t, cmd - v);
+}
+
+static void test_scalar_matches_time_oracle() {
+    // One translation axis and wz against the time oracle, over random requests, steps and limits
+    // including a free (+inf) and a frozen (0) phase. The oracle starts from the shaper's last output.
+    const float rates[5] = {0.5f, 1.0f, 3.0f, INFINITY, 0.0f};
+    uint32_t seed = 777u;
+    auto next = [&seed]() { seed = seed * 1664525u + 1013904223u; return seed; };
+    int mismatches = 0;
+    for (int a = 0; a < 4; ++a) {          // acc never 0 here, otherwise nothing ever starts
+        for (int d = 0; d < 5; ++d) {
+            TwistShaper shaper({rates[a], 0.0f, rates[a]}, {rates[d], 0.0f, rates[d]});
+            float prev_x = 0.0f, prev_w = 0.0f;
+            for (int i = 0; i < 400; ++i) {
+                const float cx = (static_cast<float>(next() % 2001u) - 1000.0f) * 1e-3f;
+                const float cw = (static_cast<float>(next() % 2001u) - 1000.0f) * 1e-3f;
+                const float dt = 0.01f * static_cast<float>(1u + next() % 20u);
+                const auto r = shaper.shape({cx, 0.0f, cw}, dt);
+                const double ex = oracle_scalar(prev_x, cx, rates[a], rates[d], dt);
+                const double ew = oracle_scalar(prev_w, cw, rates[a], rates[d], dt);
+                if (std::fabs(r.out_.vx_ - ex) > 1e-5 || std::fabs(r.out_.wz_ - ew) > 1e-5) { ++mismatches; }
+                if (r.out_.vy_ != 0.0f) { ++mismatches; }
+                prev_x = r.out_.vx_;
+                prev_w = r.out_.wz_;
+            }
+        }
+    }
+    CHECK(mismatches == 0);
+}
+
+static void test_equal_limits_match_symmetric_bits() {
+    // Equal acc and dec reproduce the symmetric constructor bit for bit, flags included.
+    TwistShaper symmetric(1.0f, 0.5f, 2.0f, 0.02f);
+    TwistShaper split({1.0f, 0.5f, 2.0f}, {1.0f, 0.5f, 2.0f}, 0.02f);
+    uint32_t seed = 99u;
+    auto next = [&seed]() { seed = seed * 1664525u + 1013904223u; return seed; };
+    int mismatches = 0;
+    for (int i = 0; i < 20000; ++i) {
+        float cmd[3];
+        for (float& c : cmd) {
+            const uint32_t pick = next() % 20u;
+            c = pick == 0u ? NAN : (pick == 1u ? INFINITY : (pick == 2u ? -INFINITY
+                : (static_cast<float>(next() % 2001u) - 1000.0f) * 1e-3f));
+        }
+        const float dt = next() % 25u == 0u ? 0.0f : 0.01f;
+        const auto a = symmetric.shape({cmd[0], cmd[1], cmd[2]}, dt);
+        const auto b = split.shape({cmd[0], cmd[1], cmd[2]}, dt);
+        if (!same_bits(a.out_.vx_, b.out_.vx_) || !same_bits(a.out_.vy_, b.out_.vy_)
+            || !same_bits(a.out_.wz_, b.out_.wz_) || a.is_vx_lim_ != b.is_vx_lim_
+            || a.is_vy_lim_ != b.is_vy_lim_ || a.is_wz_lim_ != b.is_wz_lim_) {
+            ++mismatches;
+        }
+    }
+    CHECK(mismatches == 0);
+}
+
+static void test_release_with_free_deceleration() {
+    // An infinite deceleration limit lets a released request reach zero in one tick.
+    TwistShaper shaper({1.0f, 1.0f, 1.0f}, {INFINITY, INFINITY, INFINITY});
+    shaper.set_state({0.6f, 0.8f, 0.5f});
+    const auto r = shaper.shape({0.0f, 0.0f, 0.0f}, 0.01f);
+    CHECK(r.out_.vx_ == 0.0f && r.out_.vy_ == 0.0f && r.out_.wz_ == 0.0f);
+    CHECK(!r.is_vx_lim_ && !r.is_vy_lim_ && !r.is_wz_lim_);
+    const auto start = shaper.shape({0.5f, 0.0f, 0.0f}, 0.1f);   // starting again is still limited
+    CHECK(close(start.out_.vx_, 0.1f) && start.is_vx_lim_);
+}
+
+static void test_release_keeps_direction() {
+    // Deceleration 2 along (0.6, 0.8): each 0.1 s tick removes 0.2 of speed in the same direction.
+    TwistShaper shaper({1.0f, 1.0f, 1.0f}, {2.0f, 2.0f, 2.0f});
+    shaper.set_state({0.6f, 0.8f, 0.0f});
+    const auto r = shaper.shape({0.0f, 0.0f, 0.0f}, 0.1f);
+    CHECK(close(r.out_.vx_, 0.48f) && close(r.out_.vy_, 0.64f));
+    CHECK(r.is_vx_lim_ && r.is_vy_lim_ && !r.is_wz_lim_);
+}
+
+static void test_reversal_splits_at_zero() {
+    // From 0.3 towards -1 with dec 3 and acc 1 over 0.2 s: zero after 0.1 s, then 0.1 s at acc 1.
+    TwistShaper shaper({1.0f, 1.0f, 1.0f}, {3.0f, 3.0f, 3.0f});
+    shaper.set_state({0.3f, 0.0f, 0.3f});
+    const auto r = shaper.shape({-1.0f, 0.0f, -1.0f}, 0.2f);
+    CHECK(close(r.out_.vx_, -0.1f) && close(r.out_.wz_, -0.1f));
+    CHECK(r.is_vx_lim_ && r.is_wz_lim_);
+
+    // Both translation axes reach zero together: 0.1 of speed at dec 2 takes 0.05 s, then 0.05 at acc 1.
+    TwistShaper vector({1.0f, 1.0f, 1.0f}, {2.0f, 2.0f, 2.0f});
+    vector.set_state({0.06f, 0.08f, 0.0f});
+    const auto v = vector.shape({-0.6f, -0.8f, 0.0f}, 0.1f);
+    CHECK(close(v.out_.vx_, -0.03f) && close(v.out_.vy_, -0.04f));
+}
+
+static void test_staggered_zero_crossings() {
+    // From (0.05, 0.2) towards (-0.25, -0.1), the change (-0.3, -0.3) brings x to zero at 1/6 of the
+    // way and y at 2/3. Equal limits make the allowed speed along the change 1 / |(u/ax, u/ay)|:
+    // 2 while both decelerate, then 1 / sqrt(0.5 / 1 + 0.5 / 4) once x accelerates.
+    TwistShaper shaper({1.0f, 1.0f, 1.0f}, {2.0f, 2.0f, 2.0f});
+    shaper.set_state({0.05f, 0.2f, 0.0f});
+    const double dt = 0.1;
+    const double length = 0.3 * std::sqrt(2.0);
+    const double time_a = length / 6.0 / 2.0;
+    const double speed_b = 1.0 / std::sqrt(0.5 + 0.125);
+    const double s = 1.0 / 6.0 + (dt - time_a) * speed_b / length;
+    CHECK(s > 1.0 / 6.0 && s < 2.0 / 3.0);   // the tick ends while y still decelerates
+    const auto r = shaper.shape({-0.25f, -0.1f, 0.0f}, static_cast<float>(dt));
+    CHECK(close(r.out_.vx_, static_cast<float>(0.05 - 0.3 * s)));
+    CHECK(close(r.out_.vy_, static_cast<float>(0.2 - 0.3 * s)));
+}
+
+static void test_free_axis_keeps_pace() {
+    // From (1, 0) towards (0, 1): x decelerates freely, y accelerates at 1. Keeping the direction
+    // (-1, 1), x drops by the same 0.1 that y may rise in 0.1 s, with no NaN from inf * 0.
+    TwistShaper shaper({1.0f, 1.0f, 1.0f}, {INFINITY, INFINITY, INFINITY});
+    shaper.set_state({1.0f, 0.0f, 0.0f});
+    const auto r = shaper.shape({0.0f, 1.0f, 0.0f}, 0.1f);
+    CHECK(close(r.out_.vx_, 0.9f) && close(r.out_.vy_, 0.1f));
+    CHECK(r.is_vx_lim_ && r.is_vy_lim_);
+}
+
+static void test_zero_limit_freezes_phase() {
+    // A zero deceleration holds a released request; a zero acceleration stops a reversal at zero.
+    TwistShaper hold({1.0f, 1.0f, 1.0f}, {0.0f, 0.0f, 0.0f});
+    hold.set_state({0.5f, 0.0f, 0.5f});
+    const auto h = hold.shape({0.0f, 0.0f, 0.0f}, 0.1f);
+    CHECK(h.out_.vx_ == 0.5f && h.out_.wz_ == 0.5f && h.is_vx_lim_ && h.is_wz_lim_);
+
+    TwistShaper stop({0.0f, 0.0f, 0.0f}, {1.0f, 1.0f, 1.0f});
+    stop.set_state({0.05f, 0.0f, 0.05f});
+    const auto s = stop.shape({-1.0f, 0.0f, -1.0f}, 0.1f);
+    CHECK(s.out_.vx_ == 0.0f && s.out_.wz_ == 0.0f && s.is_vx_lim_ && s.is_wz_lim_);
+}
+
 int main() {
     test_t1_ramp_up();
     test_t2_ramp_down();
@@ -309,6 +458,14 @@ int main() {
     test_set_state_is_bumpless();
     test_reset_clears_filter();
     test_invalid_dt_syncs_filter();
+    test_scalar_matches_time_oracle();
+    test_equal_limits_match_symmetric_bits();
+    test_release_with_free_deceleration();
+    test_release_keeps_direction();
+    test_reversal_splits_at_zero();
+    test_staggered_zero_crossings();
+    test_free_axis_keeps_pace();
+    test_zero_limit_freezes_phase();
     if (fails == 0) printf("ALL PASS ✅\n");
     else printf("%d FAILS ❌\n", fails);
     return fails == 0 ? 0 : 1;
