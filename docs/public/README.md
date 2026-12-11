@@ -23,4 +23,8 @@
 - [里程计](components/odometry.md)
 - [现有控制循环](components/chassis_loop.md)
 
+长期验证记录（按日期保存试验范围、证据与未验收项，不替代产品契约）：
+
+- [Mecanum 下游接入与低速实车验证报告（2026-10-10—11）](validation/mecanum_knd_trial_20261011.md)
+
 协作流程见[贡献指南](../../CONTRIBUTING.md)。
